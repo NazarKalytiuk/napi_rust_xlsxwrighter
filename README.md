@@ -77,7 +77,8 @@ npm install @nazarkalytiuk/rusc-xlsx
 ## Quick Start
 
 ```javascript
-const { Workbook, Format } = require('@nazarkalytiuk/rusc-xlsx');
+import { Workbook, Format } from '@nazarkalytiuk/rusc-xlsx';
+// CommonJS: const { Workbook, Format } = require('@nazarkalytiuk/rusc-xlsx');
 
 // Create workbook and worksheet
 const workbook = new Workbook();
@@ -97,6 +98,19 @@ worksheet.write(1, 1, 30);
 // Save file
 workbook.save('output.xlsx');
 ```
+
+### ES Modules and CommonJS
+
+On Node.js the package is a CommonJS module that both `import` and `require()`
+load, with the same classes, so objects can be shared between ESM and CommonJS
+code. Use named imports: the browser build has no default export.
+
+When you bundle a Node.js application, keep the package external and install it
+next to the bundle, because bundlers can't inline its native `.node` addon:
+
+- Rollup, Rolldown and esbuild: add `@nazarkalytiuk/rusc-xlsx` to `external`
+- Vite: server builds (`vite build --ssr`) keep it external by default
+- Next.js: add it to `serverExternalPackages`
 
 ## Browsers (WebAssembly)
 
