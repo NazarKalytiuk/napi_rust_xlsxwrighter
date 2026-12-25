@@ -12,7 +12,7 @@ repository = "https://github.com/NazarKalytiuk/napi_rust_xlsxwrighter"
 crate-type = ["cdylib"]
 
 [dependencies]
-napi = { version = "3.18.0", features = ["async", "tokio_rt", "napi9"] }
+napi = { version = "3.18.0", features = ["napi9"] }
 napi-derive = "3.9.0"
 parking_lot = "0.13.0"
 rust_xlsxwriter = { version = "0.107.0", features = ["constant_memory", "zmij"] }
