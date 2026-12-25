@@ -1,3 +1,5 @@
+use std::sync::{Arc, OnceLock};
+
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
@@ -7,11 +9,11 @@ use rust_xlsxwriter::{
 
 use crate::utils::{parse_border, parse_color};
 
-#[napi]
-#[derive(Clone)]
-pub struct RuscFormat {
-    pub(crate) bold: bool,
-    pub(crate) italic: bool,
+/// The properties set on a format.
+#[derive(Clone, Default)]
+struct FormatProperties {
+    bold: bool,
+    italic: bool,
     font_size: Option<f64>,
     font_name: Option<String>,
     font_scheme: Option<FontScheme>,
@@ -48,6 +50,16 @@ pub struct RuscFormat {
     quote_prefix: bool,
 }
 
+#[napi]
+#[derive(Clone)]
+pub struct RuscFormat {
+    /// Changed only through `properties_mut`, which keeps `built` up to date.
+    properties: FormatProperties,
+    /// The `rust_xlsxwriter` format of `properties`, built on first use. One
+    /// format is usually written to many cells.
+    built: OnceLock<Arc<Format>>,
+}
+
 impl Default for RuscFormat {
     fn default() -> Self {
         Self::new()
@@ -60,77 +72,43 @@ impl RuscFormat {
     #[napi(constructor)]
     pub fn new() -> Self {
         RuscFormat {
-            bold: false,
-            italic: false,
-            font_size: None,
-            font_name: None,
-            font_scheme: None,
-            font_color: None,
-            underline: None,
-            strikethrough: false,
-            font_script: None,
-            background_color: None,
-            foreground_color: None,
-            pattern: None,
-            align: None,
-            vertical_align: None,
-            text_wrap: false,
-            indent: None,
-            rotation: None,
-            shrink: false,
-            reading_direction: None,
-            border: None,
-            border_top: None,
-            border_bottom: None,
-            border_left: None,
-            border_right: None,
-            border_diagonal: None,
-            border_color: None,
-            border_top_color: None,
-            border_bottom_color: None,
-            border_left_color: None,
-            border_right_color: None,
-            border_diagonal_color: None,
-            border_diagonal_type: None,
-            num_format: None,
-            unlocked: false,
-            hidden: false,
-            quote_prefix: false,
+            properties: FormatProperties::default(),
+            built: OnceLock::new(),
         }
     }
 
     /// Set bold text
     #[napi]
     pub fn set_bold(&mut self) -> Result<()> {
-        self.bold = true;
+        self.properties_mut().bold = true;
         Ok(())
     }
 
     /// Set italic text
     #[napi]
     pub fn set_italic(&mut self) -> Result<()> {
-        self.italic = true;
+        self.properties_mut().italic = true;
         Ok(())
     }
 
     /// Set font size
     #[napi]
     pub fn set_font_size(&mut self, size: f64) -> Result<()> {
-        self.font_size = Some(size);
+        self.properties_mut().font_size = Some(size);
         Ok(())
     }
 
     /// Set font color
     #[napi]
     pub fn set_font_color(&mut self, color: String) -> Result<()> {
-        self.font_color = Some(parse_color(&color)?);
+        self.properties_mut().font_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set background color
     #[napi]
     pub fn set_background_color(&mut self, color: String) -> Result<()> {
-        self.background_color = Some(parse_color(&color)?);
+        self.properties_mut().background_color = Some(parse_color(&color)?);
         Ok(())
     }
 
@@ -139,7 +117,7 @@ impl RuscFormat {
     pub fn set_align(&mut self, align: String) -> Result<()> {
         match align.as_str() {
             "left" | "center" | "right" | "fill" | "justify" | "centerAcross" | "distributed" => {
-                self.align = Some(align);
+                self.properties_mut().align = Some(align);
                 Ok(())
             }
             _ => Err(Error::new(
@@ -154,7 +132,7 @@ impl RuscFormat {
     pub fn set_vertical_align(&mut self, align: String) -> Result<()> {
         match align.as_str() {
             "top" | "center" | "bottom" | "justify" | "distributed" => {
-                self.vertical_align = Some(align);
+                self.properties_mut().vertical_align = Some(align);
                 Ok(())
             }
             _ => Err(Error::new(
@@ -167,27 +145,27 @@ impl RuscFormat {
     /// Set border style
     #[napi]
     pub fn set_border(&mut self, border: String) -> Result<()> {
-        self.border = Some(parse_border(&border)?);
+        self.properties_mut().border = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set number format
     #[napi]
     pub fn set_num_format(&mut self, num_format: String) -> Result<()> {
-        self.num_format = Some(num_format);
+        self.properties_mut().num_format = Some(num_format);
         Ok(())
     }
 
     /// Set font name (e.g., 'Arial', 'Calibri', 'Times New Roman')
     #[napi]
     pub fn set_font_name(&mut self, font_name: String) -> Result<()> {
-        self.font_name = Some(font_name);
+        self.properties_mut().font_name = Some(font_name);
         Ok(())
     }
     /// Set whether the font uses a body, headings, or custom font scheme.
     #[napi]
     pub fn set_font_scheme(&mut self, scheme: String) -> Result<()> {
-        self.font_scheme = Some(match scheme.as_str() {
+        self.properties_mut().font_scheme = Some(match scheme.as_str() {
             "body" => FontScheme::Body,
             "headings" => FontScheme::Headings,
             "none" => FontScheme::None,
@@ -209,7 +187,7 @@ impl RuscFormat {
     pub fn set_underline(&mut self, underline: String) -> Result<()> {
         match underline.as_str() {
             "single" | "double" | "singleAccounting" | "doubleAccounting" => {
-                self.underline = Some(underline);
+                self.properties_mut().underline = Some(underline);
                 Ok(())
             }
             _ => Err(Error::new(
@@ -225,14 +203,14 @@ impl RuscFormat {
     /// Set strikethrough text
     #[napi]
     pub fn set_strikethrough(&mut self) -> Result<()> {
-        self.strikethrough = true;
+        self.properties_mut().strikethrough = true;
         Ok(())
     }
 
     /// Set foreground color (for patterns)
     #[napi]
     pub fn set_foreground_color(&mut self, color: String) -> Result<()> {
-        self.foreground_color = Some(parse_color(&color)?);
+        self.properties_mut().foreground_color = Some(parse_color(&color)?);
         Ok(())
     }
 
@@ -265,14 +243,14 @@ impl RuscFormat {
                 ));
             }
         };
-        self.pattern = Some(pattern_enum);
+        self.properties_mut().pattern = Some(pattern_enum);
         Ok(())
     }
 
     /// Enable text wrapping in the cell
     #[napi]
     pub fn set_text_wrap(&mut self) -> Result<()> {
-        self.text_wrap = true;
+        self.properties_mut().text_wrap = true;
         Ok(())
     }
 
@@ -285,7 +263,7 @@ impl RuscFormat {
                 "Indent level must be between 0 and 15".to_string(),
             ));
         }
-        self.indent = Some(indent as u8);
+        self.properties_mut().indent = Some(indent as u8);
         Ok(())
     }
 
@@ -298,105 +276,105 @@ impl RuscFormat {
                 "Rotation must be between -90 and 90, or 270 for vertical text".to_string(),
             ));
         }
-        self.rotation = Some(rotation as i16);
+        self.properties_mut().rotation = Some(rotation as i16);
         Ok(())
     }
 
     /// Shrink text to fit cell
     #[napi]
     pub fn set_shrink(&mut self) -> Result<()> {
-        self.shrink = true;
+        self.properties_mut().shrink = true;
         Ok(())
     }
 
     /// Set top border style
     #[napi]
     pub fn set_border_top(&mut self, border: String) -> Result<()> {
-        self.border_top = Some(parse_border(&border)?);
+        self.properties_mut().border_top = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set bottom border style
     #[napi]
     pub fn set_border_bottom(&mut self, border: String) -> Result<()> {
-        self.border_bottom = Some(parse_border(&border)?);
+        self.properties_mut().border_bottom = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set left border style
     #[napi]
     pub fn set_border_left(&mut self, border: String) -> Result<()> {
-        self.border_left = Some(parse_border(&border)?);
+        self.properties_mut().border_left = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set right border style
     #[napi]
     pub fn set_border_right(&mut self, border: String) -> Result<()> {
-        self.border_right = Some(parse_border(&border)?);
+        self.properties_mut().border_right = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set color for all borders
     #[napi]
     pub fn set_border_color(&mut self, color: String) -> Result<()> {
-        self.border_color = Some(parse_color(&color)?);
+        self.properties_mut().border_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set top border color
     #[napi]
     pub fn set_border_top_color(&mut self, color: String) -> Result<()> {
-        self.border_top_color = Some(parse_color(&color)?);
+        self.properties_mut().border_top_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set bottom border color
     #[napi]
     pub fn set_border_bottom_color(&mut self, color: String) -> Result<()> {
-        self.border_bottom_color = Some(parse_color(&color)?);
+        self.properties_mut().border_bottom_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set left border color
     #[napi]
     pub fn set_border_left_color(&mut self, color: String) -> Result<()> {
-        self.border_left_color = Some(parse_color(&color)?);
+        self.properties_mut().border_left_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set right border color
     #[napi]
     pub fn set_border_right_color(&mut self, color: String) -> Result<()> {
-        self.border_right_color = Some(parse_color(&color)?);
+        self.properties_mut().border_right_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Unlock cell (for use with worksheet protection)
     #[napi]
     pub fn set_unlocked(&mut self) -> Result<()> {
-        self.unlocked = true;
+        self.properties_mut().unlocked = true;
         Ok(())
     }
 
     /// Lock cell (cell will be protected when worksheet is protected)
     #[napi]
     pub fn set_locked(&mut self) -> Result<()> {
-        self.unlocked = false;
+        self.properties_mut().unlocked = false;
         Ok(())
     }
 
     /// Hide formulas in cell (for use with worksheet protection)
     #[napi]
     pub fn set_hidden(&mut self) -> Result<()> {
-        self.hidden = true;
+        self.properties_mut().hidden = true;
         Ok(())
     }
 
     /// Set font script (superscript or subscript)
     #[napi]
     pub fn set_font_script(&mut self, script: String) -> Result<()> {
-        self.font_script = Some(match script.to_lowercase().as_str() {
+        self.properties_mut().font_script = Some(match script.to_lowercase().as_str() {
             "superscript" => FormatScript::Superscript,
             "subscript" => FormatScript::Subscript,
             _ => {
@@ -415,34 +393,35 @@ impl RuscFormat {
     /// Set diagonal border style
     #[napi]
     pub fn set_border_diagonal(&mut self, border: String) -> Result<()> {
-        self.border_diagonal = Some(parse_border(&border)?);
+        self.properties_mut().border_diagonal = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set diagonal border color
     #[napi]
     pub fn set_border_diagonal_color(&mut self, color: String) -> Result<()> {
-        self.border_diagonal_color = Some(parse_color(&color)?);
+        self.properties_mut().border_diagonal_color = Some(parse_color(&color)?);
         Ok(())
     }
 
     /// Set diagonal border type (up, down, or both)
     #[napi]
     pub fn set_border_diagonal_type(&mut self, border_type: String) -> Result<()> {
-        self.border_diagonal_type = Some(match border_type.to_lowercase().as_str() {
-            "up" => FormatDiagonalBorder::BorderUp,
-            "down" => FormatDiagonalBorder::BorderDown,
-            "both" | "updown" => FormatDiagonalBorder::BorderUpDown,
-            _ => {
-                return Err(Error::new(
-                    Status::GenericFailure,
-                    format!(
-                        "Invalid diagonal border type: {}. Use 'up', 'down', or 'both'",
-                        border_type
-                    ),
-                ));
-            }
-        });
+        self.properties_mut().border_diagonal_type =
+            Some(match border_type.to_lowercase().as_str() {
+                "up" => FormatDiagonalBorder::BorderUp,
+                "down" => FormatDiagonalBorder::BorderDown,
+                "both" | "updown" => FormatDiagonalBorder::BorderUpDown,
+                _ => {
+                    return Err(Error::new(
+                        Status::GenericFailure,
+                        format!(
+                            "Invalid diagonal border type: {}. Use 'up', 'down', or 'both'",
+                            border_type
+                        ),
+                    ));
+                }
+            });
         Ok(())
     }
 
@@ -455,24 +434,38 @@ impl RuscFormat {
                 "Reading direction must be 0 (context), 1 (LTR), or 2 (RTL)".to_string(),
             ));
         }
-        self.reading_direction = Some(direction);
+        self.properties_mut().reading_direction = Some(direction);
         Ok(())
     }
 
     /// Set quote prefix (force string interpretation with leading apostrophe)
     #[napi]
     pub fn set_quote_prefix(&mut self) -> Result<()> {
-        self.quote_prefix = true;
+        self.properties_mut().quote_prefix = true;
         Ok(())
     }
 
     /// Whether the format sets a number format of its own.
     pub(crate) fn has_num_format(&self) -> bool {
-        self.num_format.is_some()
+        self.properties.num_format.is_some()
     }
 
-    /// Internal method to convert to rust_xlsxwriter Format
-    pub(crate) fn to_format(&self) -> Format {
+    /// The `rust_xlsxwriter` format, shared by all writes until a property
+    /// changes. A caller's copy stays valid when that happens.
+    pub(crate) fn to_format(&self) -> Arc<Format> {
+        Arc::clone(self.built.get_or_init(|| Arc::new(self.properties.build())))
+    }
+
+    /// The properties for a setter to change; discards the built format.
+    fn properties_mut(&mut self) -> &mut FormatProperties {
+        self.built.take();
+        &mut self.properties
+    }
+}
+
+impl FormatProperties {
+    /// Builds the `rust_xlsxwriter` format with these properties.
+    fn build(&self) -> Format {
         let mut fmt = Format::new();
 
         // Font properties

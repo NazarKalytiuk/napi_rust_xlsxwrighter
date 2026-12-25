@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use napi::bindgen_prelude::Either;
 use napi_derive::napi;
 use rust_xlsxwriter::Format;
@@ -45,7 +47,7 @@ impl RuscRichText {
 /// Excel rejects, are left out; a segment without a format uses the default font.
 pub(crate) fn rich_string_segments<'a>(
     rich_text: &'a Either<&RuscRichText, Vec<(String, Option<&RuscFormat>)>>,
-) -> Vec<(Format, &'a str)> {
+) -> Vec<(Arc<Format>, &'a str)> {
     let segment = |text: &'a str, format: Option<&RuscFormat>| {
         (format.map(RuscFormat::to_format).unwrap_or_default(), text)
     };

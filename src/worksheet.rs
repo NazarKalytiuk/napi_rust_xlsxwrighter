@@ -111,7 +111,7 @@ fn write_cell(
     col: u16,
     value: Option<CellValue>,
     format: Option<&Format>,
-    dates: &DateTimeFormats<'_>,
+    dates: &DateTimeFormats,
 ) -> std::result::Result<(), rust_xlsxwriter::XlsxError> {
     match (value, format) {
         (Some(CellValue::DateTime(time)), _) => {
@@ -132,39 +132,6 @@ fn write_cell(
         (None, None) => return Ok(()),
     }
     .map(|_| ())
-}
-
-/// Writes `values` to consecutive cells of `row` the way `write` writes one
-/// value, so missing values leave a cell empty or write a formatted blank.
-fn write_array_values(
-    worksheet: &mut rust_xlsxwriter::Worksheet,
-    row: u32,
-    start_col: u16,
-    values: &Array<'_>,
-    format: Option<&Format>,
-    dates: &DateTimeFormats<'_>,
-) -> Result<()> {
-    for index in 0..values.len() {
-        let column = start_col + index as u16;
-        let value = match values.get::<Unknown<'_>>(index)? {
-            Some(value) => CellValue::from_js(&value).map_err(|error| {
-                Error::new(
-                    error.status,
-                    format!("Invalid value at row {row}, col {column}: {}", error.reason),
-                )
-            })?,
-            None => None,
-        };
-
-        write_cell(worksheet, row, column, value, format, dates).map_err(|error| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to write at row {row}, col {column}: {error}"),
-            )
-        })?;
-    }
-
-    Ok(())
 }
 
 #[napi]
@@ -192,7 +159,7 @@ impl RuscWorksheet {
 
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
-        write_cell(ws, row, col, value, format.as_ref(), &dates)
+        write_cell(ws, row, col, value, format.as_deref(), &dates)
             .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to write: {}", e)))
     }
 
@@ -209,17 +176,10 @@ impl RuscWorksheet {
         values: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
-        write_array_values(ws, row, start_col, &values, format.as_ref(), &dates)
+        self.write_array_values(row, start_col, &values, format.as_deref(), &dates)
     }
 
     /// Write a 2D array of values starting at the given position.
@@ -235,13 +195,6 @@ impl RuscWorksheet {
         rows: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
@@ -259,7 +212,7 @@ impl RuscWorksheet {
                     ));
                 }
             };
-            write_array_values(ws, row, start_col, &values, format.as_ref(), &dates)?;
+            self.write_array_values(row, start_col, &values, format.as_deref(), &dates)?;
         }
 
         Ok(())
@@ -1491,7 +1444,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatCell::new()
             .set_rule(cell_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1544,7 +1497,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatText::new()
             .set_rule(text_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1594,7 +1547,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatAverage::new()
             .set_rule(avg_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1647,7 +1600,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatTop::new()
             .set_rule(top_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1679,7 +1632,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatDuplicate::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatDuplicate::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1715,7 +1668,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatBlank::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatBlank::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1751,7 +1704,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatError::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatError::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1811,7 +1764,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatDate::new()
             .set_rule(date_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1845,7 +1798,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatFormula::new()
             .set_rule(&*formula)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -2834,7 +2787,7 @@ impl RuscWorksheet {
 
         let rich_string: Vec<(&Format, &str)> = segments
             .iter()
-            .map(|(format, text)| (format, *text))
+            .map(|(format, text)| (&**format, *text))
             .collect();
         match &cell_format {
             Some(format) => ws.write_rich_string_with_format(row, col, &rich_string, format),
@@ -2846,6 +2799,45 @@ impl RuscWorksheet {
                 format!("Failed to write rich string: {}", e),
             )
         })?;
+
+        Ok(())
+    }
+
+    /// Writes `values` to consecutive cells of `row` the way `write` writes one
+    /// value, so missing values leave a cell empty or write a formatted blank.
+    ///
+    /// Reading an array element can run JavaScript, a getter or a `Proxy` trap,
+    /// that uses this workbook. The lock isn't reentrant, so it is held only
+    /// while a value is written, never while one is read.
+    fn write_array_values(
+        &self,
+        row: u32,
+        start_col: u16,
+        values: &Array<'_>,
+        format: Option<&Format>,
+        dates: &DateTimeFormats,
+    ) -> Result<()> {
+        for index in 0..values.len() {
+            let column = start_col + index as u16;
+            let value = match values.get::<Unknown<'_>>(index)? {
+                Some(value) => CellValue::from_js(&value).map_err(|error| {
+                    Error::new(
+                        error.status,
+                        format!("Invalid value at row {row}, col {column}: {}", error.reason),
+                    )
+                })?,
+                None => None,
+            };
+
+            self.with_worksheet(|ws| {
+                write_cell(ws, row, column, value, format, dates).map_err(|error| {
+                    Error::new(
+                        Status::GenericFailure,
+                        format!("Failed to write at row {row}, col {column}: {error}"),
+                    )
+                })
+            })?;
+        }
 
         Ok(())
     }
