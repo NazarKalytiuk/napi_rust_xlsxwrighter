@@ -145,6 +145,10 @@ What differs from Node.js:
   `useCustomTheme`, `addVbaProject`, `setTempdir`) throw, and so do
   `addWorksheetWithConstantMemory()` and `addWorksheetWithLowMemory()`, which
   need temporary files; use the default mode.
+- Constant and low memory modes may come to browsers later, with their temporary
+  files in the [origin private file system](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system)
+  (OPFS). They would then work only in Web Workers, where OPFS allows
+  synchronous file access. This isn't implemented yet.
 - `saveToBuffer()` returns a `Buffer` from the
   [`buffer`](https://www.npmjs.com/package/buffer) package, a `Uint8Array`
   subclass with the Node.js `Buffer` methods.
