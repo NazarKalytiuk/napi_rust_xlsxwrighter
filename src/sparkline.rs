@@ -1,7 +1,14 @@
 // Sparkline module for Excel sparklines
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
+use rust_xlsxwriter::utility::column_name_to_number;
 use rust_xlsxwriter::{ChartEmptyCells, Color, Sparkline, SparklineType};
+
+use crate::utils::parse_color;
+
+/// The number of rows and columns of an Excel worksheet.
+const MAX_ROWS: u32 = 1_048_576;
+const MAX_COLS: u16 = 16_384;
 
 #[napi]
 pub struct RuscSparkline {
@@ -53,8 +60,8 @@ impl RuscSparkline {
             ));
         }
 
-        let (row1, col1) = Self::parse_cell_reference(cells[0])?;
-        let (row2, col2) = Self::parse_cell_reference(cells[1])?;
+        let (row1, col1) = parse_cell_reference(cells[0])?;
+        let (row2, col2) = parse_cell_reference(cells[1])?;
 
         match sheet_name {
             Some(sheet_name) => {
@@ -67,32 +74,6 @@ impl RuscSparkline {
             None => self.local_range = Some((row1, col1, row2, col2)),
         }
         Ok(self)
-    }
-
-    /// Helper function to parse cell reference (e.g., "A1" -> (0, 0))
-    fn parse_cell_reference(cell: &str) -> Result<(u32, u16)> {
-        let mut col = 0u16;
-        let mut row_str = String::new();
-
-        for ch in cell.chars() {
-            if ch.is_ascii_uppercase() {
-                col = col * 26 + (ch as u16 - 'A' as u16 + 1);
-            } else if ch.is_ascii_digit() {
-                row_str.push(ch);
-            } else {
-                return Err(Error::new(Status::InvalidArg, "Invalid cell reference"));
-            }
-        }
-
-        if row_str.is_empty() {
-            return Err(Error::new(Status::InvalidArg, "Missing row number"));
-        }
-
-        let row: u32 = row_str
-            .parse()
-            .map_err(|_| Error::new(Status::InvalidArg, "Invalid row number"))?;
-
-        Ok((row - 1, col - 1)) // Convert to 0-based indexing
     }
 
     /// Set the type of sparkline: 'line', 'column', or 'winLose'
@@ -179,10 +160,10 @@ impl RuscSparkline {
         self
     }
 
-    /// Set the color of the sparkline (hex color like "#FF0000")
+    /// Set the color of the sparkline (a `Color`, e.g. "#FF0000" or "red")
     #[napi]
     pub fn set_sparkline_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_sparkline_color(parsed_color);
         Ok(self)
     }
@@ -190,7 +171,7 @@ impl RuscSparkline {
     /// Set the color of the high point marker
     #[napi]
     pub fn set_high_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_high_point_color(parsed_color);
         Ok(self)
     }
@@ -198,7 +179,7 @@ impl RuscSparkline {
     /// Set the color of the low point marker
     #[napi]
     pub fn set_low_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_low_point_color(parsed_color);
         Ok(self)
     }
@@ -206,7 +187,7 @@ impl RuscSparkline {
     /// Set the color of the first point marker
     #[napi]
     pub fn set_first_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_first_point_color(parsed_color);
         Ok(self)
     }
@@ -214,7 +195,7 @@ impl RuscSparkline {
     /// Set the color of the last point marker
     #[napi]
     pub fn set_last_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_last_point_color(parsed_color);
         Ok(self)
     }
@@ -222,7 +203,7 @@ impl RuscSparkline {
     /// Set the color of negative point markers
     #[napi]
     pub fn set_negative_points_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self
             .sparkline
             .clone()
@@ -233,7 +214,7 @@ impl RuscSparkline {
     /// Set the color of all point markers
     #[napi]
     pub fn set_markers_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = Self::parse_color(&color)?;
+        let parsed_color = parse_sparkline_color(&color)?;
         self.sparkline = self.sparkline.clone().set_markers_color(parsed_color);
         Ok(self)
     }
@@ -301,25 +282,6 @@ impl RuscSparkline {
         Ok(self)
     }
 
-    /// Helper function to parse color from hex string
-    fn parse_color(color_str: &str) -> Result<Color> {
-        if color_str.starts_with('#') && color_str.len() == 7 {
-            let r = u8::from_str_radix(&color_str[1..3], 16)
-                .map_err(|_| Error::new(Status::InvalidArg, "Invalid hex color"))?;
-            let g = u8::from_str_radix(&color_str[3..5], 16)
-                .map_err(|_| Error::new(Status::InvalidArg, "Invalid hex color"))?;
-            let b = u8::from_str_radix(&color_str[5..7], 16)
-                .map_err(|_| Error::new(Status::InvalidArg, "Invalid hex color"))?;
-            let color_value = ((r as u32) << 16) | ((g as u32) << 8) | (b as u32);
-            Ok(Color::RGB(color_value))
-        } else {
-            Err(Error::new(
-                Status::InvalidArg,
-                "Color must be in hex format (#RRGGBB)",
-            ))
-        }
-    }
-
     /// The sparkline as added to the worksheet named `sheet_name`, which a
     /// range set without a sheet name refers to
     pub(crate) fn for_worksheet(&self, sheet_name: &str) -> Sparkline {
@@ -331,4 +293,45 @@ impl RuscSparkline {
             None => self.sparkline.clone(),
         }
     }
+}
+
+/// Parses a cell reference such as `A1`, `a1` or `$A$1` into a zero-indexed row
+/// and column.
+fn parse_cell_reference(cell: &str) -> Result<(u32, u16)> {
+    let invalid = || {
+        Error::new(
+            Status::InvalidArg,
+            format!("Invalid cell reference: {cell}. Use a cell from A1 to XFD1048576"),
+        )
+    };
+
+    let reference = cell.strip_prefix('$').unwrap_or(cell);
+    let letters = reference
+        .bytes()
+        .take_while(u8::is_ascii_alphabetic)
+        .count();
+    let (column, row) = reference.split_at(letters);
+    let row = row.strip_prefix('$').unwrap_or(row);
+    // Excel's last column, XFD, has three letters. Longer names could exceed
+    // the integer type of `column_name_to_number`.
+    if !(1..=3).contains(&column.len()) || !row.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(invalid());
+    }
+
+    let column = column_name_to_number(&column.to_ascii_uppercase());
+    let row = row
+        .parse::<u32>()
+        .ok()
+        .filter(|row| (1..=MAX_ROWS).contains(row))
+        .ok_or_else(invalid)?;
+    if column >= MAX_COLS {
+        return Err(invalid());
+    }
+    Ok((row - 1, column))
+}
+
+/// Parses a `Color` of the JavaScript API. Sparklines report every invalid
+/// argument as `InvalidArg`.
+fn parse_sparkline_color(color: &str) -> Result<Color> {
+    parse_color(color).map_err(|error| Error::new(Status::InvalidArg, error.reason.clone()))
 }

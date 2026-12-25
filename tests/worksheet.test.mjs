@@ -396,3 +396,38 @@ describe('Strings that look like rich string XML', () => {
     expect(strings).toContain(`<si><t>${escaped}</t></si>`);
   });
 });
+
+describe("Worksheet.writeRow and writeRows past Excel's limits", () => {
+  const limits = "Row or column exceeds Excel's allowed limits";
+
+  // Columns are 16-bit in rust_xlsxwriter: these values wrapped around to column A.
+  test('a value after the last column is rejected behind any number of empty ones', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const row = Array.from({ length: 65537 }, () => null);
+    row[65536] = 7;
+
+    expect(() => worksheet.writeRow(0, 0, row)).toThrow(
+      `Failed to write at row 0, col 65536: ${limits}`,
+    );
+    expect(() => worksheet.writeRow(0, 65535, [null, 7])).toThrow(
+      `Failed to write at row 0, col 65536: ${limits}`,
+    );
+    expect(sheetXml(workbook)).not.toContain('<c ');
+  });
+
+  test('a row number past the largest integer is rejected', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+
+    expect(() => worksheet.writeRows(2 ** 32 - 1, 0, [[], [7]])).toThrow(limits);
+    expect(sheetXml(workbook)).not.toContain('<c ');
+  });
+
+  test('the last cell of a worksheet is writable', () => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().writeRows(1048574, 16382, [[], [null, 7]]);
+
+    expect(sheetXml(workbook)).toMatch(/<c r="XFD1048576"><v>7(?:\.0)?<\/v><\/c>/);
+  });
+});

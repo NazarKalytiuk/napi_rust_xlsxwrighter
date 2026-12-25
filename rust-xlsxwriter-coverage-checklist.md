@@ -35,8 +35,8 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1811 | 214 | 1597 | 585 | 273 | 739 | 36.6% |
-| Grouped input capabilities | 1733 | 211 | 1522 | 560 | 241 | 721 | 36.8% |
+| Symbol rows | 1811 | 214 | 1597 | 592 | 266 | 739 | 37.1% |
+| Grouped input capabilities | 1733 | 211 | 1522 | 567 | 234 | 721 | 37.3% |
 
 ## Dashboard і group milestones
 
@@ -60,7 +60,7 @@
 | [x] | [Захист аркуша](coverage-checklist/16-protection.md) | 18 | 18 | 0 | 0 | 0 | 100.0% |
 | N/A | [Серіалізація](coverage-checklist/17-serializer.md) | 0 | 0 | 0 | 0 | 20 | 0.0% |
 | [ ] | [Фігури](coverage-checklist/18-shape.md) | 142 | 123 | 0 | 19 | 7 | 86.6% |
-| [ ] | [Спарклайни](coverage-checklist/19-sparkline.md) | 33 | 23 | 8 | 2 | 0 | 69.7% |
+| [ ] | [Спарклайни](coverage-checklist/19-sparkline.md) | 33 | 30 | 1 | 2 | 0 | 90.9% |
 | [ ] | [Таблиці](coverage-checklist/20-table.md) | 95 | 86 | 5 | 4 | 0 | 90.5% |
 | [ ] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 0 | 3 | 1 | 0 | 0.0% |
 | [ ] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 0 | 0 | 12 | 2 | 0.0% |

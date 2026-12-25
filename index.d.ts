@@ -465,7 +465,7 @@ export declare class RuscSparkline {
   showHiddenData(enable: boolean): this
   /** Display sparkline right to left */
   setRightToLeft(enable: boolean): this
-  /** Set the color of the sparkline (hex color like "#FF0000") */
+  /** Set the color of the sparkline (a `Color`, e.g. "#FF0000" or "red") */
   setSparklineColor(color: string): this
   /** Set the color of the high point marker */
   setHighPointColor(color: string): this
@@ -674,7 +674,10 @@ export declare class RuscWorksheet {
    * empty writes a blank cell with the cell format.
    */
   writeRichStringWithFormat(row: number, col: number, richText: RuscRichText | Array<[string, RuscFormat | undefined | null]>, cellFormat: RuscFormat): void
-  /** Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC) */
+  /**
+   * Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC),
+   * including its fraction of a second
+   */
   writeDatetimeFromTimestamp(row: number, col: number, timestamp: number, format?: RuscFormat | undefined | null): void
   /** Write a datetime from year, month, day components */
   writeDatetimeFromYmd(row: number, col: number, year: number, month: number, day: number, format?: RuscFormat | undefined | null): void

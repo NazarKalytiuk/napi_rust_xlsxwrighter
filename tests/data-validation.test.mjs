@@ -394,7 +394,7 @@ function validationXml(validation) {
   const workbook = new Workbook();
   workbook.addWorksheet().addDataValidation(0, 0, 0, 0, validation);
   const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
-  return /<dataValidation [\s\S]*?<\/dataValidation>/.exec(sheet)?.[0];
+  return /<dataValidation [^>]*(?:\/>|>[\s\S]*?<\/dataValidation>)/.exec(sheet)?.[0];
 }
 
 describe('Data validation XLSX output', () => {
@@ -474,5 +474,46 @@ describe('Data validation XLSX output', () => {
     expect(() => new DataValidation().allowTextLengthFormula('between', '=$B$1')).toThrow(
       'Invalid validation rule: between',
     );
+  });
+});
+
+const setOptions = (validation) =>
+  validation
+    .ignoreBlank(false)
+    .showDropdown(false)
+    .showInputMessage(false)
+    .showErrorMessage(false)
+    .setInputTitle('Input title')
+    .setInputMessage('Input message')
+    .setErrorTitle('Error title')
+    .setErrorMessage('Error message')
+    .setErrorStyle('warning');
+
+describe('DataValidation options and the allow methods', () => {
+  test.each([
+    ['allowWholeNumber', ['equal', 1]],
+    ['allowWholeNumberBetween', [1, 5]],
+    ['allowDecimalNumber', ['equal', 1.5]],
+    ['allowDecimalNumberBetween', [1.5, 2.5]],
+    ['allowTextLength', ['equal', 3]],
+    ['allowTextLengthBetween', [1, 5]],
+    ['allowTextLengthFormula', ['equal', '=$B$1']],
+    ['allowListStrings', [['a', 'b']]],
+    ['allowListFormula', ['=$B$1:$B$3']],
+    ['allowCustom', ['=A1>1']],
+    ['allowAnyValue', []],
+  ])('%s keeps the options set before it', (method, args) => {
+    const before = setOptions(new DataValidation())[method](...args);
+    const after = setOptions(new DataValidation()[method](...args));
+
+    expect(validationXml(before)).toContain('errorTitle="Error title"');
+    expect(validationXml(before)).toBe(validationXml(after));
+  });
+
+  test('the last allow method replaces the rule of an earlier one', () => {
+    const replaced = new DataValidation().allowWholeNumberBetween(1, 5).allowListStrings(['a']);
+    const list = new DataValidation().allowListStrings(['a']);
+
+    expect(validationXml(replaced)).toBe(validationXml(list));
   });
 });

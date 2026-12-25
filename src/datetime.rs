@@ -24,10 +24,27 @@ pub(crate) fn from_js_time(time: f64) -> Result<ExcelDateTime, XlsxError> {
         ));
     }
     let seconds = (time / 1000.0).floor();
+    from_unix_time(seconds as i64, time - seconds * 1000.0)
+}
+
+/// The Excel datetime of a Unix timestamp in seconds, which can have a fraction.
+pub(crate) fn from_timestamp(timestamp: f64) -> Result<ExcelDateTime, XlsxError> {
+    // Casting to an integer would turn NaN into 0, a valid timestamp.
+    if timestamp.is_nan() {
+        return Err(XlsxError::DateTimeRangeError(
+            "Unix timestamp is NaN".to_string(),
+        ));
+    }
+    let seconds = timestamp.floor();
+    from_unix_time(seconds as i64, (timestamp - seconds) * 1000.0)
+}
+
+/// The Excel datetime `millis` milliseconds, less than a second, after a Unix
+/// timestamp.
+fn from_unix_time(seconds: i64, millis: f64) -> Result<ExcelDateTime, XlsxError> {
     // `from_timestamp` checks the 1900-9999 range and handles Excel's 1900 leap
     // year; the milliseconds are then added to the serial value.
-    let datetime = ExcelDateTime::from_timestamp(seconds as i64)?;
-    let millis = time - seconds * 1000.0;
+    let datetime = ExcelDateTime::from_timestamp(seconds)?;
     if millis == 0.0 {
         return Ok(datetime);
     }

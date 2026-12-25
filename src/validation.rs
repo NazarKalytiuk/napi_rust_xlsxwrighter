@@ -29,15 +29,17 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_whole_number(&mut self, rule: String, value: i32) -> Result<()> {
         let rule_enum = parse_validation_rule(&rule, value)?;
-        self.validation = DataValidation::new().allow_whole_number(rule_enum);
+        self.validation = self.validation.clone().allow_whole_number(rule_enum);
         Ok(())
     }
 
     /// Allow whole number validation between two values
     #[napi]
     pub fn allow_whole_number_between(&mut self, min: i32, max: i32) -> Result<()> {
-        self.validation =
-            DataValidation::new().allow_whole_number(DataValidationRule::Between(min, max));
+        self.validation = self
+            .validation
+            .clone()
+            .allow_whole_number(DataValidationRule::Between(min, max));
         Ok(())
     }
 
@@ -45,15 +47,17 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_decimal_number(&mut self, rule: String, value: f64) -> Result<()> {
         let rule_enum = parse_validation_rule(&rule, value)?;
-        self.validation = DataValidation::new().allow_decimal_number(rule_enum);
+        self.validation = self.validation.clone().allow_decimal_number(rule_enum);
         Ok(())
     }
 
     /// Allow decimal number validation between two values
     #[napi]
     pub fn allow_decimal_number_between(&mut self, min: f64, max: f64) -> Result<()> {
-        self.validation =
-            DataValidation::new().allow_decimal_number(DataValidationRule::Between(min, max));
+        self.validation = self
+            .validation
+            .clone()
+            .allow_decimal_number(DataValidationRule::Between(min, max));
         Ok(())
     }
 
@@ -61,7 +65,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_text_length(&mut self, rule: String, length: f64) -> Result<()> {
         let rule_enum = parse_validation_rule(&rule, text_length("Text length", length)?)?;
-        self.validation = DataValidation::new().allow_text_length(rule_enum);
+        self.validation = self.validation.clone().allow_text_length(rule_enum);
         Ok(())
     }
 
@@ -72,7 +76,7 @@ impl RuscDataValidation {
             text_length("Minimum text length", min)?,
             text_length("Maximum text length", max)?,
         );
-        self.validation = DataValidation::new().allow_text_length(rule);
+        self.validation = self.validation.clone().allow_text_length(rule);
         Ok(())
     }
 
@@ -80,7 +84,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_text_length_formula(&mut self, rule: String, formula: String) -> Result<()> {
         let rule_enum = parse_validation_rule(&rule, Formula::new(formula))?;
-        self.validation = DataValidation::new().allow_text_length_formula(rule_enum);
+        self.validation = self.validation.clone().allow_text_length_formula(rule_enum);
         Ok(())
     }
 
@@ -88,7 +92,9 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_list_strings(&mut self, list: Vec<String>) -> Result<()> {
         let string_refs: Vec<&str> = list.iter().map(|s| s.as_str()).collect();
-        self.validation = DataValidation::new()
+        self.validation = self
+            .validation
+            .clone()
             .allow_list_strings(&string_refs)
             .map_err(|e| {
                 Error::new(Status::GenericFailure, format!("Failed to set list: {}", e))
@@ -99,21 +105,24 @@ impl RuscDataValidation {
     /// Allow list validation from a formula/cell range
     #[napi]
     pub fn allow_list_formula(&mut self, formula: String) -> Result<()> {
-        self.validation = DataValidation::new().allow_list_formula(Formula::new(formula));
+        self.validation = self
+            .validation
+            .clone()
+            .allow_list_formula(Formula::new(formula));
         Ok(())
     }
 
     /// Allow custom formula validation
     #[napi]
     pub fn allow_custom(&mut self, formula: String) -> Result<()> {
-        self.validation = DataValidation::new().allow_custom(Formula::new(formula));
+        self.validation = self.validation.clone().allow_custom(Formula::new(formula));
         Ok(())
     }
 
     /// Allow any value (mainly used for input messages)
     #[napi]
     pub fn allow_any_value(&mut self) -> Result<()> {
-        self.validation = DataValidation::new().allow_any_value();
+        self.validation = self.validation.clone().allow_any_value();
         Ok(())
     }
 

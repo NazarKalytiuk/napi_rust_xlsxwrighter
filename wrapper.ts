@@ -95,8 +95,8 @@ export type ThemeColor = `theme:${number}:${number}`;
 
 /**
  * Color value - a named color, a `#RRGGBB` hex code, or a theme color.
- * Theme colors are accepted by cell formats (font, fill and border colors)
- * and worksheet tab colors.
+ * Theme colors are accepted by cell formats (font, fill and border colors),
+ * worksheet tab colors, shapes and sparklines.
  */
 export type Color = RgbColor | ThemeColor;
 
@@ -1303,7 +1303,7 @@ export class Worksheet {
    * Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC)
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
-   * @param timestamp - Unix timestamp in seconds
+   * @param timestamp - Unix timestamp in seconds, which can have a fraction
    * @param format - Optional format; unless it has a number format of its own,
    *   the value is shown with Excel's built-in date, date-time or time format
    * @example
@@ -1456,7 +1456,7 @@ export class Worksheet {
     } else if (typeof datetime === 'string') {
       // ISO string
       return this.writeDatetimeFromString(row, col, datetime, format);
-    } else if (typeof datetime === 'object') {
+    } else if (typeof datetime === 'object' && datetime !== null) {
       // Object with year, month, day, etc.
       if (datetime.hour !== undefined || datetime.min !== undefined || datetime.sec !== undefined) {
         return this.writeDatetimeFromYmdHms(
@@ -3383,8 +3383,8 @@ export class Sparkline {
 
   /**
    * Set the data range for the sparkline
-   * @param range - Range string (e.g., 'Sheet1!A1:E1' or 'A1:E1'); a range without a
-   *   sheet name refers to the worksheet the sparkline is added to
+   * @param range - Range string (e.g., 'Sheet1!A1:E1', 'A1:E1' or '$A$1:$E$1'); a range
+   *   without a sheet name refers to the worksheet the sparkline is added to
    */
   setRange(range: string): this {
     this._native.setRange(range);
@@ -3483,7 +3483,7 @@ export class Sparkline {
 
   /**
    * Set the color of the sparkline
-   * @param color - Hex color (e.g., '#FF0000')
+   * @param color - {@link Color}, e.g. '#FF0000' or 'red'
    */
   setSparklineColor(color: string): this {
     this._native.setSparklineColor(color);
@@ -3492,7 +3492,7 @@ export class Sparkline {
 
   /**
    * Set the color of the high point marker
-   * @param color - Hex color (e.g., '#00FF00')
+   * @param color - {@link Color}, e.g. '#00FF00' or 'red'
    */
   setHighPointColor(color: string): this {
     this._native.setHighPointColor(color);
@@ -3501,7 +3501,7 @@ export class Sparkline {
 
   /**
    * Set the color of the low point marker
-   * @param color - Hex color (e.g., '#FF0000')
+   * @param color - {@link Color}, e.g. '#FF0000' or 'red'
    */
   setLowPointColor(color: string): this {
     this._native.setLowPointColor(color);
@@ -3510,7 +3510,7 @@ export class Sparkline {
 
   /**
    * Set the color of the first point marker
-   * @param color - Hex color (e.g., '#0000FF')
+   * @param color - {@link Color}, e.g. '#0000FF' or 'red'
    */
   setFirstPointColor(color: string): this {
     this._native.setFirstPointColor(color);
@@ -3519,7 +3519,7 @@ export class Sparkline {
 
   /**
    * Set the color of the last point marker
-   * @param color - Hex color (e.g., '#0000FF')
+   * @param color - {@link Color}, e.g. '#0000FF' or 'red'
    */
   setLastPointColor(color: string): this {
     this._native.setLastPointColor(color);
@@ -3528,7 +3528,7 @@ export class Sparkline {
 
   /**
    * Set the color of negative point markers
-   * @param color - Hex color (e.g., '#FFA500')
+   * @param color - {@link Color}, e.g. '#FFA500' or 'red'
    */
   setNegativePointsColor(color: string): this {
     this._native.setNegativePointsColor(color);
@@ -3537,7 +3537,7 @@ export class Sparkline {
 
   /**
    * Set the color of all point markers
-   * @param color - Hex color (e.g., '#000000')
+   * @param color - {@link Color}, e.g. '#000000' or 'red'
    */
   setMarkersColor(color: string): this {
     this._native.setMarkersColor(color);

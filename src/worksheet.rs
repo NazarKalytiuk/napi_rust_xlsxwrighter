@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use crate::button::RuscButton;
 use crate::chart::RuscChart;
-use crate::datetime::{DateTimeFormats, from_js_time};
+use crate::datetime::{DateTimeFormats, from_js_time, from_timestamp};
 use crate::format::RuscFormat;
 use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
 use crate::image::RuscImage;
@@ -196,7 +196,8 @@ impl RuscWorksheet {
         let format = format.map(RuscFormat::to_format);
 
         for row_offset in 0..rows.len() {
-            let row = start_row + row_offset;
+            // Saturating is enough to reject a row: `u32::MAX` is past Excel's limit.
+            let row = start_row.saturating_add(row_offset);
             let values = match rows.get::<Unknown<'_>>(row_offset)? {
                 // SAFETY: `is_array()` established that this is a JavaScript array.
                 Some(values) if values.is_array()? => unsafe { values.cast::<Array>()? },
@@ -326,7 +327,8 @@ impl RuscWorksheet {
         self.write_rich_text(row, col, &rich_text, Some(cell_format))
     }
 
-    /// Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC)
+    /// Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC),
+    /// including its fraction of a second
     #[napi]
     pub fn write_datetime_from_timestamp(
         &self,
@@ -343,7 +345,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let datetime = ExcelDateTime::from_timestamp(timestamp as i64).map_err(|e| {
+        let datetime = from_timestamp(timestamp).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
                 format!("Failed to create datetime from timestamp: {}", e),
@@ -2799,7 +2801,7 @@ impl RuscWorksheet {
         dates: &DateTimeFormats,
     ) -> Result<()> {
         for index in 0..values.len() {
-            let column = start_col + index as u16;
+            let column = u32::from(start_col).saturating_add(index);
             let value = match values.get::<Unknown<'_>>(index)? {
                 Some(value) => CellValue::from_js(&value).map_err(|error| {
                     Error::new(
@@ -2811,7 +2813,10 @@ impl RuscWorksheet {
             };
 
             self.with_worksheet(|ws| {
-                write_cell(ws, row, column, value, format, dates).map_err(|error| {
+                // `u16::MAX` is past Excel's column limit too, so a column that
+                // doesn't fit is rejected like any other after the last one.
+                let col = u16::try_from(column).unwrap_or(u16::MAX);
+                write_cell(ws, row, col, value, format, dates).map_err(|error| {
                     Error::new(
                         Status::GenericFailure,
                         format!("Failed to write at row {row}, col {column}: {error}"),

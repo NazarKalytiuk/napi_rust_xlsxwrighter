@@ -570,8 +570,66 @@ describe('Sparkline ranges in XLSX output', () => {
     ['A1', "Invalid cell range. Use 'A1:E1' format"],
     ['Sheet1!A1:B1:C1', "Invalid cell range. Use 'A1:E1' format"],
     ['A!B!A1:B1', "Invalid range format. Use 'Sheet!A1:B10' or 'A1:B10'"],
-    ['a1:b1', 'Invalid cell reference'],
+    ['A0:A3', 'Invalid cell reference: A0'],
+    ['1:3', 'Invalid cell reference: 1'],
+    ['A:C', 'Invalid cell reference: A'],
+    ['A1B2:C3', 'Invalid cell reference: A1B2'],
+    ['A+1:A3', 'Invalid cell reference: A+1'],
+    ['é1:é3', 'Invalid cell reference: é1'],
+    ['XFE1:XFE3', 'Invalid cell reference: XFE1'],
+    // 65,537 columns, which wrapped around to column A
+    ['CRXQ1:CRXQ3', 'Invalid cell reference: CRXQ1'],
+    ['A1:A1048577', 'Invalid cell reference: A1048577'],
+    ['A1:A99999999999', 'Invalid cell reference: A99999999999'],
   ])('rejects the range %s', (range, message) => {
     expect(() => new Sparkline().setRange(range)).toThrow(message);
+  });
+
+  it.each([
+    ['a1:e1', 'Report!A1:E1'],
+    ['$A$1:$E$1', 'Report!A1:E1'],
+    ['Source!$b2:F$2', 'Source!B2:F2'],
+    ['XFD1:XFD1048576', 'Report!XFD1:XFD1048576'],
+  ])('reads the range %s as %s', (range, expected) => {
+    const workbook = new Workbook();
+    workbook.addWorksheet('Report').addSparkline(0, 0, new Sparkline().setRange(range));
+
+    expect(sparklineRanges(workbook, 1)).toEqual({ A1: expected });
+  });
+});
+
+describe('Sparkline color values', () => {
+  const colorSetters = [
+    ['setSparklineColor', 'colorSeries'],
+    ['setHighPointColor', 'colorHigh'],
+    ['setLowPointColor', 'colorLow'],
+    ['setFirstPointColor', 'colorFirst'],
+    ['setLastPointColor', 'colorLast'],
+    ['setNegativePointsColor', 'colorNegative'],
+    ['setMarkersColor', 'colorMarkers'],
+  ];
+
+  it.each(colorSetters)('%s takes hex, named and theme colors', (setter, element) => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    for (const [row, color] of ['#12ab3F', 'red', 'theme:4:0'].entries()) {
+      worksheet.addSparkline(row, 0, new Sparkline().setRange('B1:F1')[setter](color));
+    }
+
+    const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+    const colors = [...sheet.matchAll(new RegExp(`<x14:${element} ([^>]*)/>`, 'g'))];
+    expect(colors.map(([, attributes]) => attributes).toSorted()).toEqual([
+      'rgb="FF12AB3F"',
+      'rgb="FFFF0000"',
+      'theme="4"',
+    ]);
+  });
+
+  // '#aééa' has the seven bytes of '#RRGGBB', but not on character boundaries:
+  // it used to abort the process.
+  it.each(['#aééa', '#+1+1+1', '#FFF', 'FF0000', 'unknown', ''])('rejects %j', (color) => {
+    for (const [setter] of colorSetters) {
+      expect(() => new Sparkline()[setter](color)).toThrow(`Invalid color: ${color}`);
+    }
   });
 });
