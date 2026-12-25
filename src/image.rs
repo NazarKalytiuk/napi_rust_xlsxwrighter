@@ -1,6 +1,8 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{Image, ObjectMovement, Url};
+use rust_xlsxwriter::{Image, Url};
+
+use crate::utils::parse_object_movement;
 
 /// Wrapper for Image to insert images into worksheets
 #[napi]
@@ -92,22 +94,7 @@ impl RuscImage {
     /// Options: 'moveAndSize', 'moveOnly', 'none', 'moveAndSizeAfter'
     #[napi]
     pub fn set_object_movement(&mut self, option: String) -> Result<&Self> {
-        let movement = match option.as_str() {
-            "moveAndSize" => ObjectMovement::MoveAndSizeWithCells,
-            "moveOnly" => ObjectMovement::MoveButDontSizeWithCells,
-            "none" => ObjectMovement::DontMoveOrSizeWithCells,
-            "moveAndSizeAfter" => ObjectMovement::MoveAndSizeWithCellsAfter,
-            _ => {
-                return Err(Error::new(
-                    Status::GenericFailure,
-                    format!(
-                        "Invalid object movement option: {}. Valid values: 'moveAndSize', 'moveOnly', 'none', 'moveAndSizeAfter'",
-                        option
-                    ),
-                ));
-            }
-        };
-
+        let movement = parse_object_movement(&option)?;
         self.update(|image| image.set_object_movement(movement));
         Ok(self)
     }

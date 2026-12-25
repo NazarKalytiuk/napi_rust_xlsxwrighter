@@ -1,6 +1,7 @@
 use napi::bindgen_prelude::*;
 use rust_xlsxwriter::{
     ChartType, Color, DataValidationRule, FormatBorder, IgnoreError, IntoDataValidationValue,
+    ObjectMovement,
 };
 
 /// Parses a single-value `ValidationRule` of the JavaScript API, comparing
@@ -49,6 +50,22 @@ pub fn parse_border(border: &str) -> Result<FormatBorder> {
             ));
         }
     })
+}
+
+/// Parses how an image, shape or button moves and sizes with the cells under it.
+pub fn parse_object_movement(option: &str) -> Result<ObjectMovement> {
+    match option {
+        "moveAndSize" => Ok(ObjectMovement::MoveAndSizeWithCells),
+        "moveOnly" => Ok(ObjectMovement::MoveButDontSizeWithCells),
+        "none" => Ok(ObjectMovement::DontMoveOrSizeWithCells),
+        "moveAndSizeAfter" => Ok(ObjectMovement::MoveAndSizeWithCellsAfter),
+        _ => Err(Error::new(
+            Status::InvalidArg,
+            format!(
+                "Invalid object movement option: {option}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'"
+            ),
+        )),
+    }
 }
 
 /// Parses a `Color` of the JavaScript API: a named color, `#RRGGBB`, or a

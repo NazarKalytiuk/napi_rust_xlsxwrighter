@@ -3,6 +3,8 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::Button;
 
+use crate::utils::parse_object_movement;
+
 #[napi]
 pub struct RuscButton {
     pub(crate) button: Button,
@@ -62,24 +64,7 @@ impl RuscButton {
     /// Set how the button moves and sizes with cells
     #[napi]
     pub fn set_object_movement(&mut self, option: String) -> Result<&Self> {
-        use rust_xlsxwriter::ObjectMovement;
-
-        let movement = match option.as_str() {
-            "moveAndSize" => ObjectMovement::MoveAndSizeWithCells,
-            "moveOnly" => ObjectMovement::MoveButDontSizeWithCells,
-            "none" => ObjectMovement::DontMoveOrSizeWithCells,
-            "moveAndSizeAfter" => ObjectMovement::MoveAndSizeWithCellsAfter,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid object movement option: {}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'",
-                        option
-                    ),
-                ));
-            }
-        };
-
+        let movement = parse_object_movement(&option)?;
         self.button = self.button.clone().set_object_movement(movement);
         Ok(self)
     }

@@ -7,7 +7,7 @@ use rust_xlsxwriter::{
     ShapeTextHorizontalAlignment, ShapeTextVerticalAlignment,
 };
 
-use crate::utils::parse_color;
+use crate::utils::{parse_color, parse_object_movement};
 
 #[napi]
 pub struct RuscShape {
@@ -55,24 +55,7 @@ impl RuscShape {
     /// Set how the shape moves and sizes with cells
     #[napi]
     pub fn set_object_movement(&mut self, option: String) -> Result<&Self> {
-        use rust_xlsxwriter::ObjectMovement;
-
-        let movement = match option.as_str() {
-            "moveAndSize" => ObjectMovement::MoveAndSizeWithCells,
-            "moveOnly" => ObjectMovement::MoveButDontSizeWithCells,
-            "none" => ObjectMovement::DontMoveOrSizeWithCells,
-            "moveAndSizeAfter" => ObjectMovement::MoveAndSizeWithCellsAfter,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid object movement option: {}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'",
-                        option
-                    ),
-                ));
-            }
-        };
-
+        let movement = parse_object_movement(&option)?;
         self.shape = self.shape.clone().set_object_movement(movement);
         Ok(self)
     }
