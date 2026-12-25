@@ -77,7 +77,7 @@ expectTypeOf(
   new ShapePatternFill().setPattern('dotted20Percent').setForegroundColor('gray'),
 ).toEqualTypeOf<ShapePatternFill>();
 expectTypeOf(
-  new ShapeFont().setName('Arial').setSize(8).setBold().setColor('red'),
+  new ShapeFont().setName('Arial').setSize(8).setBold().setStrikethrough().setColor('red'),
 ).toEqualTypeOf<ShapeFont>();
 expectTypeOf(
   new ShapeText().setHorizontalAlignment('center').setDirection('rotate270'),

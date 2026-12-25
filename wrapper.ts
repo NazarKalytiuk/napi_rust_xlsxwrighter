@@ -1664,8 +1664,8 @@ export class Worksheet {
    * Group a range of rows into an outline level. A range inside an existing
    * group adds a nested level; groups nest up to 7 deep.
    *
-   * Throws on a constant or low memory worksheet: rust_xlsxwriter 0.104.0
-   * writes the rows of those worksheets without their outline level.
+   * On a constant or low memory worksheet, group rows before writing them:
+   * finished rows are already in the temporary file.
    * @param firstRow - First row (0-indexed)
    * @param lastRow - Last row (0-indexed), inclusive
    * @example
@@ -1678,7 +1678,7 @@ export class Worksheet {
 
   /**
    * Group a range of rows into a collapsed outline level, with the rows hidden.
-   * Throws on a constant or low memory worksheet, like {@link Worksheet.groupRows}.
+   * On a constant or low memory worksheet, group rows before writing them.
    * @param firstRow - First row (0-indexed)
    * @param lastRow - Last row (0-indexed), inclusive
    */
@@ -4064,9 +4064,6 @@ export class ShapePatternFill {
 /**
  * Font of shape text, for {@link Shape.setFont}: the theme font at 11 pt by
  * default.
- *
- * Strikethrough isn't available: rust_xlsxwriter 0.104.0 doesn't write it for
- * shape text.
  */
 export class ShapeFont {
   /** Internal native binding */
@@ -4087,7 +4084,7 @@ export class ShapeFont {
 
   /**
    * Set the font size
-   * @param size - Size in points, from 1 to 4000 in steps of 0.5
+   * @param size - Size in points, from 1 to 4000, rounded to hundredths
    */
   setSize(size: number): this {
     this._native.setSize(size);
@@ -4109,6 +4106,12 @@ export class ShapeFont {
   /** Underline the text with a single line */
   setUnderline(): this {
     this._native.setUnderline();
+    return this;
+  }
+
+  /** Strike through the text with a single line */
+  setStrikethrough(): this {
+    this._native.setStrikethrough();
     return this;
   }
 

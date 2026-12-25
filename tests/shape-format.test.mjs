@@ -384,9 +384,9 @@ describe('Shape formatting validation', () => {
     );
   });
 
-  test.each([0.5, 8.25, 4000.5, Number.NaN])('rejects a font size of %s', (size) => {
+  test.each([0.99, 4000.01, Number.NaN])('rejects a font size of %s', (size) => {
     expect(() => new ShapeFont().setSize(size)).toThrow(
-      `Shape font size must be between 1 and 4000 points in steps of 0.5, got ${size}`,
+      `Shape font size must be between 1 and 4000 points, got ${size}`,
     );
   });
 
@@ -406,5 +406,26 @@ describe('Shape formatting validation', () => {
     expect(() => new ShapeText().setDirection('rotate180')).toThrow(
       "Invalid shape text direction: rotate180. Use 'horizontal', 'rotate90', 'rotate270', 'stacked' or 'rotate90EastAsian'",
     );
+  });
+});
+
+describe('Shape font properties fixed in rust_xlsxwriter 0.105.0', () => {
+  test('writes strikethrough text', () => {
+    const drawing = drawingXml(
+      Shape.textbox().setText('Old').setFont(new ShapeFont().setStrikethrough()),
+    );
+    expect(drawing).toMatch(/<a:rPr [^>]*strike="sngStrike"/);
+  });
+
+  // 1.09 * 100 is 109.00000000000001 in floating point.
+  test.each([
+    [1.09, '109'],
+    [8.15, '815'],
+    [8.25, '825'],
+  ])('writes the font size %s as whole hundredths of a point', (size, sz) => {
+    const drawing = drawingXml(
+      Shape.textbox().setText('Size').setFont(new ShapeFont().setSize(size)),
+    );
+    expect(drawing).toContain(` sz="${sz}"`);
   });
 });

@@ -87,11 +87,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: false,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Add a new worksheet with constant memory mode to the workbook
@@ -125,11 +121,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: true,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Add a new worksheet with low memory mode to the workbook
@@ -160,11 +152,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: true,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Set a custom temporary directory for constant memory mode

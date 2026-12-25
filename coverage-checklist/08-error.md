@@ -2,10 +2,10 @@
 
 [← Coverage dashboard](../rust-xlsxwriter-coverage-checklist.md)
 
-> Pinned baseline: `rust_xlsxwriter 0.104.0`; **40 grouped capabilities**, **76 canonical symbol rows**.
+> Pinned baseline: `rust_xlsxwriter 0.107.0`; **41 grouped capabilities**, **78 canonical symbol rows**.
 
-- Grouped: **0 full · 36 partial · 2 missing · 2 N/A**.
-- Symbol rows: **0 full · 68 partial · 4 missing · 4 N/A**.
+- Grouped: **0 full · 36 partial · 2 missing · 3 N/A**.
+- Symbol rows: **0 full · 68 partial · 4 missing · 6 N/A**.
 - `[x] FULL`; `[ ] PARTIAL`; `[ ] MISSING`; plain `N/A` is outside the compiled/runtime denominator.
 - Before marking `FULL`, satisfy the [shared definition of done](../rust-xlsxwriter-coverage-checklist.md#definition-of-done).
 
@@ -91,6 +91,9 @@
 - [ ] **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant` — → `JavaScript Error boundary`, `N-API Error boundary` — evidence: `runtime` — tests: `tests/advanced-styling.test.mjs:57`, `tests/advanced-styling.test.mjs:85`, `tests/advanced-styling.test.mjs:113` — gap: The operation can reject/throw, but XlsxError variants and payloads are flattened into JavaScript Error text rather than preserved structurally. <!-- coverage-capability:rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant -->
   - **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant -->
   - **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant::0#field` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::SparklineError#variant::0#field -->
+- **N/A** `rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant` — gap: Out of the compiled dependency baseline; requires optional feature(s): streaming. <!-- coverage-capability:rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant -->
+  - **N/A** `rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant -->
+  - **N/A** `rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant::0#field` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::StreamingError#variant::0#field -->
 - [ ] **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::TableError#variant` — → `JavaScript Error boundary`, `N-API Error boundary` — evidence: `runtime` — tests: `tests/advanced-styling.test.mjs:57`, `tests/advanced-styling.test.mjs:85`, `tests/advanced-styling.test.mjs:113` — gap: The operation can reject/throw, but XlsxError variants and payloads are flattened into JavaScript Error text rather than preserved structurally. <!-- coverage-capability:rust_xlsxwriter::error::XlsxError#enum::TableError#variant -->
   - **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::TableError#variant` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::TableError#variant -->
   - **PARTIAL** `rust_xlsxwriter::error::XlsxError#enum::TableError#variant::0#field` <!-- coverage-row:rust_xlsxwriter::error::XlsxError#enum::TableError#variant::0#field -->

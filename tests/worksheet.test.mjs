@@ -384,3 +384,15 @@ describe('Worksheet.writeRow and writeRows with getters that use the workbook', 
     expect(sheet).toMatch(/<c r="A5"><v>42(?:\.0)?<\/v><\/c>/);
   });
 });
+
+describe('Strings that look like rich string XML', () => {
+  // rust_xlsxwriter 0.104.0 wrote these unescaped, which corrupted the file.
+  test.each(['<r>a & b</r>', '<r><t>bold</t></r>', '<r>'])('%s is written as text', (text) => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().write(0, 0, text);
+
+    const strings = readXlsxPart(workbook.saveToBuffer(), 'xl/sharedStrings.xml');
+    const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    expect(strings).toContain(`<si><t>${escaped}</t></si>`);
+  });
+});

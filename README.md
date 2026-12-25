@@ -172,7 +172,7 @@ const worksheet = workbook.addWorksheetWithConstantMemory('Large');
 
 - **Use when**: Millions of rows with memory constraints
 - **Memory**: Constant ~0.02 MB (regardless of size!)
-- **Limitations**: Sequential row writing only, no tables, no row groups (`groupRows()` throws)
+- **Limitations**: Sequential row writing only, no tables; group rows before writing them
 
 > **Important:** For large exports, use `save(filename)` or `await saveToStream(writable)` instead of `saveToBuffer()`. `saveToStream()` is temp-file-backed: it saves to the operating system's temporary directory, pipes the file into the writable, waits for completion, and removes the temporary file. It avoids buffering the entire XLSX file in JavaScript memory, but it does use temporary disk I/O.
 
@@ -199,7 +199,7 @@ const worksheet = workbook.addWorksheetWithLowMemory('Sales');
 - **Use when**: Large datasets with repeated strings
 - **Memory**: Scales with unique strings
 - **Best for**: Categorical data, status fields, repeated names
-- **Limitations**: Sequential row writing only, no row groups (`groupRows()` throws)
+- **Limitations**: Sequential row writing only; group rows before writing them
 
 ## TypeScript Support
 
@@ -284,7 +284,7 @@ workbook.save('output.xlsx');
 - **Shape**: Textboxes with `setFormat()`, `setFont()` and `setTextOptions()`
 - **ShapeFormat**: `setSolidFill()`, `setPatternFill()`, `setNoFill()`, `setLine()`, `setNoLine()`
 - **ShapeSolidFill** / **ShapePatternFill** / **ShapeLine**: colors (named, `#RRGGBB`, `theme:<color>:<shade>`), transparency, 48 patterns, line width and 8 dash types
-- **ShapeFont**: name, size, bold, italic, underline, color
+- **ShapeFont**: name, size, bold, italic, underline, strikethrough, color
 - **ShapeText**: horizontal and vertical alignment, text direction (`rotate90`, `rotate270`, `stacked`, ...)
 
 ## Examples
@@ -517,8 +517,7 @@ the workload sequentially by row.
 ## Limitations
 
 - ❌ **Read-only**: Cannot read existing Excel files (rust_xlsxwriter is write-only)
-- ❌ **Memory mode constraints**: Constant/low memory modes require sequential row writing and don't support row groups (rust_xlsxwriter 0.104.0 writes their rows without an outline level)
-- ❌ **Shape text strikethrough**: rust_xlsxwriter 0.104.0 doesn't write it, so `ShapeFont` has no `setStrikethrough()`
+- ❌ **Memory mode constraints**: Constant/low memory modes require sequential row writing, and row settings and groups must be set before the row is written
 
 ## Contributing
 
