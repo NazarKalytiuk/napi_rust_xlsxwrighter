@@ -47,6 +47,20 @@ describe('Browser entry', () => {
     expect(globalThis.process).toBeUndefined();
   });
 
+  test('saves to a buffer asynchronously', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Async');
+    worksheet.write(0, 0, 'saved');
+
+    const saving = workbook.saveToBufferAsync();
+    expect(() => worksheet.write(1, 0, 'too early')).toThrow('The workbook is being saved');
+    const buffer = await saving;
+
+    const { sheets } = await commands.inspectXlsx(buffer.toString('base64'));
+    expect(sheets[0].cells.A1.text).toBe('saved');
+    worksheet.write(1, 0, 'usable again');
+  });
+
   test('writes a workbook that uses every part of the API', async () => {
     const workbook = new Workbook();
     workbook.setProperties(new DocProperties().setTitle('Browser report').setAuthor('Vitest'));

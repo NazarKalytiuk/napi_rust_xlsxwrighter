@@ -585,6 +585,16 @@ export declare class RuscWorkbook {
   /** Save the workbook to a buffer */
   saveToBuffer(): Buffer
   /**
+   * Save the workbook to a file on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveAsync(filename: string): Promise<void>
+  /**
+   * Save the workbook to a buffer on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveToBufferAsync(): Promise<Buffer>
+  /**
    * Define a named range or formula
    *
    * # Arguments

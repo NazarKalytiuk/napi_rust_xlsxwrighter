@@ -134,6 +134,8 @@ What differs from Node.js:
 - `saveToBuffer()` returns a `Buffer` from the
   [`buffer`](https://www.npmjs.com/package/buffer) package, a `Uint8Array`
   subclass with the Node.js `Buffer` methods.
+- `saveToBufferAsync()` works, but this build has no threads, so it blocks the
+  page like `saveToBuffer()`; use a Web Worker for large exports.
 - The module loads with top-level await, so the bundle must target browsers
   that support it (current Chrome, Edge, Firefox and Safari do, and so do
   Vite's default build targets).
@@ -234,7 +236,8 @@ workbook.save('output.xlsx');
 - `setTabRatio(ratio)` - Width of the sheet tab bar vs. the horizontal scroll bar (0-100)
 - `save(filename)` - Save to file
 - `saveToBuffer()` - Save to Buffer
-- `saveToStream(writable)` - Save through a temp file and await stream completion
+- `saveAsync(filename)` / `saveToBufferAsync()` - Save on a worker thread, without blocking the event loop. Until the promise settles, other calls on the workbook and its worksheets throw
+- `saveToStream(writable)` - Save through a temp file, written on a worker thread like `saveAsync()`, and await stream completion
 - `defineName(name, formula)` - Define named range
 - `readOnlyRecommended()` - Mark as read-only recommended
 - `addVbaProject(path)` - Add VBA macros
