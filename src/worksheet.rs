@@ -1,6 +1,5 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use parking_lot::Mutex;
 use rust_xlsxwriter::{
     ConditionalFormat2ColorScale, ConditionalFormat3ColorScale, ConditionalFormatAverage,
     ConditionalFormatAverageRule, ConditionalFormatBlank, ConditionalFormatCell,
@@ -8,7 +7,7 @@ use rust_xlsxwriter::{
     ConditionalFormatDateRule, ConditionalFormatDuplicate, ConditionalFormatError,
     ConditionalFormatFormula, ConditionalFormatIconSet, ConditionalFormatIconType,
     ConditionalFormatText, ConditionalFormatTextRule, ConditionalFormatTop,
-    ConditionalFormatTopRule, ExcelDateTime, Format, Url, Workbook,
+    ConditionalFormatTopRule, ExcelDateTime, Format, Url,
 };
 use std::sync::Arc;
 
@@ -22,6 +21,7 @@ use crate::note::RuscNote;
 use crate::protection::RuscProtectionOptions;
 use crate::richtext::{RuscRichText, rich_string_segments};
 use crate::shape::RuscShape;
+use crate::shared::SharedWorkbook;
 use crate::sparkline::RuscSparkline;
 use crate::table::RuscTable;
 use crate::utils::{parse_color, parse_ignore_error, parse_rgb_color};
@@ -30,11 +30,8 @@ use crate::validation::RuscDataValidation;
 /// Worksheet wrapper for Excel sheet manipulation
 #[napi]
 pub struct RuscWorksheet {
-    pub(crate) workbook: Arc<Mutex<Workbook>>,
+    pub(crate) workbook: Arc<SharedWorkbook>,
     pub(crate) index: usize,
-    /// Whether the worksheet is in constant or low memory mode, where
-    /// rust_xlsxwriter streams each finished row to a temporary file.
-    pub(crate) streams_rows: bool,
 }
 
 /// A value written to one cell.
@@ -111,7 +108,7 @@ fn write_cell(
     col: u16,
     value: Option<CellValue>,
     format: Option<&Format>,
-    dates: &DateTimeFormats<'_>,
+    dates: &DateTimeFormats,
 ) -> std::result::Result<(), rust_xlsxwriter::XlsxError> {
     match (value, format) {
         (Some(CellValue::DateTime(time)), _) => {
@@ -134,39 +131,6 @@ fn write_cell(
     .map(|_| ())
 }
 
-/// Writes `values` to consecutive cells of `row` the way `write` writes one
-/// value, so missing values leave a cell empty or write a formatted blank.
-fn write_array_values(
-    worksheet: &mut rust_xlsxwriter::Worksheet,
-    row: u32,
-    start_col: u16,
-    values: &Array<'_>,
-    format: Option<&Format>,
-    dates: &DateTimeFormats<'_>,
-) -> Result<()> {
-    for index in 0..values.len() {
-        let column = start_col + index as u16;
-        let value = match values.get::<Unknown<'_>>(index)? {
-            Some(value) => CellValue::from_js(&value).map_err(|error| {
-                Error::new(
-                    error.status,
-                    format!("Invalid value at row {row}, col {column}: {}", error.reason),
-                )
-            })?,
-            None => None,
-        };
-
-        write_cell(worksheet, row, column, value, format, dates).map_err(|error| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to write at row {row}, col {column}: {error}"),
-            )
-        })?;
-    }
-
-    Ok(())
-}
-
 #[napi]
 impl RuscWorksheet {
     /// Write a value to a cell (auto-detects type). `null` or `undefined`
@@ -182,7 +146,7 @@ impl RuscWorksheet {
         format: Option<&RuscFormat>,
     ) -> Result<()> {
         let value = CellValue::from_js(&value)?;
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -192,7 +156,7 @@ impl RuscWorksheet {
 
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
-        write_cell(ws, row, col, value, format.as_ref(), &dates)
+        write_cell(ws, row, col, value, format.as_deref(), &dates)
             .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to write: {}", e)))
     }
 
@@ -209,17 +173,10 @@ impl RuscWorksheet {
         values: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
-        write_array_values(ws, row, start_col, &values, format.as_ref(), &dates)
+        self.write_array_values(row, start_col, &values, format.as_deref(), &dates)
     }
 
     /// Write a 2D array of values starting at the given position.
@@ -235,13 +192,6 @@ impl RuscWorksheet {
         rows: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
@@ -259,7 +209,7 @@ impl RuscWorksheet {
                     ));
                 }
             };
-            write_array_values(ws, row, start_col, &values, format.as_ref(), &dates)?;
+            self.write_array_values(row, start_col, &values, format.as_deref(), &dates)?;
         }
 
         Ok(())
@@ -268,7 +218,7 @@ impl RuscWorksheet {
     /// Write a string to a cell
     #[napi]
     pub fn write_string(&self, row: u32, col: u16, value: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -288,7 +238,7 @@ impl RuscWorksheet {
     /// Write a number to a cell
     #[napi]
     pub fn write_number(&self, row: u32, col: u16, value: f64) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -308,7 +258,7 @@ impl RuscWorksheet {
     /// Write a boolean to a cell
     #[napi]
     pub fn write_boolean(&self, row: u32, col: u16, value: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -328,7 +278,7 @@ impl RuscWorksheet {
     /// Write a blank cell with formatting
     #[napi]
     pub fn write_blank(&self, row: u32, col: u16, format: &RuscFormat) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -385,7 +335,7 @@ impl RuscWorksheet {
         timestamp: f64,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -427,7 +377,7 @@ impl RuscWorksheet {
         day: u8,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -474,7 +424,7 @@ impl RuscWorksheet {
         sec: f64,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -519,7 +469,7 @@ impl RuscWorksheet {
         datetime_str: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -566,7 +516,7 @@ impl RuscWorksheet {
     /// Set the width of a column
     #[napi]
     pub fn set_column_width(&self, col: u16, width: f64) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -586,7 +536,7 @@ impl RuscWorksheet {
     /// Set the height of a row
     #[napi]
     pub fn set_row_height(&self, row: u32, height: f64) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -606,7 +556,7 @@ impl RuscWorksheet {
     /// Set the default height for all worksheet rows efficiently
     #[napi]
     pub fn set_default_row_height(&self, height: f64) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -747,18 +697,17 @@ impl RuscWorksheet {
     }
 
     /// Group a range of rows into an outline level; a range inside an existing
-    /// group adds a nested level. Not available in constant or low memory mode.
+    /// group adds a nested level. In constant or low memory mode, group rows before
+    /// writing them.
     #[napi]
     pub fn group_rows(&self, first_row: u32, last_row: u32) -> Result<()> {
-        self.check_row_groups_supported()?;
         self.with_worksheet(|ws| ws.group_rows(first_row, last_row).or_js_error("group rows"))
     }
 
-    /// Group a range of rows into a collapsed outline level. Not available in
-    /// constant or low memory mode.
+    /// Group a range of rows into a collapsed outline level. In constant or low
+    /// memory mode, group rows before writing them.
     #[napi]
     pub fn group_rows_collapsed(&self, first_row: u32, last_row: u32) -> Result<()> {
-        self.check_row_groups_supported()?;
         self.with_worksheet(|ws| {
             ws.group_rows_collapsed(first_row, last_row)
                 .or_js_error("group rows")
@@ -909,7 +858,7 @@ impl RuscWorksheet {
     /// Set the exclusive upper row bound inspected by autofit.
     #[napi]
     pub fn set_autofit_max_row(&self, max_row: u32) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -924,7 +873,7 @@ impl RuscWorksheet {
     /// Limit the autofitted column width in pixels.
     #[napi]
     pub fn set_autofit_max_width(&self, max_width: u32) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -939,7 +888,7 @@ impl RuscWorksheet {
     /// Autofit worksheet columns based on their cell contents.
     #[napi]
     pub fn autofit(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -954,7 +903,7 @@ impl RuscWorksheet {
     /// Set the name of the worksheet
     #[napi]
     pub fn set_name(&self, name: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -982,7 +931,7 @@ impl RuscWorksheet {
         value: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1037,7 +986,7 @@ impl RuscWorksheet {
     /// Insert a note (post-it style comment) to a cell
     #[napi]
     pub fn insert_note(&self, row: u32, col: u16, note: &RuscNote) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1064,7 +1013,7 @@ impl RuscWorksheet {
             ));
         }
 
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1086,7 +1035,7 @@ impl RuscWorksheet {
         format: Option<&RuscFormat>,
     ) -> Result<()> {
         let formula = to_formula(formula);
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1120,7 +1069,7 @@ impl RuscWorksheet {
         format: Option<&RuscFormat>,
     ) -> Result<()> {
         let formula = to_formula(formula);
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1156,7 +1105,7 @@ impl RuscWorksheet {
         format: Option<&RuscFormat>,
     ) -> Result<()> {
         let formula = to_formula(formula);
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1192,7 +1141,7 @@ impl RuscWorksheet {
         last_col: u16,
         validation: &RuscDataValidation,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1226,7 +1175,7 @@ impl RuscWorksheet {
         url: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1262,7 +1211,7 @@ impl RuscWorksheet {
         text: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1297,7 +1246,7 @@ impl RuscWorksheet {
         last_row: u32,
         last_col: u16,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1319,7 +1268,7 @@ impl RuscWorksheet {
     /// Freeze panes at the specified row and column
     #[napi]
     pub fn set_freeze_panes(&self, row: u32, col: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1348,7 +1297,7 @@ impl RuscWorksheet {
         min_color: String,
         max_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1388,7 +1337,7 @@ impl RuscWorksheet {
         mid_color: String,
         max_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1426,7 +1375,7 @@ impl RuscWorksheet {
         last_col: u16,
         bar_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1463,7 +1412,7 @@ impl RuscWorksheet {
         value: f64,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1491,7 +1440,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatCell::new()
             .set_rule(cell_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1518,7 +1467,7 @@ impl RuscWorksheet {
         text: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1544,7 +1493,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatText::new()
             .set_rule(text_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1568,7 +1517,7 @@ impl RuscWorksheet {
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1594,7 +1543,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatAverage::new()
             .set_rule(avg_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1621,7 +1570,7 @@ impl RuscWorksheet {
         value: u16,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1647,7 +1596,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatTop::new()
             .set_rule(top_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1671,7 +1620,7 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1679,7 +1628,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatDuplicate::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatDuplicate::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1707,7 +1656,7 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1715,7 +1664,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatBlank::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatBlank::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1743,7 +1692,7 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1751,7 +1700,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let mut cond_format = ConditionalFormatError::new().set_format(format.to_format());
+        let mut cond_format = ConditionalFormatError::new().set_format(&*format.to_format());
 
         if invert {
             cond_format = cond_format.invert();
@@ -1779,7 +1728,7 @@ impl RuscWorksheet {
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1811,7 +1760,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatDate::new()
             .set_rule(date_rule)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1835,7 +1784,7 @@ impl RuscWorksheet {
         formula: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1845,7 +1794,7 @@ impl RuscWorksheet {
 
         let cond_format = ConditionalFormatFormula::new()
             .set_rule(&*formula)
-            .set_format(format.to_format());
+            .set_format(&*format.to_format());
 
         ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
             .map_err(|e| {
@@ -1868,7 +1817,7 @@ impl RuscWorksheet {
         last_col: u16,
         icon_type: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1932,7 +1881,7 @@ impl RuscWorksheet {
         header: f64,
         footer: f64,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1947,7 +1896,7 @@ impl RuscWorksheet {
     /// Set page orientation to portrait
     #[napi]
     pub fn set_portrait(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1962,7 +1911,7 @@ impl RuscWorksheet {
     /// Set page orientation to landscape
     #[napi]
     pub fn set_landscape(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1977,7 +1926,7 @@ impl RuscWorksheet {
     /// Set paper size (1=Letter, 9=A4, etc.)
     #[napi]
     pub fn set_paper_size(&self, paper_size: u8) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -1992,7 +1941,7 @@ impl RuscWorksheet {
     /// Set header text
     #[napi]
     pub fn set_header(&self, header: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2007,7 +1956,7 @@ impl RuscWorksheet {
     /// Set footer text
     #[napi]
     pub fn set_footer(&self, footer: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2028,7 +1977,7 @@ impl RuscWorksheet {
         last_row: u32,
         last_col: u16,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2049,7 +1998,7 @@ impl RuscWorksheet {
     /// Set print gridlines
     #[napi]
     pub fn set_print_gridlines(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2064,7 +2013,7 @@ impl RuscWorksheet {
     /// Show or hide the gridlines of the worksheet on screen
     #[napi]
     pub fn set_screen_gridlines(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2079,7 +2028,7 @@ impl RuscWorksheet {
     /// Center content horizontally on the page when printing
     #[napi]
     pub fn set_print_center_horizontally(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2094,7 +2043,7 @@ impl RuscWorksheet {
     /// Center content vertically on the page when printing
     #[napi]
     pub fn set_print_center_vertically(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2109,7 +2058,7 @@ impl RuscWorksheet {
     /// Fit worksheet to N pages wide by M pages tall when printing
     #[napi]
     pub fn set_print_fit_to_pages(&self, width: u16, height: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2124,7 +2073,7 @@ impl RuscWorksheet {
     /// Set print scale as a percentage (10-400)
     #[napi]
     pub fn set_print_scale(&self, scale: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2139,7 +2088,7 @@ impl RuscWorksheet {
     /// Set the first page number for printing
     #[napi]
     pub fn set_print_first_page_number(&self, page_number: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2154,7 +2103,7 @@ impl RuscWorksheet {
     /// Enable/disable black and white printing
     #[napi]
     pub fn set_print_black_and_white(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2169,7 +2118,7 @@ impl RuscWorksheet {
     /// Enable/disable draft quality printing
     #[napi]
     pub fn set_print_draft(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2184,7 +2133,7 @@ impl RuscWorksheet {
     /// Enable/disable printing of row and column headings
     #[napi]
     pub fn set_print_headings(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2199,7 +2148,7 @@ impl RuscWorksheet {
     /// Repeat rows at the top of each printed page
     #[napi]
     pub fn set_repeat_rows(&self, first_row: u32, last_row: u32) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2219,7 +2168,7 @@ impl RuscWorksheet {
     /// Repeat columns at the left of each printed page
     #[napi]
     pub fn set_repeat_columns(&self, first_col: u16, last_col: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2239,7 +2188,7 @@ impl RuscWorksheet {
     /// Scale header and footer with document
     #[napi]
     pub fn set_header_footer_scale_with_doc(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2254,7 +2203,7 @@ impl RuscWorksheet {
     /// Align header and footer with page margins
     #[napi]
     pub fn set_header_footer_align_with_page(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2269,7 +2218,7 @@ impl RuscWorksheet {
     /// Set the worksheet tab color
     #[napi]
     pub fn set_tab_color(&self, color: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2284,7 +2233,7 @@ impl RuscWorksheet {
     /// Hide or show the worksheet
     #[napi]
     pub fn set_hidden(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2306,7 +2255,7 @@ impl RuscWorksheet {
             ));
         }
 
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2322,7 +2271,7 @@ impl RuscWorksheet {
     /// Excel option "Show a zero in cells that have zero value"
     #[napi]
     pub fn set_hidden_zeroes(&self, enable: bool) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2343,7 +2292,7 @@ impl RuscWorksheet {
         last_row: u32,
         last_col: u16,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2364,7 +2313,7 @@ impl RuscWorksheet {
     /// Set which cell appears in the top-left corner when opening the worksheet
     #[napi]
     pub fn set_top_left_cell(&self, row: u32, col: u16) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2384,7 +2333,7 @@ impl RuscWorksheet {
     /// Protect the worksheet from editing
     #[napi]
     pub fn protect(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2399,7 +2348,7 @@ impl RuscWorksheet {
     /// Protect the worksheet with a password
     #[napi]
     pub fn protect_with_password(&self, password: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2414,7 +2363,7 @@ impl RuscWorksheet {
     /// Protect the worksheet with granular protection options
     #[napi]
     pub fn protect_with_options(&self, options: &RuscProtectionOptions) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2433,7 +2382,7 @@ impl RuscWorksheet {
         password: String,
         options: &RuscProtectionOptions,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2449,7 +2398,7 @@ impl RuscWorksheet {
     /// Insert a chart at the specified cell position
     #[napi]
     pub fn insert_chart(&self, row: u32, col: u16, chart: &RuscChart) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2479,7 +2428,7 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2501,7 +2450,7 @@ impl RuscWorksheet {
     /// Insert an image at the specified cell position
     #[napi]
     pub fn insert_image(&self, row: u32, col: u16, image: &RuscImage) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2529,7 +2478,7 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2557,7 +2506,7 @@ impl RuscWorksheet {
         image: &RuscImage,
         keep_aspect_ratio: bool,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2583,7 +2532,7 @@ impl RuscWorksheet {
         col: u16,
         image: &RuscImage,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2612,7 +2561,7 @@ impl RuscWorksheet {
         last_col: u16,
         table: &RuscTable,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2634,7 +2583,7 @@ impl RuscWorksheet {
     /// Add a sparkline to a single cell
     #[napi]
     pub fn add_sparkline(&self, row: u32, col: u16, sparkline: &RuscSparkline) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2663,7 +2612,7 @@ impl RuscWorksheet {
         last_col: u16,
         sparkline: &RuscSparkline,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2686,7 +2635,7 @@ impl RuscWorksheet {
     /// Insert a button at the specified cell position
     #[napi]
     pub fn insert_button(&self, row: u32, col: u16, button: &RuscButton) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2715,7 +2664,7 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2737,7 +2686,7 @@ impl RuscWorksheet {
     /// Insert a shape (textbox) at the specified cell position
     #[napi]
     pub fn insert_shape(&self, row: u32, col: u16, shape: &RuscShape) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2765,7 +2714,7 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2786,21 +2735,6 @@ impl RuscWorksheet {
 }
 
 impl RuscWorksheet {
-    /// Rejects row groups on a worksheet that streams its rows:
-    /// rust_xlsxwriter 0.104.0 writes streamed rows without their
-    /// `outlineLevel` and `collapsed` attributes, so the groups would be
-    /// silently lost.
-    fn check_row_groups_supported(&self) -> Result<()> {
-        if self.streams_rows {
-            return Err(Error::new(
-                Status::GenericFailure,
-                "Failed to group rows: row groups aren't supported in constant or low memory \
-                 mode, where rust_xlsxwriter 0.104.0 writes rows without their outline level",
-            ));
-        }
-        Ok(())
-    }
-
     /// Writes a rich string, with the cell format when one is given.
     fn write_rich_text(
         &self,
@@ -2809,7 +2743,7 @@ impl RuscWorksheet {
         rich_text: &Either<&RuscRichText, Vec<(String, Option<&RuscFormat>)>>,
         cell_format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -2834,7 +2768,7 @@ impl RuscWorksheet {
 
         let rich_string: Vec<(&Format, &str)> = segments
             .iter()
-            .map(|(format, text)| (format, *text))
+            .map(|(format, text)| (&**format, *text))
             .collect();
         match &cell_format {
             Some(format) => ws.write_rich_string_with_format(row, col, &rich_string, format),
@@ -2850,12 +2784,51 @@ impl RuscWorksheet {
         Ok(())
     }
 
+    /// Writes `values` to consecutive cells of `row` the way `write` writes one
+    /// value, so missing values leave a cell empty or write a formatted blank.
+    ///
+    /// Reading an array element can run JavaScript, a getter or a `Proxy` trap,
+    /// that uses this workbook. The lock isn't reentrant, so it is held only
+    /// while a value is written, never while one is read.
+    fn write_array_values(
+        &self,
+        row: u32,
+        start_col: u16,
+        values: &Array<'_>,
+        format: Option<&Format>,
+        dates: &DateTimeFormats,
+    ) -> Result<()> {
+        for index in 0..values.len() {
+            let column = start_col + index as u16;
+            let value = match values.get::<Unknown<'_>>(index)? {
+                Some(value) => CellValue::from_js(&value).map_err(|error| {
+                    Error::new(
+                        error.status,
+                        format!("Invalid value at row {row}, col {column}: {}", error.reason),
+                    )
+                })?,
+                None => None,
+            };
+
+            self.with_worksheet(|ws| {
+                write_cell(ws, row, column, value, format, dates).map_err(|error| {
+                    Error::new(
+                        Status::GenericFailure,
+                        format!("Failed to write at row {row}, col {column}: {error}"),
+                    )
+                })
+            })?;
+        }
+
+        Ok(())
+    }
+
     /// Runs `f` on this worksheet while holding the workbook lock.
     fn with_worksheet<T>(
         &self,
         f: impl FnOnce(&mut rust_xlsxwriter::Worksheet) -> Result<T>,
     ) -> Result<T> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
                 Status::GenericFailure,

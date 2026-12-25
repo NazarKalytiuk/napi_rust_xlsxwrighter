@@ -29,6 +29,10 @@ expectTypeOf(format.setBold().setItalic()).toEqualTypeOf<Format>();
 // Allocator diagnostics are a [currentBytes, peakBytes] pair.
 expectTypeOf(rustMemoryStats).returns.toEqualTypeOf<[number, number]>();
 
+// Background saves mirror the synchronous ones.
+expectTypeOf(new Workbook().saveAsync).toEqualTypeOf<(filename: string) => Promise<void>>();
+expectTypeOf(new Workbook().saveToBufferAsync).toEqualTypeOf<() => Promise<Buffer>>();
+
 // Cell values include Dates.
 expectTypeOf(worksheet.write).toBeCallableWith(0, 0, new Date());
 expectTypeOf(worksheet.writeRow).toBeCallableWith(0, 0, ['a', 1, true, new Date(), null]);
@@ -73,7 +77,7 @@ expectTypeOf(
   new ShapePatternFill().setPattern('dotted20Percent').setForegroundColor('gray'),
 ).toEqualTypeOf<ShapePatternFill>();
 expectTypeOf(
-  new ShapeFont().setName('Arial').setSize(8).setBold().setColor('red'),
+  new ShapeFont().setName('Arial').setSize(8).setBold().setStrikethrough().setColor('red'),
 ).toEqualTypeOf<ShapeFont>();
 expectTypeOf(
   new ShapeText().setHorizontalAlignment('center').setDirection('rotate270'),

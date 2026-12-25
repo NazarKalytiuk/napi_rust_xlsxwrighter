@@ -348,7 +348,7 @@ export declare class RuscShapeFont {
   constructor()
   /** Set the font name, e.g. "Arial" */
   setName(name: string): this
-  /** Set the font size in points, from 1 to 4000 in steps of 0.5 */
+  /** Set the font size in points, from 1 to 4000 */
   setSize(size: number): this
   /** Make the text bold */
   setBold(): this
@@ -356,6 +356,8 @@ export declare class RuscShapeFont {
   setItalic(): this
   /** Underline the text with a single line */
   setUnderline(): this
+  /** Strike through the text with a single line */
+  setStrikethrough(): this
   /** Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
   setColor(color: string): this
 }
@@ -585,6 +587,16 @@ export declare class RuscWorkbook {
   /** Save the workbook to a buffer */
   saveToBuffer(): Buffer
   /**
+   * Save the workbook to a file on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveAsync(filename: string): Promise<void>
+  /**
+   * Save the workbook to a buffer on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveToBufferAsync(): Promise<Buffer>
+  /**
    * Define a named range or formula
    *
    * # Arguments
@@ -717,12 +729,13 @@ export declare class RuscWorksheet {
   hideUnusedRows(enable: boolean): void
   /**
    * Group a range of rows into an outline level; a range inside an existing
-   * group adds a nested level. Not available in constant or low memory mode.
+   * group adds a nested level. In constant or low memory mode, group rows before
+   * writing them.
    */
   groupRows(firstRow: number, lastRow: number): void
   /**
-   * Group a range of rows into a collapsed outline level. Not available in
-   * constant or low memory mode.
+   * Group a range of rows into a collapsed outline level. In constant or low
+   * memory mode, group rows before writing them.
    */
   groupRowsCollapsed(firstRow: number, lastRow: number): void
   /**

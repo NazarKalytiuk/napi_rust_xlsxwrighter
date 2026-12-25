@@ -2,6 +2,7 @@
 //! as a date rather than as its serial number.
 
 use std::cell::OnceCell;
+use std::sync::Arc;
 
 use rust_xlsxwriter::{ExcelDateTime, Format, XlsxError};
 
@@ -74,29 +75,34 @@ impl DateTimeKind {
 /// A datetime needs a number format to display as a date. A cell format with
 /// its own number format is used as it is; otherwise the datetime gets the cell
 /// format with Excel's built-in number format for its kind.
-pub(crate) struct DateTimeFormats<'a> {
-    format: Option<&'a RuscFormat>,
+pub(crate) struct DateTimeFormats {
+    format: Option<Arc<Format>>,
+    /// Whether `format` has a number format of its own.
+    has_num_format: bool,
     formats: [OnceCell<Format>; 3],
 }
 
-impl<'a> DateTimeFormats<'a> {
-    pub(crate) fn new(format: Option<&'a RuscFormat>) -> Self {
+impl DateTimeFormats {
+    pub(crate) fn new(format: Option<&RuscFormat>) -> Self {
         Self {
-            format,
+            format: format.map(RuscFormat::to_format),
+            has_num_format: format.is_some_and(RuscFormat::has_num_format),
             formats: Default::default(),
         }
     }
 
     /// The format to write `datetime` with.
     pub(crate) fn get(&self, datetime: &ExcelDateTime) -> &Format {
+        if let (Some(format), true) = (&self.format, self.has_num_format) {
+            return format;
+        }
         let kind = DateTimeKind::of(datetime);
         self.formats[kind.slot()].get_or_init(|| {
-            let format = self.format.map(RuscFormat::to_format).unwrap_or_default();
-            if self.format.is_some_and(RuscFormat::has_num_format) {
-                format
-            } else {
-                format.set_num_format_index(kind.num_format_index())
-            }
+            self.format
+                .as_deref()
+                .cloned()
+                .unwrap_or_default()
+                .set_num_format_index(kind.num_format_index())
         })
     }
 }

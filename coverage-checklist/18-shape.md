@@ -2,10 +2,10 @@
 
 [← Coverage dashboard](../rust-xlsxwriter-coverage-checklist.md)
 
-> Pinned baseline: `rust_xlsxwriter 0.104.0`; **149 grouped capabilities**, **149 canonical symbol rows**.
+> Pinned baseline: `rust_xlsxwriter 0.107.0`; **149 grouped capabilities**, **149 canonical symbol rows**.
 
-- Grouped: **121 full · 1 partial · 20 missing · 7 N/A**.
-- Symbol rows: **121 full · 1 partial · 20 missing · 7 N/A**.
+- Grouped: **123 full · 0 partial · 19 missing · 7 N/A**.
+- Symbol rows: **123 full · 0 partial · 19 missing · 7 N/A**.
 - `[x] FULL`; `[ ] PARTIAL`; `[ ] MISSING`; plain `N/A` is outside the compiled/runtime denominator.
 - Before marking `FULL`, satisfy the [shared definition of done](../rust-xlsxwriter-coverage-checklist.md#definition-of-done).
 
@@ -45,8 +45,8 @@
 - [x] **FULL** `rust_xlsxwriter::shape::ShapeFont#struct::set_name#function` — → `ShapeFont.prototype.setName`, `RuscShapeFont.prototype.setName` — evidence: `static-forwarding` — tests: `tests/shape-format.test.mjs:58`, `tests/shape-format.test.mjs:345` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_name#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_name#function -->
 - [ ] **MISSING** `rust_xlsxwriter::shape::ShapeFont#struct::set_pitch_family#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_pitch_family#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_pitch_family#function -->
 - [ ] **MISSING** `rust_xlsxwriter::shape::ShapeFont#struct::set_right_to_left#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_right_to_left#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_right_to_left#function -->
-- [ ] **PARTIAL** `rust_xlsxwriter::shape::ShapeFont#struct::set_size#function` — → `ShapeFont.prototype.setSize`, `RuscShapeFont.prototype.setSize` — evidence: `static-forwarding` — tests: `tests/shape-format.test.mjs:58`, `tests/shape-format.test.mjs:262`, `tests/shape-format.test.mjs:270` — gap: Sizes are limited to 1-4000 points in steps of 0.5: rust_xlsxwriter writes `size * 100` as a float, which for many other fractions isn't the whole number DrawingML requires (1.09 gives `109.00000000000001`). <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_size#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_size#function -->
-- [ ] **MISSING** `rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function` — evidence: `runtime` — note: Deliberately not exposed: rust_xlsxwriter 0.104.0 stores the flag but never writes it to the drawing XML, so it would have no effect. <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function -->
+- [x] **FULL** `rust_xlsxwriter::shape::ShapeFont#struct::set_size#function` — → `ShapeFont.prototype.setSize`, `RuscShapeFont.prototype.setSize` — evidence: `static-forwarding` — tests: `tests/shape-format.test.mjs:58`, `tests/shape-format.test.mjs:262`, `tests/shape-format.test.mjs:270` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_size#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_size#function -->
+- [x] **FULL** `rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function` — → `ShapeFont.prototype.setStrikethrough`, `RuscShapeFont.prototype.setStrikethrough` — evidence: `runtime` — tests: `tests/shape-format.test.mjs:415` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_strikethrough#function -->
 - [x] **FULL** `rust_xlsxwriter::shape::ShapeFont#struct::set_underline#function` — → `ShapeFont.prototype.setUnderline`, `RuscShapeFont.prototype.setUnderline` — evidence: `static-forwarding` — tests: `tests/shape-format.test.mjs:262` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::set_underline#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::set_underline#function -->
 - [ ] **MISSING** `rust_xlsxwriter::shape::ShapeFont#struct::unset_bold#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::shape::ShapeFont#struct::unset_bold#function --><!-- coverage-row:rust_xlsxwriter::shape::ShapeFont#struct::unset_bold#function -->
 

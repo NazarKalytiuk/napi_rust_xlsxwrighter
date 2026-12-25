@@ -1,19 +1,22 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use parking_lot::Mutex;
-use rust_xlsxwriter::{CalculationMode, Workbook};
+use rust_xlsxwriter::CalculationMode;
+#[cfg(target_os = "wasi")]
+use rust_xlsxwriter::Workbook;
 use std::sync::Arc;
 #[cfg(target_os = "wasi")]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::format::RuscFormat;
 use crate::properties::RuscDocProperties;
+use crate::save::{SaveTask, save_to_file, save_to_vec};
+use crate::shared::SharedWorkbook;
 use crate::worksheet::RuscWorksheet;
 
 /// Workbook wrapper for Excel file creation
 #[napi]
 pub struct RuscWorkbook {
-    pub(crate) workbook: Arc<Mutex<Workbook>>,
+    pub(crate) workbook: Arc<SharedWorkbook>,
     /// Whether constant and low memory worksheets have a temporary directory;
     /// see `ensure_tempdir`.
     #[cfg(target_os = "wasi")]
@@ -32,7 +35,7 @@ impl RuscWorkbook {
     #[napi(constructor)]
     pub fn new() -> Self {
         RuscWorkbook {
-            workbook: Arc::new(Mutex::new(Workbook::new())),
+            workbook: Arc::new(SharedWorkbook::new()),
             #[cfg(target_os = "wasi")]
             tempdir_set: AtomicBool::new(false),
         }
@@ -69,7 +72,7 @@ impl RuscWorkbook {
     pub fn add_worksheet(&self, name: Option<String>) -> Result<RuscWorksheet> {
         let workbook = Arc::clone(&self.workbook);
         let index = {
-            let mut wb = workbook.lock();
+            let mut wb = workbook.lock()?;
             let worksheet = wb.add_worksheet();
 
             if let Some(n) = name {
@@ -84,11 +87,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: false,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Add a new worksheet with constant memory mode to the workbook
@@ -99,7 +98,7 @@ impl RuscWorkbook {
     ) -> Result<RuscWorksheet> {
         let workbook = Arc::clone(&self.workbook);
         let index = {
-            let mut wb = workbook.lock();
+            let mut wb = workbook.lock()?;
             let add_error = |e: rust_xlsxwriter::XlsxError| {
                 Error::new(
                     Status::GenericFailure,
@@ -122,11 +121,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: true,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Add a new worksheet with low memory mode to the workbook
@@ -134,7 +129,7 @@ impl RuscWorkbook {
     pub fn add_worksheet_with_low_memory(&self, name: Option<String>) -> Result<RuscWorksheet> {
         let workbook = Arc::clone(&self.workbook);
         let index = {
-            let mut wb = workbook.lock();
+            let mut wb = workbook.lock()?;
             let add_error = |e: rust_xlsxwriter::XlsxError| {
                 Error::new(
                     Status::GenericFailure,
@@ -157,17 +152,13 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet {
-            workbook,
-            index,
-            streams_rows: true,
-        })
+        Ok(RuscWorksheet { workbook, index })
     }
 
     /// Set a custom temporary directory for constant memory mode
     #[napi]
     pub fn set_tempdir(&self, dir: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.set_tempdir(&dir).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -187,7 +178,7 @@ impl RuscWorkbook {
         row_height: u32,
         column_width: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         let format = format.to_format();
         wb.set_default_format(&format, row_height, column_width)
             .map_err(|e| {
@@ -213,15 +204,16 @@ impl RuscWorkbook {
             ));
         }
 
-        self.workbook.lock().set_zip_compression_level(level);
+        self.workbook.lock()?.set_zip_compression_level(level);
         Ok(())
     }
 
     /// Allow the xlsx file and the files inside it to exceed the 4 GB zip limit
     /// (ZIP64). Excel reads such files; some other readers don't support ZIP64.
     #[napi]
-    pub fn use_zip_large_file(&self, enable: bool) {
-        self.workbook.lock().use_zip_large_file(enable);
+    pub fn use_zip_large_file(&self, enable: bool) -> Result<()> {
+        self.workbook.lock()?.use_zip_large_file(enable);
+        Ok(())
     }
 
     /// Set when Excel recalculates formulas: "automatic" (default), "manual",
@@ -240,7 +232,7 @@ impl RuscWorkbook {
             }
         };
 
-        self.workbook.lock().set_calculation_mode(mode);
+        self.workbook.lock()?.set_calculation_mode(mode);
         Ok(())
     }
 
@@ -255,7 +247,7 @@ impl RuscWorkbook {
             ));
         }
 
-        self.workbook.lock().set_tab_ratio(ratio);
+        self.workbook.lock()?.set_tab_ratio(ratio);
         Ok(())
     }
 
@@ -263,7 +255,7 @@ impl RuscWorkbook {
     /// Must be called before adding worksheets.
     #[napi]
     pub fn use_excel_2023_theme(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.use_excel_2023_theme().map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -276,7 +268,7 @@ impl RuscWorkbook {
     /// Load a custom theme from a .thmx, .xlsx, or theme XML file.
     #[napi]
     pub fn use_custom_theme(&self, path: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.use_custom_theme(&path).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -289,28 +281,31 @@ impl RuscWorkbook {
     /// Save the workbook to a file
     #[napi]
     pub fn save(&self, filename: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
-        wb.save(&filename).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to save workbook: {}", e),
-            )
-        })?;
-        Ok(())
+        save_to_file(&mut *self.workbook.lock()?, &filename)
     }
 
     /// Save the workbook to a buffer
     #[napi]
     pub fn save_to_buffer(&self) -> Result<Buffer> {
-        let mut wb = self.workbook.lock();
-        let buffer = wb.save_to_buffer().map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to save to buffer: {}", e),
-            )
-        })?;
+        save_to_vec(&mut *self.workbook.lock()?).map(Buffer::from)
+    }
 
-        Ok(Buffer::from(buffer))
+    /// Save the workbook to a file on a worker thread. Until the promise
+    /// settles, other calls on the workbook and its worksheets fail.
+    #[napi(ts_return_type = "Promise<void>")]
+    pub fn save_async(&self, filename: String) -> Result<AsyncTask<SaveTask<()>>> {
+        let pending = self.workbook.begin_save()?;
+        Ok(AsyncTask::new(SaveTask::new(pending, move |workbook| {
+            save_to_file(workbook, &filename)
+        })))
+    }
+
+    /// Save the workbook to a buffer on a worker thread. Until the promise
+    /// settles, other calls on the workbook and its worksheets fail.
+    #[napi(ts_return_type = "Promise<Buffer>")]
+    pub fn save_to_buffer_async(&self) -> Result<AsyncTask<SaveTask<Vec<u8>>>> {
+        let pending = self.workbook.begin_save()?;
+        Ok(AsyncTask::new(SaveTask::new(pending, save_to_vec)))
     }
 
     /// Define a named range or formula
@@ -321,7 +316,7 @@ impl RuscWorkbook {
     /// * `formula` - The formula or range (e.g., "=Sheet1!$A$1:$A$10" or "=SUM(A1:A10)")
     #[napi]
     pub fn define_name(&self, name: String, formula: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.define_name(&name, &formula).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -334,7 +329,7 @@ impl RuscWorkbook {
     /// Set the workbook to be opened in read-only recommended mode
     #[napi]
     pub fn read_only_recommended(&self) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.read_only_recommended();
         Ok(())
     }
@@ -346,7 +341,7 @@ impl RuscWorkbook {
     /// * `path` - Path to the vbaProject.bin file
     #[napi]
     pub fn add_vba_project(&self, path: String) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.add_vba_project(&path).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
@@ -363,7 +358,7 @@ impl RuscWorkbook {
     /// * `properties` - DocProperties object with metadata
     #[napi]
     pub fn set_properties(&self, properties: &RuscDocProperties) -> Result<()> {
-        let mut wb = self.workbook.lock();
+        let mut wb = self.workbook.lock()?;
         wb.set_properties(properties.get_properties());
         Ok(())
     }

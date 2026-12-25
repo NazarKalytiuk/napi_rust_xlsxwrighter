@@ -350,19 +350,15 @@ impl RuscShapeFont {
         self
     }
 
-    /// Set the font size in points, from 1 to 4000 in steps of 0.5
+    /// Set the font size in points, from 1 to 4000
     #[napi]
     pub fn set_size(&mut self, size: f64) -> Result<&Self> {
-        // DrawingML stores the size as a whole number of hundredths of a
-        // point (100 to 400000) and rust_xlsxwriter writes `size * 100`. Half
-        // points, the steps of Excel's font size box, give whole numbers
-        // there, while other fractions like 8.15 may not (815.0000000000001).
-        if !(1.0..=4000.0).contains(&size) || (size * 2.0).fract() != 0.0 {
+        // DrawingML allows 100 to 400000 hundredths of a point; rust_xlsxwriter
+        // rounds the size to a whole number of them.
+        if !(1.0..=4000.0).contains(&size) {
             return Err(Error::new(
                 Status::InvalidArg,
-                format!(
-                    "Shape font size must be between 1 and 4000 points in steps of 0.5, got {size}"
-                ),
+                format!("Shape font size must be between 1 and 4000 points, got {size}"),
             ));
         }
         self.font = self.font.clone().set_size(size);
@@ -387,6 +383,13 @@ impl RuscShapeFont {
     #[napi]
     pub fn set_underline(&mut self) -> &Self {
         self.font = self.font.clone().set_underline();
+        self
+    }
+
+    /// Strike through the text with a single line
+    #[napi]
+    pub fn set_strikethrough(&mut self) -> &Self {
+        self.font = self.font.clone().set_strikethrough();
         self
     }
 

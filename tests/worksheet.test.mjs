@@ -357,3 +357,42 @@ describe('Worksheet view XLSX output', () => {
     );
   });
 });
+
+/** An array whose second element comes from `read`. */
+function rowWithGetter(read) {
+  return Object.defineProperty(['first', null], 1, { enumerable: true, get: read });
+}
+
+// Reading an array element can run a getter or a Proxy trap that uses the same
+// workbook. The workbook lock isn't reentrant, so holding it while reading
+// would block the thread forever: a regression hangs these tests.
+describe('Worksheet.writeRow and writeRows with getters that use the workbook', () => {
+  test.each([
+    ['writeRow', (worksheet, row, format) => worksheet.writeRow(0, 0, row, format)],
+    ['writeRows', (worksheet, row, format) => worksheet.writeRows(0, 0, [row], format)],
+  ])('%s lets a getter write to the worksheet', (_method, write) => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const row = rowWithGetter(() => {
+      worksheet.writeNumber(4, 0, 42);
+      return 7;
+    });
+    write(worksheet, row);
+
+    const sheet = sheetXml(workbook);
+    expect(sheet).toMatch(/<c r="B1"><v>7(?:\.0)?<\/v><\/c>/);
+    expect(sheet).toMatch(/<c r="A5"><v>42(?:\.0)?<\/v><\/c>/);
+  });
+});
+
+describe('Strings that look like rich string XML', () => {
+  // rust_xlsxwriter 0.104.0 wrote these unescaped, which corrupted the file.
+  test.each(['<r>a & b</r>', '<r><t>bold</t></r>', '<r>'])('%s is written as text', (text) => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().write(0, 0, text);
+
+    const strings = readXlsxPart(workbook.saveToBuffer(), 'xl/sharedStrings.xml');
+    const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    expect(strings).toContain(`<si><t>${escaped}</t></si>`);
+  });
+});

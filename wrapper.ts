@@ -1664,8 +1664,8 @@ export class Worksheet {
    * Group a range of rows into an outline level. A range inside an existing
    * group adds a nested level; groups nest up to 7 deep.
    *
-   * Throws on a constant or low memory worksheet: rust_xlsxwriter 0.104.0
-   * writes the rows of those worksheets without their outline level.
+   * On a constant or low memory worksheet, group rows before writing them:
+   * finished rows are already in the temporary file.
    * @param firstRow - First row (0-indexed)
    * @param lastRow - Last row (0-indexed), inclusive
    * @example
@@ -1678,7 +1678,7 @@ export class Worksheet {
 
   /**
    * Group a range of rows into a collapsed outline level, with the rows hidden.
-   * Throws on a constant or low memory worksheet, like {@link Worksheet.groupRows}.
+   * On a constant or low memory worksheet, group rows before writing them.
    * @param firstRow - First row (0-indexed)
    * @param lastRow - Last row (0-indexed), inclusive
    */
@@ -4064,9 +4064,6 @@ export class ShapePatternFill {
 /**
  * Font of shape text, for {@link Shape.setFont}: the theme font at 11 pt by
  * default.
- *
- * Strikethrough isn't available: rust_xlsxwriter 0.104.0 doesn't write it for
- * shape text.
  */
 export class ShapeFont {
   /** Internal native binding */
@@ -4087,7 +4084,7 @@ export class ShapeFont {
 
   /**
    * Set the font size
-   * @param size - Size in points, from 1 to 4000 in steps of 0.5
+   * @param size - Size in points, from 1 to 4000, rounded to hundredths
    */
   setSize(size: number): this {
     this._native.setSize(size);
@@ -4109,6 +4106,12 @@ export class ShapeFont {
   /** Underline the text with a single line */
   setUnderline(): this {
     this._native.setUnderline();
+    return this;
+  }
+
+  /** Strike through the text with a single line */
+  setStrikethrough(): this {
+    this._native.setStrikethrough();
     return this;
   }
 
@@ -4428,11 +4431,43 @@ export class Workbook {
   }
 
   /**
+   * Save the workbook to a file without blocking the event loop
+   *
+   * The file is written on a worker thread. Until the promise settles, the
+   * workbook and its worksheets can't be used: their methods throw, and another
+   * save rejects. Afterwards the workbook can be changed and saved again.
+   *
+   * The WebAssembly build has no threads, so there the save still blocks.
+   * @param filename - Path where the file should be saved
+   * @returns A promise that resolves when the file is written
+   * @example
+   * await workbook.saveAsync('report.xlsx');
+   */
+  async saveAsync(filename: string): Promise<void> {
+    await this._native.saveAsync(bindingPath(filename));
+  }
+
+  /**
+   * Save the workbook to a Buffer without blocking the event loop
+   *
+   * Works like {@link saveAsync}, including that the workbook can't be used
+   * until the promise settles, and resolves with what {@link saveToBuffer} returns.
+   * @returns A promise for a Buffer containing the Excel file data
+   * @example
+   * response.end(await workbook.saveToBufferAsync());
+   */
+  async saveToBufferAsync(): Promise<Buffer> {
+    return await this._native.saveToBufferAsync();
+  }
+
+  /**
    * Save the workbook to a Writable stream
    *
    * Saves the workbook to a temporary file, then pipes that file into the
    * writable without buffering the entire XLSX file in JavaScript memory.
    * The temporary file is removed after the pipeline succeeds or fails.
+   * The file is written on a worker thread, as by {@link saveAsync}: until it is
+   * complete, the methods of the workbook and its worksheets throw.
    * The promise rejects on native save, read, writable, pipeline, or cleanup errors.
    * Node.js only: in browsers the promise rejects; use {@link saveToBuffer} there.
    *
@@ -4462,7 +4497,7 @@ export class Workbook {
     let operationError: unknown;
 
     try {
-      this._native.save(tmpFile);
+      await this._native.saveAsync(tmpFile);
       await pipeline(fs.createReadStream(tmpFile), writable);
     } catch (error) {
       operationError = error;
