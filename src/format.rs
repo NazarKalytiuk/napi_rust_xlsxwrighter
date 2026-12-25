@@ -121,7 +121,7 @@ impl RuscFormat {
                 Ok(())
             }
             _ => Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!("Invalid alignment: {}", align),
             )),
         }
@@ -136,7 +136,7 @@ impl RuscFormat {
                 Ok(())
             }
             _ => Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!("Invalid vertical alignment: {}", align),
             )),
         }
@@ -191,7 +191,7 @@ impl RuscFormat {
                 Ok(())
             }
             _ => Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!(
                     "Invalid underline style: {}. Valid values: 'single', 'double', 'singleAccounting', 'doubleAccounting'",
                     underline
@@ -238,7 +238,7 @@ impl RuscFormat {
             "gray0625" => FormatPattern::Gray0625,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!("Invalid pattern: {}", pattern),
                 ));
             }
@@ -259,7 +259,7 @@ impl RuscFormat {
     pub fn set_indent(&mut self, indent: u32) -> Result<()> {
         if indent > 15 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Indent level must be between 0 and 15".to_string(),
             ));
         }
@@ -272,7 +272,7 @@ impl RuscFormat {
     pub fn set_rotation(&mut self, rotation: i32) -> Result<()> {
         if !(-90..=90).contains(&rotation) && rotation != 270 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Rotation must be between -90 and 90, or 270 for vertical text".to_string(),
             ));
         }
@@ -379,7 +379,7 @@ impl RuscFormat {
             "subscript" => FormatScript::Subscript,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid font script: {}. Use 'superscript' or 'subscript'",
                         script
@@ -414,7 +414,7 @@ impl RuscFormat {
                 "both" | "updown" => FormatDiagonalBorder::BorderUpDown,
                 _ => {
                     return Err(Error::new(
-                        Status::GenericFailure,
+                        Status::InvalidArg,
                         format!(
                             "Invalid diagonal border type: {}. Use 'up', 'down', or 'both'",
                             border_type
@@ -430,7 +430,7 @@ impl RuscFormat {
     pub fn set_reading_direction(&mut self, direction: u8) -> Result<()> {
         if direction > 2 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Reading direction must be 0 (context), 1 (LTR), or 2 (RTL)".to_string(),
             ));
         }

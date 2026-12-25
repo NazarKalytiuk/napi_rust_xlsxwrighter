@@ -196,7 +196,7 @@ impl RuscWorkbook {
     pub fn set_zip_compression_level(&self, level: u8) -> Result<()> {
         if !(1..=9).contains(&level) {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!(
                     "Zip compression level must be between 1 and 9, got {}",
                     level
@@ -242,7 +242,7 @@ impl RuscWorkbook {
     pub fn set_tab_ratio(&self, ratio: u8) -> Result<()> {
         if ratio > 100 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!("Tab ratio must be between 0 and 100, got {}", ratio),
             ));
         }

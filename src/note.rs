@@ -24,7 +24,7 @@ impl RuscNote {
     pub fn set_author(&mut self, name: String) -> Result<()> {
         if name.chars().count() > 52 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Author name must be less than 52 characters".to_string(),
             ));
         }

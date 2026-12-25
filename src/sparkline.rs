@@ -2,7 +2,7 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::utility::column_name_to_number;
-use rust_xlsxwriter::{ChartEmptyCells, Color, Sparkline, SparklineType};
+use rust_xlsxwriter::{ChartEmptyCells, Sparkline, SparklineType};
 
 use crate::utils::parse_color;
 
@@ -163,7 +163,7 @@ impl RuscSparkline {
     /// Set the color of the sparkline (a `Color`, e.g. "#FF0000" or "red")
     #[napi]
     pub fn set_sparkline_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_sparkline_color(parsed_color);
         Ok(self)
     }
@@ -171,7 +171,7 @@ impl RuscSparkline {
     /// Set the color of the high point marker
     #[napi]
     pub fn set_high_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_high_point_color(parsed_color);
         Ok(self)
     }
@@ -179,7 +179,7 @@ impl RuscSparkline {
     /// Set the color of the low point marker
     #[napi]
     pub fn set_low_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_low_point_color(parsed_color);
         Ok(self)
     }
@@ -187,7 +187,7 @@ impl RuscSparkline {
     /// Set the color of the first point marker
     #[napi]
     pub fn set_first_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_first_point_color(parsed_color);
         Ok(self)
     }
@@ -195,7 +195,7 @@ impl RuscSparkline {
     /// Set the color of the last point marker
     #[napi]
     pub fn set_last_point_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_last_point_color(parsed_color);
         Ok(self)
     }
@@ -203,7 +203,7 @@ impl RuscSparkline {
     /// Set the color of negative point markers
     #[napi]
     pub fn set_negative_points_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self
             .sparkline
             .clone()
@@ -214,7 +214,7 @@ impl RuscSparkline {
     /// Set the color of all point markers
     #[napi]
     pub fn set_markers_color(&mut self, color: String) -> Result<&Self> {
-        let parsed_color = parse_sparkline_color(&color)?;
+        let parsed_color = parse_color(&color)?;
         self.sparkline = self.sparkline.clone().set_markers_color(parsed_color);
         Ok(self)
     }
@@ -328,10 +328,4 @@ fn parse_cell_reference(cell: &str) -> Result<(u32, u16)> {
         return Err(invalid());
     }
     Ok((row - 1, column))
-}
-
-/// Parses a `Color` of the JavaScript API. Sparklines report every invalid
-/// argument as `InvalidArg`.
-fn parse_sparkline_color(color: &str) -> Result<Color> {
-    parse_color(color).map_err(|error| Error::new(Status::InvalidArg, error.reason.clone()))
 }

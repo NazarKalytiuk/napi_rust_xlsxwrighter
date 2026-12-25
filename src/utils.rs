@@ -18,7 +18,7 @@ pub fn parse_validation_rule<T: IntoDataValidationValue>(
         "greaterThanOrEqual" => Ok(DataValidationRule::GreaterThanOrEqualTo(value)),
         "lessThanOrEqual" => Ok(DataValidationRule::LessThanOrEqualTo(value)),
         _ => Err(Error::new(
-            Status::GenericFailure,
+            Status::InvalidArg,
             format!(
                 "Invalid validation rule: {}. Valid values: 'equal', 'notEqual', 'greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual'",
                 rule
@@ -45,7 +45,7 @@ pub fn parse_border(border: &str) -> Result<FormatBorder> {
         "hair" => FormatBorder::Hair,
         _ => {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!("Invalid border style: {border}"),
             ));
         }
@@ -123,12 +123,12 @@ fn parse_labeled_color(label: &str, color: &str) -> Result<Color> {
     };
     named
         .or_else(|| parse_hex_color(color))
-        .ok_or_else(|| Error::new(Status::GenericFailure, format!("Invalid {label}: {color}")))
+        .ok_or_else(|| Error::new(Status::InvalidArg, format!("Invalid {label}: {color}")))
 }
 
 fn invalid_color(label: &str, color: &str, detail: &str) -> Error {
     Error::new(
-        Status::GenericFailure,
+        Status::InvalidArg,
         format!("Invalid {label}: {color}. {detail}"),
     )
 }
@@ -187,7 +187,7 @@ pub fn parse_chart_type(chart_type: &str) -> Result<ChartType> {
         }
         "stock" => Ok(ChartType::Stock),
         _ => Err(Error::new(
-            Status::GenericFailure,
+            Status::InvalidArg,
             format!(
                 "Invalid chart type: {}. Valid types: area, bar, column, line, pie, scatter, doughnut, radar, stock",
                 chart_type

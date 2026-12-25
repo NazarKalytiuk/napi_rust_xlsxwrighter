@@ -1010,7 +1010,7 @@ impl RuscWorksheet {
     pub fn set_default_note_author(&self, name: String) -> Result<()> {
         if name.chars().count() > 52 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Author name must be less than 52 characters".to_string(),
             ));
         }
@@ -1431,7 +1431,7 @@ impl RuscWorksheet {
             "notEqual" => ConditionalFormatCellRule::NotEqualTo(value),
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid cell rule: {}. Valid values: 'greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual', 'equal', 'notEqual'",
                         rule
@@ -1484,7 +1484,7 @@ impl RuscWorksheet {
             "endsWith" => ConditionalFormatTextRule::EndsWith(text),
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid text rule: {}. Valid values: 'contains', 'notContains', 'beginsWith', 'endsWith'",
                         rule
@@ -1534,7 +1534,7 @@ impl RuscWorksheet {
             "equalOrBelowAverage" => ConditionalFormatAverageRule::EqualOrBelowAverage,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid average rule: {}. Valid values: 'aboveAverage', 'belowAverage', 'equalOrAboveAverage', 'equalOrBelowAverage'",
                         rule
@@ -1587,7 +1587,7 @@ impl RuscWorksheet {
             "bottomPercent" => ConditionalFormatTopRule::BottomPercent(value),
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid top/bottom rule: {}. Valid values: 'top', 'bottom', 'topPercent', 'bottomPercent'",
                         rule
@@ -1751,7 +1751,7 @@ impl RuscWorksheet {
             "nextMonth" => ConditionalFormatDateRule::NextMonth,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid date rule: {}. Valid values: 'yesterday', 'today', 'tomorrow', 'last7Days', 'lastWeek', 'thisWeek', 'nextWeek', 'lastMonth', 'thisMonth', 'nextMonth'",
                         rule
@@ -1850,7 +1850,7 @@ impl RuscWorksheet {
             "fiveBoxes" => ConditionalFormatIconType::FiveBoxes,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid icon set type: {}. Valid values: 'threeArrows', 'threeArrowsGray', 'threeFlags', 'threeTrafficLights', 'threeTrafficLightsWithRim', 'threeSigns', 'threeSymbols', 'threeSymbolsCircled', 'threeStars', 'threeTriangles', 'fourArrows', 'fourArrowsGray', 'fourRedToBlack', 'fourHistograms', 'fourTrafficLights', 'fiveArrows', 'fiveArrowsGray', 'fiveHistograms', 'fiveQuadrants', 'fiveBoxes'",
                         icon_type
@@ -2252,7 +2252,7 @@ impl RuscWorksheet {
     pub fn set_zoom(&self, zoom: u16) -> Result<()> {
         if !(10..=400).contains(&zoom) {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 format!("Zoom must be between 10 and 400, got {}", zoom),
             ));
         }

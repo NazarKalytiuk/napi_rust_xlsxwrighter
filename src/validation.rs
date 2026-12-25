@@ -159,7 +159,7 @@ impl RuscDataValidation {
     pub fn set_input_title(&mut self, title: String) -> Result<()> {
         if title.chars().count() > 32 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Input title must be 32 characters or less".to_string(),
             ));
         }
@@ -181,7 +181,7 @@ impl RuscDataValidation {
     pub fn set_input_message(&mut self, message: String) -> Result<()> {
         if message.chars().count() > 255 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Input message must be 255 characters or less".to_string(),
             ));
         }
@@ -203,7 +203,7 @@ impl RuscDataValidation {
     pub fn set_error_title(&mut self, title: String) -> Result<()> {
         if title.chars().count() > 32 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Error title must be 32 characters or less".to_string(),
             ));
         }
@@ -225,7 +225,7 @@ impl RuscDataValidation {
     pub fn set_error_message(&mut self, message: String) -> Result<()> {
         if message.chars().count() > 255 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Error message must be 255 characters or less".to_string(),
             ));
         }
@@ -251,7 +251,7 @@ impl RuscDataValidation {
             "information" => DataValidationErrorStyle::Information,
             _ => {
                 return Err(Error::new(
-                    Status::GenericFailure,
+                    Status::InvalidArg,
                     format!(
                         "Invalid error style: {}. Valid values: 'stop', 'warning', 'information'",
                         style

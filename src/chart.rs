@@ -70,7 +70,7 @@ impl RuscChart {
     pub fn set_style(&mut self, style: u8) -> Result<()> {
         if !(1..=48).contains(&style) {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Chart style must be between 1 and 48".to_string(),
             ));
         }
