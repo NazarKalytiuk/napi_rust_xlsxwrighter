@@ -2,7 +2,7 @@ use napi::bindgen_prelude::*;
 use rust_xlsxwriter::utility::{cell_range, column_name_to_number};
 use rust_xlsxwriter::{
     ChartEmptyCells, ChartType, Color, DataValidationRule, FormatBorder, IgnoreError,
-    IntoDataValidationValue, ObjectMovement,
+    IntoDataValidationValue, ObjectMovement, XlsxError,
 };
 
 /// The number of rows and columns of an Excel worksheet.
@@ -19,6 +19,24 @@ pub const MAX_OBJECT_HEIGHT: f64 = MAX_ROWS as f64 * 20.0;
 /// The error for an argument that this package rejects itself.
 pub fn invalid_arg(message: impl Into<String>) -> Error {
     Error::new(Status::InvalidArg, message.into())
+}
+
+/// Converts the result of a fluent `rust_xlsxwriter` call into a JavaScript
+/// result, naming the failed action in the error.
+pub(crate) trait OrJsError {
+    fn or_js_error(self, action: &str) -> Result<()>;
+}
+
+impl<T> OrJsError for std::result::Result<T, XlsxError> {
+    fn or_js_error(self, action: &str) -> Result<()> {
+        self.map(drop).map_err(failed_to(action))
+    }
+}
+
+/// Makes the JavaScript error for a `rust_xlsxwriter` error, naming the failed
+/// action.
+pub(crate) fn failed_to(action: &str) -> impl FnOnce(XlsxError) -> Error {
+    move |e| Error::new(Status::GenericFailure, format!("Failed to {action}: {e}"))
 }
 
 /// Checks that a JavaScript number is a whole number from `min` to `max`, so
@@ -119,13 +137,10 @@ pub fn parse_validation_rule<T: IntoDataValidationValue>(
         "lessThan" => Ok(DataValidationRule::LessThan(value)),
         "greaterThanOrEqual" => Ok(DataValidationRule::GreaterThanOrEqualTo(value)),
         "lessThanOrEqual" => Ok(DataValidationRule::LessThanOrEqualTo(value)),
-        _ => Err(Error::new(
-            Status::InvalidArg,
-            format!(
-                "Invalid validation rule: {}. Valid values: 'equal', 'notEqual', 'greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual'",
-                rule
-            ),
-        )),
+        _ => Err(invalid_arg(format!(
+            "Invalid validation rule: {}. Valid values: 'equal', 'notEqual', 'greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual'",
+            rule
+        ))),
     }
 }
 
@@ -147,10 +162,7 @@ pub fn parse_border(border: &str) -> Result<FormatBorder> {
         "mediumDashDotDot" => FormatBorder::MediumDashDotDot,
         "hair" => FormatBorder::Hair,
         _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid border style: {border}"),
-            ));
+            return Err(invalid_arg(format!("Invalid border style: {border}")));
         }
     })
 }
@@ -162,12 +174,9 @@ pub fn parse_object_movement(option: &str) -> Result<ObjectMovement> {
         "moveOnly" => Ok(ObjectMovement::MoveButDontSizeWithCells),
         "none" => Ok(ObjectMovement::DontMoveOrSizeWithCells),
         "moveAndSizeAfter" => Ok(ObjectMovement::MoveAndSizeWithCellsAfter),
-        _ => Err(Error::new(
-            Status::InvalidArg,
-            format!(
-                "Invalid object movement option: {option}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'"
-            ),
-        )),
+        _ => Err(invalid_arg(format!(
+            "Invalid object movement option: {option}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'"
+        ))),
     }
 }
 
@@ -261,14 +270,11 @@ fn parse_labeled_color(label: &str, color: &str) -> Result<Color> {
     };
     named
         .or_else(|| parse_hex_color(color))
-        .ok_or_else(|| Error::new(Status::InvalidArg, format!("Invalid {label}: {color}")))
+        .ok_or_else(|| invalid_arg(format!("Invalid {label}: {color}")))
 }
 
 fn invalid_color(label: &str, color: &str, detail: &str) -> Error {
-    Error::new(
-        Status::InvalidArg,
-        format!("Invalid {label}: {color}. {detail}"),
-    )
+    invalid_arg(format!("Invalid {label}: {color}. {detail}"))
 }
 
 /// Parses the `#RRGGBB` form of a color.
@@ -324,13 +330,10 @@ pub fn parse_chart_type(chart_type: &str) -> Result<ChartType> {
             Ok(ChartType::ScatterSmoothWithMarkers)
         }
         "stock" => Ok(ChartType::Stock),
-        _ => Err(Error::new(
-            Status::InvalidArg,
-            format!(
-                "Invalid chart type: {}. Valid types: area, bar, column, line, pie, scatter, doughnut, radar, stock",
-                chart_type
-            ),
-        )),
+        _ => Err(invalid_arg(format!(
+            "Invalid chart type: {}. Valid types: area, bar, column, line, pie, scatter, doughnut, radar, stock",
+            chart_type
+        ))),
     }
 }
 
@@ -347,10 +350,9 @@ pub fn parse_ignore_error(error_type: &str) -> Result<IgnoreError> {
         "inconsistentColumnFormula" => IgnoreError::InconsistentColumnFormula,
         "twoDigitTextYear" => IgnoreError::TwoDigitTextYear,
         _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid ignore error type: {error_type}"),
-            ));
+            return Err(invalid_arg(format!(
+                "Invalid ignore error type: {error_type}"
+            )));
         }
     })
 }
@@ -359,10 +361,9 @@ pub fn parse_ignore_error(error_type: &str) -> Result<IgnoreError> {
 /// and column.
 pub fn parse_cell_reference(cell: &str) -> Result<(u32, u16)> {
     let invalid = || {
-        Error::new(
-            Status::InvalidArg,
-            format!("Invalid cell reference: {cell}. Use a cell from A1 to XFD1048576"),
-        )
+        invalid_arg(format!(
+            "Invalid cell reference: {cell}. Use a cell from A1 to XFD1048576"
+        ))
     };
 
     let reference = cell.strip_prefix('$').unwrap_or(cell);
@@ -402,19 +403,15 @@ pub fn parse_multi_range(ranges: &str) -> Result<String> {
             let (first_row, first_col) = parse_cell_reference(first)?;
             let (last_row, last_col) = parse_cell_reference(last)?;
             if first_row > last_row || first_col > last_col {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
+                return Err(invalid_arg(format!(
                         "Invalid range: {area}. Start with the top left cell and end with the bottom right one"
-                    ),
-                ));
+                    )));
             }
             Ok(cell_range(first_row, first_col, last_row, last_col))
         })
         .collect::<Result<Vec<_>>>()?;
     if areas.is_empty() {
-        return Err(Error::new(
-            Status::InvalidArg,
+        return Err(invalid_arg(
             "A multi range needs at least one range, e.g. 'B3:D6 I3:K6'",
         ));
     }

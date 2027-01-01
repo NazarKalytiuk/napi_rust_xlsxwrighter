@@ -2,7 +2,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::Note;
 
-use crate::utils::{object_height, object_width, parse_rgb_color, positive_number};
+use crate::utils::{invalid_arg, object_height, object_width, parse_rgb_color, positive_number};
 
 #[napi]
 pub struct RuscNote {
@@ -23,8 +23,7 @@ impl RuscNote {
     #[napi]
     pub fn set_author(&mut self, name: String) -> Result<()> {
         if name.chars().count() > 52 {
-            return Err(Error::new(
-                Status::InvalidArg,
+            return Err(invalid_arg(
                 "Author name must be less than 52 characters".to_string(),
             ));
         }

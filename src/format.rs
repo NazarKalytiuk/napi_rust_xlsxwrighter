@@ -265,13 +265,10 @@ impl RuscFormat {
             "headings" => FontScheme::Headings,
             "none" => FontScheme::None,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid font scheme: {}. Valid values: 'body', 'headings', 'none'",
-                        scheme
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid font scheme: {}. Valid values: 'body', 'headings', 'none'",
+                    scheme
+                )));
             }
         });
         Ok(())
@@ -356,10 +353,7 @@ impl RuscFormat {
             "gray125" => FormatPattern::Gray125,
             "gray0625" => FormatPattern::Gray0625,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!("Invalid pattern: {}", pattern),
-                ));
+                return Err(invalid_arg(format!("Invalid pattern: {}", pattern)));
             }
         };
         self.properties_mut().pattern = Some(pattern_enum);
@@ -513,13 +507,10 @@ impl RuscFormat {
             "superscript" => FormatScript::Superscript,
             "subscript" => FormatScript::Subscript,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid font script: {}. Use 'superscript', 'subscript' or 'none'",
-                        script
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid font script: {}. Use 'superscript', 'subscript' or 'none'",
+                    script
+                )));
             }
         });
         Ok(())
@@ -549,13 +540,10 @@ impl RuscFormat {
                 "down" => FormatDiagonalBorder::BorderDown,
                 "both" | "updown" => FormatDiagonalBorder::BorderUpDown,
                 _ => {
-                    return Err(Error::new(
-                        Status::InvalidArg,
-                        format!(
-                            "Invalid diagonal border type: {}. Use 'up', 'down', 'both' or 'none'",
-                            border_type
-                        ),
-                    ));
+                    return Err(invalid_arg(format!(
+                        "Invalid diagonal border type: {}. Use 'up', 'down', 'both' or 'none'",
+                        border_type
+                    )));
                 }
             });
         Ok(())

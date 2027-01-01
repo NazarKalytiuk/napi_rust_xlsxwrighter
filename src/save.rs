@@ -4,23 +4,16 @@ use napi::bindgen_prelude::*;
 use rust_xlsxwriter::Workbook;
 
 use crate::shared::PendingSave;
+use crate::utils::failed_to;
 
 pub(crate) fn save_to_file(workbook: &mut Workbook, filename: &str) -> Result<()> {
-    workbook.save(filename).map_err(|e| {
-        Error::new(
-            Status::GenericFailure,
-            format!("Failed to save workbook: {}", e),
-        )
-    })
+    workbook.save(filename).map_err(failed_to("save workbook"))
 }
 
 pub(crate) fn save_to_vec(workbook: &mut Workbook) -> Result<Vec<u8>> {
-    workbook.save_to_buffer().map_err(|e| {
-        Error::new(
-            Status::GenericFailure,
-            format!("Failed to save to buffer: {}", e),
-        )
-    })
+    workbook
+        .save_to_buffer()
+        .map_err(failed_to("save to buffer"))
 }
 
 /// Writes a workbook somewhere and returns what the promise resolves with.

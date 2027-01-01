@@ -4,7 +4,7 @@ use rust_xlsxwriter::Image;
 
 use crate::url::{RuscUrlData, to_object_url};
 use crate::utils::{
-    MAX_OBJECT_HEIGHT, MAX_OBJECT_WIDTH, invalid_arg, object_height, object_width,
+    MAX_OBJECT_HEIGHT, MAX_OBJECT_WIDTH, failed_to, invalid_arg, object_height, object_width,
     parse_object_movement, positive_number,
 };
 
@@ -41,12 +41,7 @@ impl RuscImage {
     /// Supports PNG, JPG, GIF, and BMP formats
     #[napi(factory)]
     pub fn new(path: String) -> Result<RuscImage> {
-        let image = Image::new(&path).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to load image: {}", e),
-            )
-        })?;
+        let image = Image::new(&path).map_err(failed_to("load image"))?;
 
         Ok(RuscImage { image: Some(image) })
     }
@@ -54,12 +49,7 @@ impl RuscImage {
     /// Create an Image from a buffer (a Buffer or any Uint8Array)
     #[napi(factory)]
     pub fn new_from_buffer(buffer: Uint8Array) -> Result<RuscImage> {
-        let image = Image::new_from_buffer(&buffer).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to load image from buffer: {}", e),
-            )
-        })?;
+        let image = Image::new_from_buffer(&buffer).map_err(failed_to("load image from buffer"))?;
 
         Ok(RuscImage { image: Some(image) })
     }
@@ -166,10 +156,11 @@ impl RuscImage {
     pub fn set_url(&mut self, url: Either<String, RuscUrlData>) -> Result<&Self> {
         let url_obj = to_object_url("an image", url.into())?;
         // `set_url` drops the image when it rejects the URL, so it gets a copy.
-        let image =
-            self.get_image().clone().set_url(url_obj).map_err(|e| {
-                Error::new(Status::GenericFailure, format!("Failed to set URL: {}", e))
-            })?;
+        let image = self
+            .get_image()
+            .clone()
+            .set_url(url_obj)
+            .map_err(failed_to("set URL"))?;
         self.image = Some(image);
         Ok(self)
     }

@@ -64,8 +64,7 @@ impl RuscSparkline {
             [cell_range] => (None, cell_range),
             [sheet_name, cell_range] => (Some(sheet_name), cell_range),
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
+                return Err(invalid_arg(
                     "Invalid range format. Use 'Sheet!A1:B10' or 'A1:B10'",
                 ));
             }
@@ -74,10 +73,7 @@ impl RuscSparkline {
         // Parse cell range (e.g., "A1:E1")
         let cells: Vec<&str> = cell_range.split(':').collect();
         if cells.len() != 2 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "Invalid cell range. Use 'A1:E1' format",
-            ));
+            return Err(invalid_arg("Invalid cell range. Use 'A1:E1' format"));
         }
 
         let (row1, col1) = parse_cell_reference(cells[0])?;
@@ -162,13 +158,10 @@ impl RuscSparkline {
             "column" => SparklineType::Column,
             "winlose" | "win_lose" => SparklineType::WinLose,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid sparkline type: {}. Use 'line', 'column', or 'winLose'",
-                        sparkline_type
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid sparkline type: {}. Use 'line', 'column', or 'winLose'",
+                    sparkline_type
+                )));
             }
         };
         self.sparkline = self.sparkline.clone().set_type(spark_type);

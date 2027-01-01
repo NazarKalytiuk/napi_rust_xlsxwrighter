@@ -555,12 +555,9 @@ impl RuscShapeText {
             "center" => ShapeTextHorizontalAlignment::Center,
             "right" => ShapeTextHorizontalAlignment::Right,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid shape text horizontal alignment: {alignment}. Use 'default', 'left', 'center' or 'right'"
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid shape text horizontal alignment: {alignment}. Use 'default', 'left', 'center' or 'right'"
+                )));
             }
         };
         self.text = self.text.clone().set_horizontal_alignment(alignment);
@@ -578,12 +575,9 @@ impl RuscShapeText {
             "middleCentered" => ShapeTextVerticalAlignment::MiddleCentered,
             "bottomCentered" => ShapeTextVerticalAlignment::BottomCentered,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid shape text vertical alignment: {alignment}. Use 'top', 'middle', 'bottom', 'topCentered', 'middleCentered' or 'bottomCentered'"
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid shape text vertical alignment: {alignment}. Use 'top', 'middle', 'bottom', 'topCentered', 'middleCentered' or 'bottomCentered'"
+                )));
             }
         };
         self.text = self.text.clone().set_vertical_alignment(alignment);
@@ -600,12 +594,9 @@ impl RuscShapeText {
             "stacked" => ShapeTextDirection::Stacked,
             "rotate90EastAsian" => ShapeTextDirection::Rotate90EastAsian,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid shape text direction: {direction}. Use 'horizontal', 'rotate90', 'rotate270', 'stacked' or 'rotate90EastAsian'"
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid shape text direction: {direction}. Use 'horizontal', 'rotate90', 'rotate270', 'stacked' or 'rotate90EastAsian'"
+                )));
             }
         };
         self.text = self.text.clone().set_direction(direction);

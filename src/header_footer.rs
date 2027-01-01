@@ -7,6 +7,8 @@
 use napi::bindgen_prelude::*;
 use rust_xlsxwriter::HeaderImagePosition;
 
+use crate::utils::invalid_arg;
+
 /// A section of a header or footer.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
@@ -22,10 +24,9 @@ impl Section {
             "left" => Ok(Self::Left),
             "center" => Ok(Self::Center),
             "right" => Ok(Self::Right),
-            _ => Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid image position: {position}. Use 'left', 'center' or 'right'"),
-            )),
+            _ => Err(invalid_arg(format!(
+                "Invalid image position: {position}. Use 'left', 'center' or 'right'"
+            ))),
         }
     }
 
@@ -81,15 +82,12 @@ impl HeaderFooter {
     pub(crate) fn set_text(&mut self, text: &str) -> Result<()> {
         let placeholders = picture_sections(text);
         if let Some(section) = self.images.iter().find(|i| !placeholders.contains(i)) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "The {} section of the {} has an image: keep '&[Picture]' after '{}' in the text",
-                    section.name(),
-                    self.name,
-                    section.code(),
-                ),
-            ));
+            return Err(invalid_arg(format!(
+                "The {} section of the {} has an image: keep '&[Picture]' after '{}' in the text",
+                section.name(),
+                self.name,
+                section.code(),
+            )));
         }
         self.placeholders = placeholders;
         Ok(())
@@ -102,22 +100,15 @@ impl HeaderFooter {
         set: impl FnOnce(HeaderImagePosition) -> std::result::Result<T, rust_xlsxwriter::XlsxError>,
     ) -> Result<()> {
         if !self.placeholders.contains(&section) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "The {} section of the {} has no picture placeholder: first set a text with '{}&[Picture]'",
-                    section.name(),
-                    self.name,
-                    section.code(),
-                ),
-            ));
+            return Err(invalid_arg(format!(
+                "The {} section of the {} has no picture placeholder: first set a text with '{}&[Picture]'",
+                section.name(),
+                self.name,
+                section.code(),
+            )));
         }
-        set(section.into()).map_err(|e| {
-            Error::new(
-                Status::InvalidArg,
-                format!("Failed to set {} image: {e}", self.name),
-            )
-        })?;
+        set(section.into())
+            .map_err(|e| invalid_arg(format!("Failed to set {} image: {e}", self.name)))?;
         if !self.images.contains(&section) {
             self.images.push(section);
         }

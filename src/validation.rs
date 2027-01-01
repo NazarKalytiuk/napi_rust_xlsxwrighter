@@ -6,7 +6,7 @@ use rust_xlsxwriter::{
 
 use crate::datetime::{datetime_from_js, time_from_js};
 use crate::utils::{
-    check_formula, finite_number, invalid_arg, parse_multi_range, parse_validation_rule,
+    check_formula, failed_to, finite_number, invalid_arg, parse_multi_range, parse_validation_rule,
     whole_number,
 };
 
@@ -240,9 +240,7 @@ impl RuscDataValidation {
             .validation
             .clone()
             .allow_list_strings(&string_refs)
-            .map_err(|e| {
-                Error::new(Status::GenericFailure, format!("Failed to set list: {}", e))
-            })?;
+            .map_err(failed_to("set list"))?;
         Ok(())
     }
 
@@ -302,8 +300,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn set_input_title(&mut self, title: String) -> Result<()> {
         if title.chars().count() > 32 {
-            return Err(Error::new(
-                Status::InvalidArg,
+            return Err(invalid_arg(
                 "Input title must be 32 characters or less".to_string(),
             ));
         }
@@ -311,12 +308,7 @@ impl RuscDataValidation {
             .validation
             .clone()
             .set_input_title(title)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set input title: {}", e),
-                )
-            })?;
+            .map_err(failed_to("set input title"))?;
         Ok(())
     }
 
@@ -324,8 +316,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn set_input_message(&mut self, message: String) -> Result<()> {
         if message.chars().count() > 255 {
-            return Err(Error::new(
-                Status::InvalidArg,
+            return Err(invalid_arg(
                 "Input message must be 255 characters or less".to_string(),
             ));
         }
@@ -333,12 +324,7 @@ impl RuscDataValidation {
             .validation
             .clone()
             .set_input_message(message)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set input message: {}", e),
-                )
-            })?;
+            .map_err(failed_to("set input message"))?;
         Ok(())
     }
 
@@ -346,8 +332,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn set_error_title(&mut self, title: String) -> Result<()> {
         if title.chars().count() > 32 {
-            return Err(Error::new(
-                Status::InvalidArg,
+            return Err(invalid_arg(
                 "Error title must be 32 characters or less".to_string(),
             ));
         }
@@ -355,12 +340,7 @@ impl RuscDataValidation {
             .validation
             .clone()
             .set_error_title(title)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set error title: {}", e),
-                )
-            })?;
+            .map_err(failed_to("set error title"))?;
         Ok(())
     }
 
@@ -368,8 +348,7 @@ impl RuscDataValidation {
     #[napi]
     pub fn set_error_message(&mut self, message: String) -> Result<()> {
         if message.chars().count() > 255 {
-            return Err(Error::new(
-                Status::InvalidArg,
+            return Err(invalid_arg(
                 "Error message must be 255 characters or less".to_string(),
             ));
         }
@@ -377,12 +356,7 @@ impl RuscDataValidation {
             .validation
             .clone()
             .set_error_message(message)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set error message: {}", e),
-                )
-            })?;
+            .map_err(failed_to("set error message"))?;
         Ok(())
     }
 
@@ -394,13 +368,10 @@ impl RuscDataValidation {
             "warning" => DataValidationErrorStyle::Warning,
             "information" => DataValidationErrorStyle::Information,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid error style: {}. Valid values: 'stop', 'warning', 'information'",
-                        style
-                    ),
-                ));
+                return Err(invalid_arg(format!(
+                    "Invalid error style: {}. Valid values: 'stop', 'warning', 'information'",
+                    style
+                )));
             }
         };
         self.validation = self.validation.clone().set_error_style(style_enum);

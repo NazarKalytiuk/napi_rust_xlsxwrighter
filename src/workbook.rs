@@ -13,8 +13,8 @@ use crate::properties::RuscDocProperties;
 use crate::save::{SaveTask, save_to_file, save_to_vec};
 use crate::shared::SharedWorkbook;
 use crate::utility::check_sheet_name;
-use crate::utils::{MAX_OBJECT_HEIGHT, invalid_arg, whole_number};
-use crate::worksheet::{OrJsError, RuscWorksheet, SheetState};
+use crate::utils::{MAX_OBJECT_HEIGHT, OrJsError, failed_to, invalid_arg, whole_number};
+use crate::worksheet::{RuscWorksheet, SheetState};
 
 /// The kind of a sheet that is added to a workbook.
 #[derive(Clone, Copy, PartialEq)]
@@ -337,12 +337,7 @@ impl RuscWorkbook {
     #[napi]
     pub fn set_tempdir(&self, dir: String) -> Result<()> {
         let mut wb = self.workbook.lock()?;
-        wb.set_tempdir(&dir).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to set tempdir: {}", e),
-            )
-        })?;
+        wb.set_tempdir(&dir).map_err(failed_to("set tempdir"))?;
         #[cfg(target_os = "wasi")]
         self.tempdir_set.store(true, Ordering::Release);
         Ok(())
@@ -362,12 +357,7 @@ impl RuscWorkbook {
         let mut wb = self.workbook.lock()?;
         let format = format.to_format();
         wb.set_default_format(&format, row_height, column_width)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set default format: {}", e),
-                )
-            })?;
+            .map_err(failed_to("set default format"))?;
         self.workbook.note_default_format(format, max_column_width);
         Ok(())
     }
@@ -398,10 +388,7 @@ impl RuscWorkbook {
             "manual" => CalculationMode::Manual,
             "partial" => CalculationMode::Partial,
             _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!("Invalid calculation mode: {}", mode),
-                ));
+                return Err(invalid_arg(format!("Invalid calculation mode: {}", mode)));
             }
         };
 
@@ -423,12 +410,8 @@ impl RuscWorkbook {
     #[napi]
     pub fn use_excel_2023_theme(&self) -> Result<()> {
         let mut wb = self.workbook.lock()?;
-        wb.use_excel_2023_theme().map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to use Excel 2023 theme: {}", e),
-            )
-        })?;
+        wb.use_excel_2023_theme()
+            .map_err(failed_to("use Excel 2023 theme"))?;
         // The default format that `rust_xlsxwriter` has for the theme.
         let format = Format::new()
             .set_font_name("Aptos Narrow")
@@ -442,12 +425,8 @@ impl RuscWorkbook {
     #[napi]
     pub fn use_custom_theme(&self, path: String) -> Result<()> {
         let mut wb = self.workbook.lock()?;
-        wb.use_custom_theme(&path).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to use custom theme: {}", e),
-            )
-        })?;
+        wb.use_custom_theme(&path)
+            .map_err(failed_to("use custom theme"))?;
         Ok(())
     }
 
@@ -491,12 +470,8 @@ impl RuscWorkbook {
     #[napi]
     pub fn define_name(&self, name: String, formula: String) -> Result<()> {
         let mut wb = self.workbook.lock()?;
-        wb.define_name(&name, &formula).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to define name: {}", e),
-            )
-        })?;
+        wb.define_name(&name, &formula)
+            .map_err(failed_to("define name"))?;
         Ok(())
     }
 
@@ -516,12 +491,8 @@ impl RuscWorkbook {
     #[napi]
     pub fn add_vba_project(&self, path: String) -> Result<()> {
         let mut wb = self.workbook.lock()?;
-        wb.add_vba_project(&path).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to add VBA project: {}", e),
-            )
-        })?;
+        wb.add_vba_project(&path)
+            .map_err(failed_to("add VBA project"))?;
         Ok(())
     }
 
