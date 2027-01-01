@@ -9,7 +9,7 @@ use rust_xlsxwriter::{
     ConditionalFormatText, ConditionalFormatTextRule, ConditionalFormatTop,
     ConditionalFormatTopRule, ExcelDateTime, Format, Url,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use crate::button::RuscButton;
@@ -17,6 +17,7 @@ use crate::chart::RuscChart;
 use crate::datetime::{DateTimeFormats, from_js_time, from_timestamp};
 use crate::format::RuscFormat;
 use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
+use crate::header_footer::{HeaderFooter, Section};
 use crate::image::RuscImage;
 use crate::note::RuscNote;
 use crate::protection::RuscProtectionOptions;
@@ -38,6 +39,8 @@ pub struct RuscWorksheet {
     writes_rows_to_disk: bool,
     /// The cell of the last `setFreezePanes()` call, `(0, 0)` without panes.
     freeze_cell: Cell<(u32, u16)>,
+    header: RefCell<HeaderFooter>,
+    footer: RefCell<HeaderFooter>,
 }
 
 impl RuscWorksheet {
@@ -51,6 +54,8 @@ impl RuscWorksheet {
             index,
             writes_rows_to_disk,
             freeze_cell: Cell::new((0, 0)),
+            header: RefCell::new(HeaderFooter::new("header")),
+            footer: RefCell::new(HeaderFooter::new("footer")),
         }
     }
 }
@@ -2212,31 +2217,47 @@ impl RuscWorksheet {
     /// Set header text
     #[napi]
     pub fn set_header(&self, header: String) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
+        self.with_worksheet(|ws| {
+            self.header.borrow_mut().set_text(&header)?;
+            ws.set_header(header);
+            Ok(())
+        })
+    }
 
-        ws.set_header(&header);
-        Ok(())
+    /// Set an image in a section of the header: 'left', 'center' or 'right'.
+    /// The header text needs a `&[Picture]` or `&G` in the section, so call
+    /// `setHeader` first.
+    #[napi]
+    pub fn set_header_image(&self, image: &RuscImage, position: String) -> Result<()> {
+        let section = Section::parse(&position)?;
+        self.with_worksheet(|ws| {
+            self.header.borrow_mut().set_image(section, |position| {
+                ws.set_header_image(image.get_image(), position)
+            })
+        })
     }
 
     /// Set footer text
     #[napi]
     pub fn set_footer(&self, footer: String) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
+        self.with_worksheet(|ws| {
+            self.footer.borrow_mut().set_text(&footer)?;
+            ws.set_footer(footer);
+            Ok(())
+        })
+    }
 
-        ws.set_footer(&footer);
-        Ok(())
+    /// Set an image in a section of the footer: 'left', 'center' or 'right'.
+    /// The footer text needs a `&[Picture]` or `&G` in the section, so call
+    /// `setFooter` first.
+    #[napi]
+    pub fn set_footer_image(&self, image: &RuscImage, position: String) -> Result<()> {
+        let section = Section::parse(&position)?;
+        self.with_worksheet(|ws| {
+            self.footer.borrow_mut().set_image(section, |position| {
+                ws.set_footer_image(image.get_image(), position)
+            })
+        })
     }
 
     /// Set print area
@@ -2957,6 +2978,45 @@ impl RuscWorksheet {
             })?;
 
         Ok(())
+    }
+
+    /// Embed an image in a cell, scaled to the size of the cell
+    #[napi]
+    pub fn embed_image(
+        &self,
+        row: u32,
+        col: u16,
+        image: &RuscImage,
+        format: Option<&RuscFormat>,
+    ) -> Result<()> {
+        // `rust_xlsxwriter` writes the fragment of a cell link apart from the
+        // URL, but for an embedded image also leaves it in the URL.
+        if image.has_link_fragment() {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "The link of an embedded image can't have a '#' part, except for an 'internal:' link",
+            ));
+        }
+        self.with_worksheet(|ws| {
+            self.workbook.embed_image(image, || {
+                match format {
+                    Some(format) => {
+                        ws.embed_image_with_format(row, col, image.get_image(), &format.to_format())
+                    }
+                    None => ws.embed_image(row, col, image.get_image()),
+                }
+                .or_js_error("embed image")
+            })
+        })
+    }
+
+    /// Set an image as the background of the worksheet
+    #[napi]
+    pub fn insert_background_image(&self, image: &RuscImage) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.insert_background_image(image.get_image());
+            Ok(())
+        })
     }
 
     /// Add a table to the worksheet

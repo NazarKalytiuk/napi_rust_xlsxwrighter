@@ -143,6 +143,8 @@ const chainable = {
   insertImageWithOffset: () => [0, 0, image(), 5, 10],
   insertImageFitToCell: () => [0, 0, image()],
   insertImageFitToCellCentered: () => [0, 0, image()],
+  embedImage: () => [0, 0, image(), new Format()],
+  insertBackgroundImage: () => [image()],
   addTable: () => [0, 0, 2, 1, new Table()],
   addSparkline: () => [0, 5, new Sparkline().setRange('A1:E1')],
   addSparklineGroup: () => [0, 5, 1, 5, new Sparkline().setRange('A1:E2')],
@@ -174,7 +176,12 @@ const chainable = {
 };
 
 /** Chainable methods that need an earlier call to have something to change. */
-const chainableAfterSetup = ['setFormulaResult', 'setFreezePanesTopCell'];
+const chainableAfterSetup = [
+  'setFormulaResult',
+  'setFreezePanesTopCell',
+  'setHeaderImage',
+  'setFooterImage',
+];
 
 /** Methods of Worksheet that return a value of their own. */
 const notChainable = ['name'];
@@ -193,10 +200,13 @@ describe('Worksheet method chaining', () => {
     expect(worksheet[method](...args())).toBe(worksheet);
   });
 
-  test('setFormulaResult and setFreezePanesTopCell return the worksheet', () => {
+  test('the methods that need an earlier call return the worksheet', () => {
     const worksheet = new Workbook().addWorksheet().writeFormula(0, 0, '=1+1').setFreezePanes(1, 0);
     expect(worksheet.setFormulaResult(0, 0, '2')).toBe(worksheet);
     expect(worksheet.setFreezePanesTopCell(9, 0)).toBe(worksheet);
+    worksheet.setHeader('&L&G').setFooter('&R&G');
+    expect(worksheet.setHeaderImage(image(), 'left')).toBe(worksheet);
+    expect(worksheet.setFooterImage(image(), 'right')).toBe(worksheet);
   });
 
   test.each(['text', 1, true, new Date('2024-01-15'), null, undefined])(

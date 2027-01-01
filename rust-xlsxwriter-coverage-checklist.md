@@ -35,8 +35,8 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1811 | 215 | 1596 | 681 | 224 | 691 | 42.7% |
-| Grouped input capabilities | 1733 | 212 | 1521 | 656 | 192 | 673 | 43.1% |
+| Symbol rows | 1811 | 215 | 1596 | 692 | 226 | 678 | 43.4% |
+| Grouped input capabilities | 1733 | 212 | 1521 | 667 | 194 | 660 | 43.9% |
 
 ## Dashboard і group milestones
 
@@ -53,7 +53,7 @@
 | [ ] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 0 | 0 | 22 | 5 | 0.0% |
 | [ ] | [Форматування](coverage-checklist/10-format.md) | 121 | 72 | 34 | 15 | 0 | 59.5% |
 | [x] | [Формули](coverage-checklist/11-formula.md) | 3 | 3 | 0 | 0 | 0 | 100.0% |
-| [ ] | [Зображення](coverage-checklist/12-image.md) | 25 | 16 | 1 | 8 | 0 | 64.0% |
+| [ ] | [Зображення](coverage-checklist/12-image.md) | 25 | 24 | 1 | 0 | 0 | 96.0% |
 | [ ] | [Нотатки / коментарі](coverage-checklist/13-note.md) | 13 | 9 | 1 | 3 | 0 | 69.2% |
 | [ ] | [Зведені таблиці](coverage-checklist/14-pivot-table.md) | 119 | 0 | 0 | 119 | 5 | 0.0% |
 | [ ] | [Властивості документа](coverage-checklist/15-properties.md) | 15 | 12 | 0 | 3 | 22 | 80.0% |
@@ -65,7 +65,7 @@
 | [ ] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 0 | 3 | 1 | 0 | 0.0% |
 | [ ] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 0 | 0 | 12 | 2 | 0.0% |
 | [ ] | [Workbook](coverage-checklist/23-workbook.md) | 35 | 20 | 4 | 11 | 4 | 57.1% |
-| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 124 | 25 | 14 | 44 | 76.1% |
+| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 127 | 27 | 9 | 44 | 77.9% |
 
 ## Cross-cutting backlogs
 

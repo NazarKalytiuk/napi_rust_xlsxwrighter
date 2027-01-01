@@ -1,6 +1,9 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
+
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{Image, Url};
+use rust_xlsxwriter::{Image, Url, XlsxError};
 
 use crate::utils::parse_object_movement;
 
@@ -10,7 +13,23 @@ pub struct RuscImage {
     /// Always `Some` between calls; `update` takes the image out while it
     /// applies a `rust_xlsxwriter` setter, which consumes the image.
     image: Option<Image>,
+    /// Identifies the bytes of the image file, as `rust_xlsxwriter` does.
+    data_hash: u64,
+    description: ImageDescription,
+    /// Whether the link is an external one with a `#fragment`.
+    has_link_fragment: bool,
 }
+
+/// The settings that `rust_xlsxwriter` stores once for all embedded copies of
+/// an image file. `Image` has no getters for them.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub(crate) struct ImageDescription {
+    alt_text: String,
+    decorative: bool,
+}
+
+/// Excel's limit for an alt text, in UTF-16 code units.
+const MAX_ALT_TEXT_LEN: usize = 255;
 
 #[napi]
 impl RuscImage {
@@ -18,27 +37,47 @@ impl RuscImage {
     /// Supports PNG, JPG, GIF, and BMP formats
     #[napi(factory)]
     pub fn new(path: String) -> Result<RuscImage> {
-        let image = Image::new(&path).map_err(|e| {
+        Self::from_file(Path::new(&path)).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
                 format!("Failed to load image: {}", e),
             )
-        })?;
-
-        Ok(RuscImage { image: Some(image) })
+        })
     }
 
     /// Create an Image from a buffer (a Buffer or any Uint8Array)
     #[napi(factory)]
     pub fn new_from_buffer(buffer: Uint8Array) -> Result<RuscImage> {
-        let image = Image::new_from_buffer(&buffer).map_err(|e| {
+        Self::from_data(&buffer).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
                 format!("Failed to load image from buffer: {}", e),
             )
-        })?;
+        })
+    }
 
-        Ok(RuscImage { image: Some(image) })
+    /// The width of the image file in pixels, whatever the image is scaled to
+    #[napi]
+    pub fn width(&self) -> f64 {
+        self.get_image().width()
+    }
+
+    /// The height of the image file in pixels, whatever the image is scaled to
+    #[napi]
+    pub fn height(&self) -> f64 {
+        self.get_image().height()
+    }
+
+    /// The horizontal resolution of the image file in dots per inch
+    #[napi]
+    pub fn width_dpi(&self) -> f64 {
+        self.get_image().width_dpi()
+    }
+
+    /// The vertical resolution of the image file in dots per inch
+    #[napi]
+    pub fn height_dpi(&self) -> f64 {
+        self.get_image().height_dpi()
     }
 
     /// Set the width of the image in pixels
@@ -79,6 +118,10 @@ impl RuscImage {
     /// Set alt text for the image (for accessibility)
     #[napi]
     pub fn set_alt_text(&mut self, alt_text: String) -> &Self {
+        // `rust_xlsxwriter` ignores a longer text.
+        if alt_text.encode_utf16().count() <= MAX_ALT_TEXT_LEN {
+            self.description.alt_text.clone_from(&alt_text);
+        }
         self.update(|image| image.set_alt_text(alt_text));
         self
     }
@@ -86,6 +129,7 @@ impl RuscImage {
     /// Set the image as decorative (no alt text required)
     #[napi]
     pub fn set_decorative(&mut self, enable: bool) -> &Self {
+        self.description.decorative = enable;
         self.update(|image| image.set_decorative(enable));
         self
     }
@@ -102,6 +146,8 @@ impl RuscImage {
     /// Add a URL link to the image
     #[napi]
     pub fn set_url(&mut self, url: String) -> Result<&Self> {
+        let has_link_fragment =
+            !url.starts_with("internal:") && url.contains("://") && url.contains('#');
         let url_obj = Url::new(&url);
         // `set_url` drops the image when it rejects the URL, so it gets a copy.
         let image =
@@ -109,7 +155,41 @@ impl RuscImage {
                 Error::new(Status::GenericFailure, format!("Failed to set URL: {}", e))
             })?;
         self.image = Some(image);
+        self.has_link_fragment = has_link_fragment;
         Ok(self)
+    }
+
+    fn from_file(path: &Path) -> std::result::Result<Self, XlsxError> {
+        let mut file = Self::from_data(&std::fs::read(path)?)?;
+        // Like `Image::new()`, which doesn't give access to the bytes.
+        if let Some(name) = path.file_stem() {
+            file.update(|image| image.set_vml_name(name.to_string_lossy()));
+        }
+        Ok(file)
+    }
+
+    fn from_data(data: &[u8]) -> std::result::Result<Self, XlsxError> {
+        let image = Image::new_from_buffer(data)?;
+        let mut hasher = DefaultHasher::new();
+        data.hash(&mut hasher);
+        Ok(Self {
+            image: Some(image),
+            data_hash: hasher.finish(),
+            description: ImageDescription::default(),
+            has_link_fragment: false,
+        })
+    }
+
+    pub(crate) fn data_hash(&self) -> u64 {
+        self.data_hash
+    }
+
+    pub(crate) fn description(&self) -> &ImageDescription {
+        &self.description
+    }
+
+    pub(crate) fn has_link_fragment(&self) -> bool {
+        self.has_link_fragment
     }
 
     pub(crate) fn get_image(&self) -> &Image {

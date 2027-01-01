@@ -36,7 +36,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Date-based rules (10 types)
   - Formula-based rules
 - **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock)
-- **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode
+- **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
 - **Rich Text**: Multi-format strings within cells
@@ -279,7 +279,8 @@ worksheet
 - **Rows & columns**: `setColumnFormat()`, `setColumnRangeFormat()`, `setColumnHidden()`, `setColumnRangeHidden()`, `setRowFormat()`, `setRowHidden()`, `setRowUnhidden()`, `hideUnusedRows()`
 - **Outlines**: `groupRows()`, `groupRowsCollapsed()`, `groupColumns()`, `groupColumnsCollapsed()`, `groupSymbolsAbove()`, `groupSymbolsToLeft()`
 - **Cell formatting**: `setCellFormat()`, `setRangeFormat()`, `setRangeFormatWithBorder()`, `clearCell()`, `clearCellFormat()`
-- **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `insertImage()`, `insertImageFitToCellCentered()`, `addTable()`, `insertButton()`, `insertShape()`
+- **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `addTable()`, `insertButton()`, `insertShape()`
+- **Images**: `insertImage()`, `insertImageWithOffset()`, `insertImageFitToCell()` and `insertImageFitToCellCentered()` place an image over the cells, `embedImage()` in a cell (Excel 365), `insertBackgroundImage()` behind the sheet, `setHeaderImage()` and `setFooterImage()` on printed pages (see [Images](#images))
 - **Conditional Formatting**: 14 methods for all rule types
 - **Page Setup**: 29 methods for printing, margins, headers, page breaks (`setPageBreaks()`, `setVerticalPageBreaks()`), page order (`setPageOrder()`), etc.
 - **View**: `autofilter()`, `setFreezePanes()`, `setFreezePanesTopCell()`, `setZoom()`, `setViewNormal()`, `setViewPageLayout()`, `setViewPageBreakPreview()`, `setRightToLeft()`, `setScreenGridlines()`, `setHiddenZeroes()`
@@ -289,6 +290,22 @@ worksheet
 - **Protection**: `protect()`, `protectWithPassword()`, `unprotectRange()`
 - **Compatibility**: `setVbaName()`, `useX14Extensions()`
 - **Rich Text**: `writeRichString()`
+
+#### Images
+```javascript
+const logo = new Image('logo.png');
+
+worksheet
+  .embedImage(1, 0, new Image('product.png').setAltText('Red chair'))
+  // The text with &[Picture] comes before the image
+  .setHeader('&L&[Picture]&CMonthly report')
+  .setHeaderImage(logo, 'left')
+  .insertBackgroundImage(new Image('pattern.png'));
+```
+
+- `setHeaderImage()` and `setFooterImage()` take `'left'`, `'center'` or `'right'` and throw unless that section of the header or footer text has a `&[Picture]` (or `&G`) placeholder. A later `setHeader()` or `setFooter()` must keep it.
+- A file embedded in several cells is stored once, so `embedImage()` throws if the workbook already has it with another alt text or decorative setting. The link of an embedded image can't have a `#` part, except for `internal:` links.
+- Only the settings that a target has are used: embedded and background images ignore size and scale; header, footer and background images ignore alt text and links; object movement applies only to images over cells.
 
 ### Format (40 methods)
 - **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
@@ -301,7 +318,7 @@ worksheet
 
 ### Supporting Classes
 - **Chart**: 25 chart types with series, titles, legends, 48 styles
-- **Image**: Insert with scaling, positioning, alt text, URLs
+- **Image**: Load from a path or with `Image.fromBuffer()`; scaling, positioning, alt text, URLs; `width()`, `height()`, `widthDpi()` and `heightDpi()` of the file
 - **Table**: Custom columns, total rows, alternative text, 60 styles
 - **Sparkline**: 3 types, markers, colors, 36 styles
 - **DataValidation**: Lists, whole and decimal numbers, text length (`allowTextLength()`, `allowTextLengthBetween()`, `allowTextLengthFormula()`), custom formulas, with messages

@@ -216,6 +216,14 @@ export declare class RuscImage {
   static new(path: string): RuscImage
   /** Create an Image from a buffer (a Buffer or any Uint8Array) */
   static newFromBuffer(buffer: Uint8Array): RuscImage
+  /** The width of the image file in pixels, whatever the image is scaled to */
+  width(): number
+  /** The height of the image file in pixels, whatever the image is scaled to */
+  height(): number
+  /** The horizontal resolution of the image file in dots per inch */
+  widthDpi(): number
+  /** The vertical resolution of the image file in dots per inch */
+  heightDpi(): number
   /** Set the width of the image in pixels */
   setWidth(width: number): this
   /** Set the height of the image in pixels */
@@ -890,8 +898,20 @@ export declare class RuscWorksheet {
   setPaperSize(paperSize: number): void
   /** Set header text */
   setHeader(header: string): void
+  /**
+   * Set an image in a section of the header: 'left', 'center' or 'right'.
+   * The header text needs a `&[Picture]` or `&G` in the section, so call
+   * `setHeader` first.
+   */
+  setHeaderImage(image: RuscImage, position: string): void
   /** Set footer text */
   setFooter(footer: string): void
+  /**
+   * Set an image in a section of the footer: 'left', 'center' or 'right'.
+   * The footer text needs a `&[Picture]` or `&G` in the section, so call
+   * `setFooter` first.
+   */
+  setFooterImage(image: RuscImage, position: string): void
   /** Set print area */
   setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
   /** Set print gridlines */
@@ -991,6 +1011,10 @@ export declare class RuscWorksheet {
   insertImageFitToCell(row: number, col: number, image: RuscImage, keepAspectRatio: boolean): void
   /** Insert an image scaled proportionally and centered within a cell. */
   insertImageFitToCellCentered(row: number, col: number, image: RuscImage): void
+  /** Embed an image in a cell, scaled to the size of the cell */
+  embedImage(row: number, col: number, image: RuscImage, format?: RuscFormat | undefined | null): void
+  /** Set an image as the background of the worksheet */
+  insertBackgroundImage(image: RuscImage): void
   /** Add a table to the worksheet */
   addTable(firstRow: number, firstCol: number, lastRow: number, lastCol: number, table: RuscTable): void
   /** Add a sparkline to a single cell */

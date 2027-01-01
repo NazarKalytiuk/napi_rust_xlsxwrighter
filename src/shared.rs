@@ -1,6 +1,7 @@
 //! The `rust_xlsxwriter` workbook that a `RuscWorkbook`, its worksheets and
 //! its background saves share.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -8,10 +9,15 @@ use napi::bindgen_prelude::*;
 use parking_lot::{Mutex, MutexGuard};
 use rust_xlsxwriter::Workbook;
 
+use crate::image::{ImageDescription, RuscImage};
+
 pub(crate) struct SharedWorkbook {
     workbook: Mutex<Workbook>,
     /// Whether a `PendingSave` exists.
     saving: AtomicBool,
+    /// The descriptions of the image files embedded in cells, by the hash of
+    /// the file.
+    embedded_images: Mutex<HashMap<u64, ImageDescription>>,
 }
 
 impl SharedWorkbook {
@@ -19,6 +25,7 @@ impl SharedWorkbook {
         Self {
             workbook: Mutex::new(Workbook::new()),
             saving: AtomicBool::new(false),
+            embedded_images: Mutex::new(HashMap::new()),
         }
     }
 
@@ -39,6 +46,30 @@ impl SharedWorkbook {
             return Err(saving_error());
         }
         Ok(PendingSave(Arc::clone(self)))
+    }
+
+    /// Embeds an image in a cell with `embed`. Fails if the workbook has the
+    /// same image file with another description: `rust_xlsxwriter` stores an
+    /// embedded file once and would silently use the first description.
+    pub(crate) fn embed_image(
+        &self,
+        image: &RuscImage,
+        embed: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let mut embedded = self.embedded_images.lock();
+        let description = image.description();
+        if embedded
+            .get(&image.data_hash())
+            .is_some_and(|first| first != description)
+        {
+            return Err(Error::new(
+                Status::InvalidArg,
+                "The same image file is already embedded with another alt text or decorative setting: a workbook stores them once per embedded file",
+            ));
+        }
+        embed()?;
+        embedded.insert(image.data_hash(), description.clone());
+        Ok(())
     }
 }
 

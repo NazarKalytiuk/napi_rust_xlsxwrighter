@@ -156,6 +156,9 @@ export type FillPattern =
 /** Font theme scheme */
 export type FontScheme = 'body' | 'headings' | 'none';
 
+/** Section of a worksheet header or footer that an image is set in */
+export type HeaderImagePosition = 'left' | 'center' | 'right';
+
 /** Data validation rule type */
 export type ValidationRule =
   | 'equal'
@@ -1026,6 +1029,43 @@ export class Image {
     const image: Image = Object.create(Image.prototype);
     image._native = RuscImage.newFromBuffer(buffer);
     return image;
+  }
+
+  /**
+   * Get the width of the image file. Like {@link height}, it stays the same when the
+   * image is scaled or given another size.
+   * @returns Width in pixels
+   * @example
+   * // Show the image at half its size
+   * image.setWidth(Math.round(image.width() / 2)).setHeight(Math.round(image.height() / 2));
+   */
+  width(): number {
+    return this._native.width();
+  }
+
+  /**
+   * Get the height of the image file, whatever size the image is given
+   * @returns Height in pixels
+   */
+  height(): number {
+    return this._native.height();
+  }
+
+  /**
+   * Get the horizontal resolution of the image file. Excel shows an image of another
+   * resolution than 96 DPI scaled by `96 / widthDpi()`.
+   * @returns Dots per inch; 96 if the file doesn't specify it
+   */
+  widthDpi(): number {
+    return this._native.widthDpi();
+  }
+
+  /**
+   * Get the vertical resolution of the image file
+   * @returns Dots per inch; 96 if the file doesn't specify it
+   */
+  heightDpi(): number {
+    return this._native.heightDpi();
   }
 
   /**
@@ -2799,7 +2839,9 @@ export class Worksheet {
 
   /**
    * Set header text for printing
-   * @param header - Header text (use &L, &C, &R for left/center/right, &P for page number, &D for date)
+   * @param header - Header text (use &L, &C, &R for left/center/right, &P for page number, &D for
+   *   date, &[Picture] for the place of {@link setHeaderImage})
+   * @throws If a section with an image has no `&[Picture]` in the new text
    * @example
    * worksheet.setHeader('&CReport Title'); // Centered header
    * worksheet.setHeader('&LCompany&CTitle&RPage &P'); // Left, center, and right
@@ -2810,14 +2852,54 @@ export class Worksheet {
   }
 
   /**
+   * Set an image in a section of the printed header. First call {@link setHeader} with a
+   * text that has the placeholder `&[Picture]` (or `&G`) in that section. A later
+   * {@link setHeader} must keep the placeholder.
+   *
+   * Each section has one image: a second call replaces it. The image keeps the size and
+   * scale it was given; its alt text, link and object movement are not used. Make
+   * room for a tall image with the top margin of {@link setMargins}.
+   * @param image - Image instance
+   * @param position - 'left', 'center' or 'right'
+   * @throws If the header has no placeholder in the section
+   * @example
+   * worksheet
+   *   .setHeader('&L&[Picture]&CMonthly report')
+   *   .setHeaderImage(new Image('logo.png').setScaleToSize(120, 40), 'left');
+   */
+  setHeaderImage(image: Image, position: HeaderImagePosition): this {
+    this._native.setHeaderImage(image._native, position);
+    return this;
+  }
+
+  /**
    * Set footer text for printing
-   * @param footer - Footer text (use &L, &C, &R for left/center/right, &P for page number, &D for date)
+   * @param footer - Footer text (use &L, &C, &R for left/center/right, &P for page number, &D for
+   *   date, &[Picture] for the place of {@link setFooterImage})
+   * @throws If a section with an image has no `&[Picture]` in the new text
    * @example
    * worksheet.setFooter('&CPage &P of &N'); // Centered page number
    * worksheet.setFooter('&L&D&RPage &P'); // Date left, page right
    */
   setFooter(footer: string): this {
     this._native.setFooter(footer);
+    return this;
+  }
+
+  /**
+   * Set an image in a section of the printed footer. It works like
+   * {@link setHeaderImage}: first call {@link setFooter} with a text that has the
+   * placeholder `&[Picture]` (or `&G`) in that section.
+   * @param image - Image instance
+   * @param position - 'left', 'center' or 'right'
+   * @throws If the footer has no placeholder in the section
+   * @example
+   * worksheet
+   *   .setFooter('&CPage &P&R&[Picture]')
+   *   .setFooterImage(new Image('logo.png').setScaleToSize(120, 40), 'right');
+   */
+  setFooterImage(image: Image, position: HeaderImagePosition): this {
+    this._native.setFooterImage(image._native, position);
     return this;
   }
 
@@ -3114,6 +3196,48 @@ export class Worksheet {
    */
   insertImageFitToCellCentered(row: number, col: number, image: Image): this {
     this._native.insertImageFitToCellCentered(row, col, image._native);
+    return this;
+  }
+
+  /**
+   * Embed an image in a cell, like Excel's "Place in Cell". The image is scaled to the
+   * size of the cell and moves with it, so its own size, scale and object movement are
+   * not used. Excel versions before 365 show `#VALUE!` instead.
+   *
+   * A file embedded several times is stored once, together with its alt text and
+   * decorative setting, so these must be the same for every copy in the workbook.
+   * In constant and low memory mode, the image belongs to a row like any other cell
+   * value: it is lost if a later row has already been written.
+   *
+   * A link set with {@link Image.setUrl} becomes the link of the cell. It can't have a
+   * `#` part, as in `https://example.com/#top`, unless it is an `internal:` link.
+   * @param row - Row number (0-indexed)
+   * @param col - Column number (0-indexed)
+   * @param image - Image instance
+   * @param format - Optional format to apply to the cell
+   * @throws If the same file is already embedded with another alt text or decorative
+   *   setting, or if the link of the image has a `#` part
+   * @example
+   * worksheet
+   *   .setRowHeight(1, 60)
+   *   .embedImage(1, 0, new Image('product.png').setAltText('Red chair'));
+   */
+  embedImage(row: number, col: number, image: Image, format?: Format): this {
+    this._native.embedImage(row, col, image._native, format ? format._native : undefined);
+    return this;
+  }
+
+  /**
+   * Set an image as the background of the worksheet. Excel repeats it across the sheet
+   * on screen and doesn't print it; for a printed watermark use {@link setHeaderImage}.
+   * A second call replaces the image. The size, scale, alt text, link and object movement
+   * of the image are not used: a background has none.
+   * @param image - Image instance
+   * @example
+   * worksheet.insertBackgroundImage(new Image('pattern.png'));
+   */
+  insertBackgroundImage(image: Image): this {
+    this._native.insertBackgroundImage(image._native);
     return this;
   }
 

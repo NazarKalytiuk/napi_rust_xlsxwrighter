@@ -4,6 +4,7 @@ mod chart;
 mod datetime;
 mod format;
 mod formula;
+mod header_footer;
 mod image;
 mod memory;
 mod note;

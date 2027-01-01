@@ -6,6 +6,8 @@ import {
   DataValidation,
   Format,
   Formula,
+  type HeaderImagePosition,
+  Image,
   Note,
   RichText,
   Shape,
@@ -61,6 +63,13 @@ expectTypeOf(worksheet.writeColumnMatrix).toBeCallableWith(0, 0, [['a'], [1, nul
 expectTypeOf(worksheet.unprotectRange).toBeCallableWith(0, 0, 1, 1);
 expectTypeOf(worksheet.unprotectRange).toBeCallableWith(0, 0, 1, 1, { password: 'secret' });
 expectTypeOf<UnprotectRangeOptions>().toEqualTypeOf<{ name?: string; password?: string }>();
+
+// Header and footer images are set in one of three sections.
+expectTypeOf<HeaderImagePosition>().toEqualTypeOf<'left' | 'center' | 'right'>();
+expectTypeOf(worksheet.setHeaderImage).parameters.toEqualTypeOf<[Image, HeaderImagePosition]>();
+expectTypeOf(worksheet.setFooterImage).parameters.toEqualTypeOf<[Image, HeaderImagePosition]>();
+expectTypeOf(worksheet.embedImage).toBeCallableWith(0, 0, new Image('logo.png'), format);
+expectTypeOf<Image['width' | 'height' | 'widthDpi' | 'heightDpi']>().toEqualTypeOf<() => number>();
 
 // Formula writers take a Formula or a formula string.
 expectTypeOf(worksheet.writeFormula).toBeCallableWith(0, 0, '=A1+B1');

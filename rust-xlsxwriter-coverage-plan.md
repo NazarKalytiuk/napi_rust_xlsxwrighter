@@ -76,10 +76,20 @@
 
 ### 3. Зображення
 
-- [ ] `embedImage` (з необов'язковим форматом), `insertBackgroundImage`.
-- [ ] `setHeaderImage`, `setFooterImage` з позицією `'left' | 'center' | 'right'`.
-- [ ] Читання `width`, `height`, `widthDpi`, `heightDpi` в `Image`.
-- [ ] Перевірити `embedImage` у всіх трьох режимах пам'яті: upstream зберігає id зображення по-різному.
+- [x] `embedImage` (з необов'язковим форматом), `insertBackgroundImage`.
+- [x] `setHeaderImage`, `setFooterImage` з позицією `'left' | 'center' | 'right'`.
+- [x] Читання `width`, `height`, `widthDpi`, `heightDpi` в `Image`. Це розмір самого файлу: масштаб і `setWidth`/`setHeight` його не змінюють.
+- [x] Перевірити `embedImage` у всіх трьох режимах пам'яті: upstream зберігає id зображення по-різному. Помилок не знайдено.
+
+Зачеплено 13 рядків: 11 стали FULL, 2 – PARTIAL.
+
+Ухвалена поведінка:
+
+- Текст колонтитула з `&[Picture]` чи `&G` у потрібній секції задається до зображення, інакше – `InvalidArg`. Пізніший `setHeader`/`setFooter` без цього місця теж дає помилку, бо зображення зникло б. Binding перевіряє текст сам: upstream не перевіряє пізніших змін і вважає літерал `&&G` місцем для зображення.
+- Upstream зберігає вбудований файл один раз на workbook разом з alt text і ознакою decorative. Той самий файл з іншими значеннями дає `InvalidArg`.
+- Налаштування, яких ціль не має (розмір і переміщення для вбудованих, посилання для фону й колонтитулів тощо), ігноруються, як і в upstream; це описано в TSDoc і README.
+
+Лишилися PARTIAL: `embed_image` і `embed_image_with_format`. Крім alt text, `InvalidArg` дає зовнішнє посилання з `#`: upstream записує фрагмент двічі – в адресі й у `location`. Після виправлення в upstream обидві перевірки можна прибрати.
 
 ### 4. Умовне форматування
 

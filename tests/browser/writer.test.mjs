@@ -180,6 +180,28 @@ describe('Browser entry', () => {
     }
   });
 
+  test('embeds images and sets header, footer and background images', async () => {
+    const image = Image.fromBuffer(await imageBytes());
+    expect([image.width(), image.height()]).toEqual([1, 1]);
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet()
+      .embedImage(0, 0, image)
+      .setHeader('&L&[Picture]')
+      .setHeaderImage(image, 'left')
+      .setFooter('&R&G')
+      .setFooterImage(image, 'right')
+      .insertBackgroundImage(image);
+    const base64 = workbook.saveToBuffer().toString('base64');
+
+    const sheet = await commands.readXlsxPart(base64, 'xl/worksheets/sheet1.xml');
+    expect(sheet).toContain('<c r="A1" t="e" vm="1"><v>#VALUE!</v></c>');
+    expect(sheet).toMatch(/<legacyDrawingHF r:id="rId1"\/><picture r:id="rId2"\/>/);
+    const vml = await commands.readXlsxPart(base64, 'xl/drawings/vmlDrawing1.vml');
+    expect(vml).toContain('<v:shape id="LH"');
+    expect(vml).toContain('<v:shape id="RF"');
+  });
+
   test('returns a Buffer that browser APIs accept as a Uint8Array', async () => {
     const workbook = new Workbook();
     workbook.addWorksheet().writeString(0, 0, 'Blob');
