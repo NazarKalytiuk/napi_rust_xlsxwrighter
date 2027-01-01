@@ -551,7 +551,11 @@ impl RuscChartDataLabel {
 pub(crate) struct SeriesPlacement {
     pub(crate) on_secondary_axis: bool,
     gap: Option<u16>,
-    deleted_from_legend: bool,
+    pub(crate) deleted_from_legend: bool,
+    /// How many points the values have, if that is known.
+    pub(crate) point_count: Option<usize>,
+    /// Whether points have formats of their own.
+    pub(crate) has_points: bool,
 }
 
 /// Checks that `rust_xlsxwriter` 0.107.0 writes the settings of each series for
@@ -574,7 +578,12 @@ pub(crate) fn check_series_placement(
         ));
     }
 
-    // It takes the default gap for none, and keeps the one of an earlier series.
+    check_gaps(chart_type, series)
+}
+
+/// Checks the gaps between the bars or columns of a chart. `rust_xlsxwriter`
+/// 0.107.0 takes the default gap for none, and keeps the one of an earlier series.
+pub(crate) fn check_gaps(chart_type: ChartType, series: &[SeriesPlacement]) -> Result<()> {
     if Group::of(chart_type).is_bar() {
         let (secondary, primary): (Vec<&SeriesPlacement>, Vec<&SeriesPlacement>) =
             series.iter().partition(|series| series.on_secondary_axis);
@@ -603,8 +612,6 @@ pub struct RuscChartSeries {
     name: ElementName,
     has_values: bool,
     has_categories: bool,
-    /// How many points the values have, if that is known.
-    point_count: Option<usize>,
     /// How many points have a format or custom label.
     formatted_points: usize,
     /// Whether the file has an element for the markers.
@@ -664,11 +671,17 @@ impl RuscChartSeries {
         Ok(&self.series)
     }
 
+    fn replace_points(&mut self, points: &[ChartPoint]) {
+        self.series.set_points(points);
+        self.formatted_points = points.len();
+        self.placement.has_points = !points.is_empty();
+    }
+
     /// Checks that each point with a format or label exists, as
     /// `rust_xlsxwriter` leaves the others out.
     fn check_points(&self) -> Result<()> {
         let count = self.formatted_points.max(self.custom_label_positions.len());
-        match self.point_count {
+        match self.placement.point_count {
             Some(point_count) if count > point_count => Err(invalid_arg(format!(
                 "The chart series has points or custom data labels for {count} points, but its values have {point_count}"
             ))),
@@ -698,7 +711,6 @@ impl RuscChartSeries {
             name: ElementName::default(),
             has_values: false,
             has_categories: false,
-            point_count: None,
             formatted_points: 0,
             has_marker: false,
             label_position: None,
@@ -715,7 +727,7 @@ impl RuscChartSeries {
         let parsed = parse_data_range("values", &range)?;
         self.series.set_values(&parsed.range);
         self.has_values = true;
-        self.point_count = parsed.point_count;
+        self.placement.point_count = parsed.point_count;
         Ok(self)
     }
 
@@ -790,8 +802,7 @@ impl RuscChartSeries {
     #[napi]
     pub fn set_points(&mut self, points: Vec<&RuscChartPoint>) -> &Self {
         let points: Vec<_> = points.iter().map(|point| point.point.clone()).collect();
-        self.series.set_points(&points);
-        self.formatted_points = points.len();
+        self.replace_points(&points);
         self
     }
 
@@ -807,8 +818,7 @@ impl RuscChartSeries {
                 Ok(ChartPoint::new().set_format(&mut fill))
             })
             .collect::<Result<Vec<_>>>()?;
-        self.series.set_points(&points);
-        self.formatted_points = points.len();
+        self.replace_points(&points);
         Ok(self)
     }
 

@@ -14,6 +14,7 @@ import {
   Button,
   Chart,
   ChartDataLabel,
+  ChartDataTable,
   ChartFont,
   ChartFormat,
   ChartGradientFill,
@@ -193,6 +194,16 @@ describe('Browser entry', () => {
       .setMajorUnit(200)
       .setDisplayUnitType('hundreds')
       .setMajorGridlinesLine(new ChartLine().setColor('silver'));
+    chart.legend().setPosition('bottom').setFont(new ChartFont().setBold());
+    chart
+      .combine(
+        new Chart('line')
+          .pushSeries(new ChartSeries().setValues('Data!$B$2:$B$7').setSecondaryAxis(true))
+          .setDropLines(true),
+      )
+      .setDataTable(new ChartDataTable().showLegendKeys(true))
+      .setWidth(400)
+      .setAltText('Sales by month');
     data.insertChart(12, 0, chart);
     data.insertChart(
       12,
@@ -296,6 +307,10 @@ describe('Browser entry', () => {
       '<c:max val="800"/><c:min val="0"/>',
       '<c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="C0C0C0"/>',
       '<c:majorUnit val="200"/><c:dispUnits><c:builtInUnit val="hundreds"/>',
+      '<c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="1"/>',
+      '<c:dropLines/>',
+      '<c:showKeys val="1"/></c:dTable>',
+      '<c:legendPos val="b"/>',
     ]) {
       expect(chartXml).toContain(element);
     }
@@ -313,6 +328,7 @@ describe('Browser entry', () => {
       '<a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill>',
       '<a:rPr lang="en-US" sz="800" b="1">',
       '<a:bodyPr vert="vert270" ',
+      'descr="Sales by month"',
     ]) {
       expect(drawing).toContain(element);
     }

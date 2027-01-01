@@ -42,6 +42,22 @@ pub(crate) fn to_chart_format(format: &RuscChartFormatLike) -> Result<ChartForma
     Ok(copy)
 }
 
+/// The format of an element that is only a line. Excel drops a fill there
+/// ([MS-OI29500] 2.1.1555). `elements` names them in errors, e.g. `"Drop lines"`.
+pub(crate) fn to_line_format(elements: &str, format: &RuscChartFormatLike) -> Result<ChartFormat> {
+    let has_fill = match format {
+        Either5::A(format) => !matches!(format.fill, None | Some(Fill::None)),
+        Either5::B(_) => false,
+        Either5::C(_) | Either5::D(_) | Either5::E(_) => true,
+    };
+    if has_fill {
+        return Err(invalid_arg(format!(
+            "{elements} can't have a fill: use a ChartLine"
+        )));
+    }
+    to_chart_format(format)
+}
+
 /// Whether the argument of a `setFormat()` method has a solid fill.
 pub(crate) fn has_solid_fill(format: &RuscChartFormatLike) -> bool {
     match format {

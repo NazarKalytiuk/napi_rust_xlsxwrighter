@@ -899,6 +899,7 @@ module.exports = nativeBinding
 module.exports.RuscButton = nativeBinding.RuscButton
 module.exports.RuscChart = nativeBinding.RuscChart
 module.exports.RuscChartDataLabel = nativeBinding.RuscChartDataLabel
+module.exports.RuscChartDataTable = nativeBinding.RuscChartDataTable
 module.exports.RuscChartFont = nativeBinding.RuscChartFont
 module.exports.RuscChartFormat = nativeBinding.RuscChartFormat
 module.exports.RuscChartGradientFill = nativeBinding.RuscChartGradientFill

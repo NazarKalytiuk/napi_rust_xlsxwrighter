@@ -1,9 +1,9 @@
 // Sparkline module for Excel sparklines
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{ChartEmptyCells, Sparkline, SparklineType};
+use rust_xlsxwriter::{Sparkline, SparklineType};
 
-use crate::utils::{parse_cell_reference, parse_color};
+use crate::utils::{parse_cell_reference, parse_color, parse_empty_cells};
 
 #[napi]
 pub struct RuscSparkline {
@@ -259,20 +259,7 @@ impl RuscSparkline {
     /// Set how empty cells are displayed: 'gaps', 'zero', or 'connected'
     #[napi]
     pub fn show_empty_cells_as(&mut self, option: String) -> Result<&Self> {
-        let empty_cells = match option.to_lowercase().as_str() {
-            "gaps" => ChartEmptyCells::Gaps,
-            "zero" => ChartEmptyCells::Zero,
-            "connected" => ChartEmptyCells::Connected,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid empty cells option: {}. Use 'gaps', 'zero', or 'connected'",
-                        option
-                    ),
-                ));
-            }
-        };
+        let empty_cells = parse_empty_cells(&option)?;
         self.sparkline = self.sparkline.clone().show_empty_cells_as(empty_cells);
         Ok(self)
     }

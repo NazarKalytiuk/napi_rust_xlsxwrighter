@@ -6,7 +6,7 @@ use napi_derive::napi;
 use rust_xlsxwriter::{Image, XlsxError};
 
 use crate::url::{RuscUrlData, to_url};
-use crate::utils::{invalid_arg, parse_object_movement};
+use crate::utils::{check_alt_text, invalid_arg, parse_object_movement};
 
 /// Wrapper for Image to insert images into worksheets
 #[napi]
@@ -28,9 +28,6 @@ pub(crate) struct ImageDescription {
     alt_text: String,
     decorative: bool,
 }
-
-/// Excel's limit for an alt text, in UTF-16 code units.
-const MAX_ALT_TEXT_LEN: usize = 255;
 
 #[napi]
 impl RuscImage {
@@ -120,7 +117,7 @@ impl RuscImage {
     #[napi]
     pub fn set_alt_text(&mut self, alt_text: String) -> &Self {
         // `rust_xlsxwriter` ignores a longer text.
-        if alt_text.encode_utf16().count() <= MAX_ALT_TEXT_LEN {
+        if check_alt_text(&alt_text).is_ok() {
             self.description.alt_text.clone_from(&alt_text);
         }
         self.update(|image| image.set_alt_text(alt_text));

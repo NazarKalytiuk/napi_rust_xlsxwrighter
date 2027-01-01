@@ -7,12 +7,15 @@ import {
   type ChartAxisCrossing,
   ChartDataLabel,
   type ChartDataLabelPosition,
+  ChartDataTable,
   ChartFont,
   ChartFormat,
   type ChartFormatLike,
   ChartGradientFill,
   ChartGradientStop,
   ChartLayout,
+  type ChartLegend,
+  type ChartLegendPosition,
   ChartLine,
   ChartMarker,
   ChartPatternFill,
@@ -29,12 +32,14 @@ import {
   ConditionalFormatDataBar,
   type ConditionalFormatIconSet,
   DataValidation,
+  type EmptyCells,
   FilterCondition,
   Format,
   Formula,
   type HeaderImagePosition,
   Image,
   Note,
+  type ObjectMovement,
   RichText,
   Shape,
   ShapeFont,
@@ -305,6 +310,55 @@ new ChartFormat()
 chart.chartArea().setFormat(format);
 // @ts-expect-error -- not a gradient type
 new ChartGradientFill().setType('conic');
+
+expectTypeOf(
+  chart
+    .legend()
+    .setPosition('topRight')
+    .setLayout(new ChartLayout())
+    .setFont(new ChartFont())
+    .setFormat(new ChartLine())
+    .setOverlay(false)
+    .deleteEntries([0, 2])
+    .setHidden(),
+).toEqualTypeOf<ChartLegend>();
+expectTypeOf(chart.legend().setPosition).parameters.toEqualTypeOf<[ChartLegendPosition]>();
+// @ts-expect-error -- not a position
+chart.legend().setPosition('center');
+
+expectTypeOf(
+  new Chart('doughnut')
+    .setRotation(90)
+    .setHoleSize(60)
+    .setWidth(640)
+    .setHeight(360)
+    .setScaleWidth(1.5)
+    .setScaleHeight(1.5)
+    .setName('Share')
+    .setAltText('Share of each region')
+    .setDecorative(false)
+    .setObjectMovement('moveOnly')
+    .showEmptyCellsAs('zero')
+    .showNaAsEmptyCell()
+    .showHiddenData()
+    .combine(new Chart('pie'))
+    .validate(),
+).toEqualTypeOf<Chart>();
+new Chart('line')
+  .setDataTable(new ChartDataTable().showLegendKeys(true).setFont(new ChartFont()))
+  .setUpDownBars(true)
+  .setUpBarFormat(new ChartSolidFill())
+  .setDownBarFormat(new ChartFormat())
+  .setHighLowLines(true)
+  .setHighLowLinesFormat(new ChartLine())
+  .setDropLines(true)
+  .setDropLinesFormat(new ChartLine());
+// Charts, images, buttons and shapes share the options.
+expectTypeOf(chart.setObjectMovement).parameters.toEqualTypeOf<[ObjectMovement]>();
+expectTypeOf<Shape['setObjectMovement']>().parameters.toEqualTypeOf<[ObjectMovement]>();
+expectTypeOf(chart.showEmptyCellsAs).parameters.toEqualTypeOf<[EmptyCells]>();
+// @ts-expect-error -- the name of the option is 'connected'
+chart.showEmptyCellsAs('span');
 
 // A series is a value of its own, and its setters chain.
 const series = new ChartSeries()

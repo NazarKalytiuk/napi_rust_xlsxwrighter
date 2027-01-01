@@ -1,8 +1,8 @@
 use napi::bindgen_prelude::*;
 use rust_xlsxwriter::utility::{cell_range, column_name_to_number};
 use rust_xlsxwriter::{
-    ChartType, Color, DataValidationRule, FormatBorder, IgnoreError, IntoDataValidationValue,
-    ObjectMovement,
+    ChartEmptyCells, ChartType, Color, DataValidationRule, FormatBorder, IgnoreError,
+    IntoDataValidationValue, ObjectMovement,
 };
 
 /// The number of rows and columns of an Excel worksheet.
@@ -106,7 +106,7 @@ pub fn parse_border(border: &str) -> Result<FormatBorder> {
     })
 }
 
-/// Parses how an image, shape or button moves and sizes with the cells under it.
+/// Parses how an image, shape, button or chart moves and sizes with the cells under it.
 pub fn parse_object_movement(option: &str) -> Result<ObjectMovement> {
     match option {
         "moveAndSize" => Ok(ObjectMovement::MoveAndSizeWithCells),
@@ -119,6 +119,31 @@ pub fn parse_object_movement(option: &str) -> Result<ObjectMovement> {
                 "Invalid object movement option: {option}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'"
             ),
         )),
+    }
+}
+
+/// Checks the length of an alt text. `rust_xlsxwriter` ignores a text over
+/// Excel's limit of 255 UTF-16 code units.
+pub fn check_alt_text(alt_text: &str) -> Result<()> {
+    const MAX_LEN: usize = 255;
+    let len = alt_text.encode_utf16().count();
+    if len <= MAX_LEN {
+        return Ok(());
+    }
+    Err(invalid_arg(format!(
+        "An alt text can have at most {MAX_LEN} characters, got {len}"
+    )))
+}
+
+/// Parses how a sparkline or chart shows empty cells.
+pub fn parse_empty_cells(option: &str) -> Result<ChartEmptyCells> {
+    match option.to_lowercase().as_str() {
+        "gaps" => Ok(ChartEmptyCells::Gaps),
+        "zero" => Ok(ChartEmptyCells::Zero),
+        "connected" => Ok(ChartEmptyCells::Connected),
+        _ => Err(invalid_arg(format!(
+            "Invalid empty cells option: {option}. Use 'gaps', 'zero', or 'connected'"
+        ))),
     }
 }
 

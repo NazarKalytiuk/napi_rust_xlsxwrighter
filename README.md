@@ -36,7 +36,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Date-based rules (10 types)
   - Formula-based rules, blanks and errors
   - Several ranges in one rule, Stop If True
-- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), series with markers, points and data labels, axes with scales, units and gridlines, formatted titles and areas, gradients
+- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), series with markers, points and data labels, axes with scales, units and gridlines, combined charts, legends and data tables, formatted titles and areas, gradients
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
@@ -447,6 +447,22 @@ line
   .setNumFormat('mmm yyyy');
 ```
 
+`combine()` adds a second chart of another type, here with its own axis on the right:
+
+```javascript
+const columns = new Chart('column').pushSeries(
+  new ChartSeries().setName('Revenue').setValues('Sales!$B$2:$B$5'),
+);
+columns.combine(
+  new Chart('line').pushSeries(
+    new ChartSeries().setName('Margin').setValues('Sales!$C$2:$C$5').setSecondaryAxis(true),
+  ),
+);
+columns.y2Axis().setName('Margin').setNumFormat('0%');
+columns.legend().setPosition('bottom');
+columns.setWidth(640).setHeight(360).setAltText('Revenue and margin by quarter');
+```
+
 - **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels only work with `addSeries()`, and need data in each row: saving ends the process otherwise.
 - **Chart types**: `pushSeries()` throws if Excel couldn't open a chart of that type with the series: markers are for line, scatter, radar and stock charts, `setInvertIfNegative()` for bar and column charts, and label positions depend on the type. Settings without an effect, such as `setSmooth()` in a column chart, are ignored.
 - **Points and custom labels** are lists that start at the first point, and can't be longer than the values. A new `ChartPoint` or `ChartDataLabel` leaves its point as it is.
@@ -456,15 +472,24 @@ line
   - Category axes: `setPositionBetweenTicks()`, `setTextAxis()` and `setDateAxis()`, except in bar and radar charts. Text axes have `setLabelInterval()`, `setTickInterval()` and `setLabelAlignment()`; date axes have a minimum, maximum and units, with `setMinDate()`, `setMaxDate()`, `setMajorUnitDateType()` and `setMinorUnitDateType()`
   - All axes: `setName()`, `setNameFont()`, `setNameFormat()`, `setLabelLayout()` (the position of the name), `setFont()`, `setFormat()`, `setNumFormat()`, `setLabelPosition()`, gridlines, tick marks, `setReverse()`, `setHidden()` and `setCrossing()`, the point where the other axis crosses: `'automatic'`, `'min'`, `'max'`, `('categoryNumber', 3)` or `('axisValue', 20)`
   - The secondary axes are for series with `setSecondaryAxis(true)`, and ignored without one. The secondary category axis is hidden: show it with `setHidden(false).setLabelPosition('nextTo')`. It is a date axis if the primary one is.
+- **Combined charts** use the series of the second chart and its up-down bars, high-low lines, drop lines, rotation and hole size. Everything else, such as the title, the legend and both pairs of axes, comes from the first chart. One area, one column, one line or stock, and one scatter chart can share their axes, and so can a pie and a doughnut chart. Other types, and two charts of the same type, need `setSecondaryAxis(true)` for all series of the second chart. `combine()` throws if Excel can't show the charts together. A scatter chart can only be the second one, and so can a pie or doughnut chart next to one with axes.
+- **Legend**: `legend()` with `setPosition()`, `setLayout()`, `setFont()`, `setFormat()`, `setOverlay()`, `setHidden()` and `deleteEntries([0, 2])`, which counts the series, or the points of pie and doughnut charts. A legend can't have both an overlay and a format.
+- **Data table**: `setDataTable(new ChartDataTable())` for area, bar, column, line and stock charts, with `showHorizontalBorders()`, `showVerticalBorders()`, `showOutlineBorders()`, `showLegendKeys()`, `setFont()` and `setFormat()`
+- **Extras of some types**: `setRotation()` for pie and doughnut charts, `setHoleSize()` for doughnut charts, `setUpDownBars()`, `setUpBarFormat()`, `setDownBarFormat()`, `setHighLowLines()` and `setHighLowLinesFormat()` for line and stock charts, and `setDropLines()` and `setDropLinesFormat()` for area, line and stock charts
+- **Missing data**: `showEmptyCellsAs()` with `'gaps'`, `'zero'` or `'connected'`, `showNaAsEmptyCell()` and `showHiddenData()`
+- **Size and object**: `setWidth()` and `setHeight()` in pixels, `setScaleWidth()` and `setScaleHeight()` as factors, `setName()`, `setAltText()`, `setDecorative()` and `setObjectMovement()`
+- `validate()` checks a chart as `insertChart()` does.
 - **Elements**: `title()` with `setName()`, `setFont()`, `setFormat()`, `setLayout()`, `setOverlay()` and `setHidden()`; `chartArea()` with `setFormat()`; `plotArea()` with `setFormat()` and `setLayout()`. `setTitle()` sets the name of the same title.
 - **Formats**: `setFormat()` takes a `ChartFormat` with a fill and a border, or a single line or fill: `chart.chartArea().setFormat(new ChartSolidFill().setColor('#F2F2F2'))`. The last fill and the last line of a `ChartFormat` are used.
 - Charts and their elements keep a copy of series, formats, fonts and layouts, and worksheets keep a copy of charts. So they can be changed and used again.
 - The title, the name of a series or axis and the value of a custom data label can be a cell, as in `setName('=Sales!$B$1')`. To replace a text by a cell, clear the text with `setName('')` or `setValue('')` first.
 
 ### Supporting Classes
-- **Chart**: 25 chart types with series, titles, axes, legends, 48 styles (see [Chart](#chart))
+- **Chart**: 25 chart types with series, titles, axes, legends, data tables and 48 styles, alone or combined (see [Chart](#chart))
 - **ChartSeries**: `setValues()`, `setCategories()`, `setName()`, `setFormat()`, `setMarker()`, `setDataLabel()`, `setCustomDataLabels()`, `setPoints()`, `setPointColors()`, `setSecondaryAxis()`, `setGap()`, `setOverlap()`, `setSmooth()`, `setInvertIfNegative()`, `setInvertIfNegativeColor()`, `deleteFromLegend()`
 - **ChartAxis**: title, scale, units, dates, labels, tick marks, gridlines and crossing of an axis, from `xAxis()`, `yAxis()`, `x2Axis()` or `y2Axis()`
+- **ChartLegend**: position, layout, font, format, overlay and deleted entries, from `legend()`
+- **ChartDataTable**: borders, legend keys, font and format of the table below a chart
 - **ChartMarker**: 9 types, size and format, or `setAutomatic()` or `setNone()`
 - **ChartPoint**: the format of one point, such as a slice of a pie
 - **ChartDataLabel**: value, category, percentage, series name, legend key and leader lines; 10 positions, separator, number format, font and format. Custom labels also have `setValue()` and `setHidden()`

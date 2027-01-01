@@ -151,6 +151,7 @@ pub(crate) struct AxisSettings {
     has_label_alignment: bool,
     has_label_interval: bool,
     has_tick_interval: bool,
+    has_tick_position: bool,
     crossing: Option<ChartAxisCrossing>,
 }
 
@@ -212,6 +213,41 @@ impl AxisSettings {
             if is_set {
                 return Err(invalid_arg(format!(
                     "The {axis} can't have {setting} because it is a date axis"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks the settings that only one kind of axis can have, for a secondary
+    /// axis that is a category axis in one of two combined charts and a value axis
+    /// in the other one.
+    fn check_no_kind_settings(&self, axis: &str) -> Result<()> {
+        let has_crossing_value = matches!(
+            self.crossing,
+            Some(ChartAxisCrossing::CategoryNumber(_) | ChartAxisCrossing::AxisValue(_))
+        );
+        for (is_set, setting) in [
+            (self.is_date.is_some(), "a date or text type"),
+            (self.min.is_some(), "a minimum"),
+            (self.max.is_some(), "a maximum"),
+            (self.has_log_base, "a logarithmic scale"),
+            (self.major_unit.is_some(), "a major unit"),
+            (self.minor_unit.is_some(), "a minor unit"),
+            (self.has_date_unit_type, "a date unit type"),
+            (self.has_display_units, "display units"),
+            (self.has_label_alignment, "a label alignment"),
+            (self.has_label_interval, "a label interval"),
+            (self.has_tick_interval, "a tick interval"),
+            (
+                self.has_tick_position,
+                "a position relative to the tick marks",
+            ),
+            (has_crossing_value, "a crossing at a category or value"),
+        ] {
+            if is_set {
+                return Err(invalid_arg(format!(
+                    "The {axis} can't have {setting}: it has categories in one of the combined charts and values in the other one"
                 )));
             }
         }
@@ -284,13 +320,25 @@ impl ChartAxes {
     }
 
     /// Checks that the settings of each axis go together. The secondary axes are
-    /// only in the file if a series uses them.
-    pub(crate) fn check(&self, chart_type: ChartType, has_secondary_axes: bool) -> Result<()> {
+    /// only in the file if a series uses them. `rust_xlsxwriter` 0.107.0 writes
+    /// them as those of a chart of `secondary_type`, but with the defaults of
+    /// `chart_type`, which differs in a combined chart.
+    pub(crate) fn check(
+        &self,
+        chart_type: ChartType,
+        secondary_type: Option<ChartType>,
+    ) -> Result<()> {
         self.check_axis(chart_type, AxisId::X)?;
         self.check_axis(chart_type, AxisId::Y)?;
-        if has_secondary_axes {
-            self.check_axis(chart_type, AxisId::X2)?;
-            self.check_axis(chart_type, AxisId::Y2)?;
+        let Some(secondary_type) = secondary_type else {
+            return Ok(());
+        };
+        for id in [AxisId::X2, AxisId::Y2] {
+            match AxisKind::of(secondary_type, id) {
+                None => {}
+                kind if kind == AxisKind::of(chart_type, id) => self.check_axis(chart_type, id)?,
+                _ => self.get(id).check_no_kind_settings(id.name())?,
+            }
         }
         Ok(())
     }
@@ -850,6 +898,7 @@ impl RuscChart {
         let axis = self.axis(&axis)?;
         axis.check_has_categories("have a position relative to the tick marks")?;
         axis.axis.set_position_between_ticks(enable);
+        axis.settings.has_tick_position = true;
         Ok(())
     }
 

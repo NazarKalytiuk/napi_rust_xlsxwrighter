@@ -2,7 +2,9 @@
 mod button;
 mod chart;
 mod chart_axis;
+mod chart_combine;
 mod chart_format;
+mod chart_legend;
 mod chart_range;
 mod chart_series;
 mod conditional_format;
@@ -37,6 +39,7 @@ pub use chart_format::{
     RuscChartFont, RuscChartFormat, RuscChartGradientFill, RuscChartGradientStop, RuscChartLayout,
     RuscChartLine, RuscChartPatternFill, RuscChartSolidFill,
 };
+pub use chart_legend::RuscChartDataTable;
 pub use chart_series::{RuscChartDataLabel, RuscChartMarker, RuscChartPoint, RuscChartSeries};
 pub use conditional_format::{
     RuscConditionalFormat2ColorScale, RuscConditionalFormat3ColorScale,

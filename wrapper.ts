@@ -10,6 +10,7 @@ import {
   RuscButton,
   RuscChart,
   RuscChartDataLabel,
+  RuscChartDataTable,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,
@@ -257,6 +258,19 @@ export type IgnoreErrorType =
   | 'unlockedCellsWithFormula'
   | 'inconsistentColumnFormula'
   | 'twoDigitTextYear';
+
+/**
+ * How an image, chart, shape or button changes with the cells under it: it moves and sizes
+ * with them, only moves, or does neither. `moveAndSizeAfter` is like `moveAndSize`, but an
+ * object on hidden rows or columns gets its size only when they are shown.
+ */
+export type ObjectMovement = 'moveAndSize' | 'moveOnly' | 'none' | 'moveAndSizeAfter';
+
+/**
+ * How a chart or sparkline shows empty cells: as gaps, as zeros, or with a line that connects
+ * the points next to them.
+ */
+export type EmptyCells = 'gaps' | 'zero' | 'connected';
 
 /**
  * Format class for cell styling with fluent API
@@ -2419,7 +2433,7 @@ export class Image {
    * @example
    * image.setObjectMovement('moveOnly'); // Image moves but doesn't resize with cells
    */
-  setObjectMovement(option: 'moveAndSize' | 'moveOnly' | 'none' | 'moveAndSizeAfter'): this {
+  setObjectMovement(option: ObjectMovement): this {
     this._native.setObjectMovement(option);
     return this;
   }
@@ -5211,7 +5225,7 @@ export class Chart {
   }
 
   /**
-   * Hide the chart legend
+   * Hide the chart legend, the same as `legend().setHidden()`
    * @example
    * chart.setLegendHidden();
    */
@@ -5227,6 +5241,15 @@ export class Chart {
    */
   title(): ChartTitle {
     return new ChartTitle(this._native);
+  }
+
+  /**
+   * Get the legend, to set its position, font and format, or to leave entries out of it
+   * @example
+   * chart.legend().setPosition('bottom').setFont(new ChartFont().setBold());
+   */
+  legend(): ChartLegend {
+    return new ChartLegend(this._native);
   }
 
   /**
@@ -5287,6 +5310,477 @@ export class Chart {
    */
   y2Axis(): ChartAxis {
     return new ChartAxis(this._native, 'y2');
+  }
+
+  /**
+   * Combine this chart with a second one of another type, such as columns with a line. The
+   * chart keeps a copy, so the second chart has to be complete, and isn't inserted itself.
+   *
+   * Only these parts of the second chart are used: its series, and the settings of its type,
+   * which are the up-down bars, high-low lines, drop lines, rotation and hole size. Its title,
+   * legend, axes, data table, style, size and other settings are ignored: set them on this
+   * chart. Its series follow those of this chart in the order of the legend.
+   *
+   * Excel can plot one area, one column, one line or stock, and one scatter chart on the same
+   * axes, or a pie and a doughnut chart. For other types, and for two charts of the same type,
+   * call {@link ChartSeries.setSecondaryAxis} for all series of the second chart. The secondary
+   * axes belong to this chart as well. If one chart is a bar chart and the other one isn't, or
+   * if the second one is a scatter chart, they only have settings that all axes have. With a bar
+   * chart, the secondary axis that is hidden by default is the one with the values.
+   * @param chart - Second chart, with at least one series
+   * @throws If Excel can't combine the charts; if this chart is a scatter chart, or a pie or
+   *   doughnut chart and the second one isn't; if one of them is already combined; or if a series
+   *   of the second chart uses {@link ChartSeries.deleteFromLegend}, for which there is
+   *   {@link ChartLegend.deleteEntries}. Series that are added to this chart later are checked
+   *   when it is inserted.
+   * @example
+   * const columns = new Chart('column').pushSeries(
+   *   new ChartSeries().setName('Sales').setValues('Sheet1!$B$2:$B$7')
+   * );
+   * const line = new Chart('line').pushSeries(
+   *   new ChartSeries().setName('Share').setValues('Sheet1!$C$2:$C$7').setSecondaryAxis(true)
+   * );
+   * columns.combine(line);
+   * columns.y2Axis().setNumFormat('0%');
+   * worksheet.insertChart(0, 4, columns);
+   */
+  combine(chart: Chart): this {
+    if (chart._native === this._native) {
+      throw Object.assign(new Error("A chart can't be combined with itself"), {
+        code: 'InvalidArg',
+      });
+    }
+    this._native.combine(chart._native);
+    return this;
+  }
+
+  /**
+   * Show a table with the values below the plot area. The chart keeps a copy of `table`.
+   * @param table - Data table
+   * @throws If this isn't an area, bar, column, line or stock chart. A chart that is combined
+   *   with one of another type can't have a data table either, and throws when it is inserted.
+   * @example
+   * chart.setDataTable(new ChartDataTable().showLegendKeys(true));
+   */
+  setDataTable(table: ChartDataTable): this {
+    this._native.setDataTable(table._native);
+    return this;
+  }
+
+  /**
+   * Set the width of the chart
+   * @param width - Width in pixels, 480 by default. {@link setScaleWidth} multiplies it, in any
+   *   order of the calls.
+   * @example
+   * chart.setWidth(640).setHeight(360);
+   */
+  setWidth(width: number): this {
+    this._native.setWidth(width);
+    return this;
+  }
+
+  /**
+   * Set the height of the chart
+   * @param height - Height in pixels, 288 by default. {@link setScaleHeight} multiplies it.
+   */
+  setHeight(height: number): this {
+    this._native.setHeight(height);
+    return this;
+  }
+
+  /**
+   * Scale the width of the chart
+   * @param scale - Factor above 0 for the width: 1.5 is 150 %. A later call replaces it.
+   * @example
+   * chart.setScaleWidth(1.5).setScaleHeight(1.5); // 720 x 432 pixels
+   */
+  setScaleWidth(scale: number): this {
+    this._native.setScaleWidth(scale);
+    return this;
+  }
+
+  /**
+   * Scale the height of the chart
+   * @param scale - Factor above 0 for the height
+   */
+  setScaleHeight(scale: number): this {
+    this._native.setScaleHeight(scale);
+    return this;
+  }
+
+  /**
+   * Set the name of the chart, which Excel shows in the Selection Pane and macros use
+   * @param name - Name; an empty string goes back to the default one, such as `Chart 1`
+   * @example
+   * chart.setName('Sales chart');
+   */
+  setName(name: string): this {
+    this._native.setName(name);
+    return this;
+  }
+
+  /**
+   * Set alt text for accessibility
+   * @param altText - Description of the chart, with at most 255 characters
+   * @throws If the text is longer
+   * @example
+   * chart.setAltText('Sales grew from 10 in January to 60 in June');
+   */
+  setAltText(altText: string): this {
+    this._native.setAltText(altText);
+    return this;
+  }
+
+  /**
+   * Mark the chart as decorative, so that screen readers skip it
+   * @param enable - True to mark it; off by default
+   */
+  setDecorative(enable: boolean): this {
+    this._native.setDecorative(enable);
+    return this;
+  }
+
+  /**
+   * Set how the chart moves and sizes with cells
+   * @param option - Movement option; `moveAndSize` by default
+   * @example
+   * chart.setObjectMovement('moveOnly');
+   */
+  setObjectMovement(option: ObjectMovement): this {
+    this._native.setObjectMovement(option);
+    return this;
+  }
+
+  /**
+   * Rotate a pie or doughnut chart
+   * @param rotation - Angle at which the first slice starts, clockwise from the top in whole
+   *   degrees from 0 to 360
+   * @throws If this is a chart of another type
+   * @example
+   * new Chart('pie').setRotation(90);
+   */
+  setRotation(rotation: number): this {
+    this._native.setRotation(rotation);
+    return this;
+  }
+
+  /**
+   * Set the size of the hole of a doughnut chart
+   * @param holeSize - Diameter in percent of the chart, from 1 to 90; 50 by default
+   * @throws If this is a chart of another type
+   * @example
+   * new Chart('doughnut').setHoleSize(70);
+   */
+  setHoleSize(holeSize: number): this {
+    this._native.setHoleSize(holeSize);
+    return this;
+  }
+
+  /**
+   * Show bars from the first to the last series in a line or stock chart, such as from the
+   * opening to the closing price
+   * @param enable - True to show them; off by default
+   * @throws If this is a chart of another type
+   * @example
+   * new Chart('line').setUpDownBars(true);
+   */
+  setUpDownBars(enable: boolean): this {
+    this._native.setUpDownBars(enable);
+    return this;
+  }
+
+  /**
+   * Show up-down bars and format those where the last series is above the first one. The chart
+   * keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   * @throws If this isn't a line or stock chart
+   * @example
+   * chart
+   *   .setUpBarFormat(new ChartSolidFill().setColor('#00B050'))
+   *   .setDownBarFormat(new ChartSolidFill().setColor('#FF0000'));
+   */
+  setUpBarFormat(format: ChartFormatLike): this {
+    this._native.setUpBarFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Show up-down bars and format those where the last series is below the first one. The chart
+   * keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   * @throws If this isn't a line or stock chart
+   */
+  setDownBarFormat(format: ChartFormatLike): this {
+    this._native.setDownBarFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Show lines from the highest to the lowest value of each category in a line or stock chart.
+   * In a stock chart, only the series on the primary axis get them.
+   * @param enable - True to show them; off by default
+   * @throws If this is a chart of another type
+   * @example
+   * new Chart('stock').setHighLowLines(true);
+   */
+  setHighLowLines(enable: boolean): this {
+    this._native.setHighLowLines(enable);
+    return this;
+  }
+
+  /**
+   * Show high-low lines and format them. The chart keeps a copy of `format`.
+   * @param format - Chart line, or a format with only a line
+   * @throws If the format has a fill, or if this isn't a line or stock chart
+   * @example
+   * chart.setHighLowLinesFormat(new ChartLine().setColor('gray').setDashType('dash'));
+   */
+  setHighLowLinesFormat(format: ChartFormatLike): this {
+    this._native.setHighLowLinesFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Show lines from the points to the category axis in an area, line or stock chart
+   * @param enable - True to show them; off by default
+   * @throws If this is a chart of another type
+   * @example
+   * new Chart('area').setDropLines(true);
+   */
+  setDropLines(enable: boolean): this {
+    this._native.setDropLines(enable);
+    return this;
+  }
+
+  /**
+   * Show drop lines and format them. The chart keeps a copy of `format`.
+   * @param format - Chart line, or a format with only a line
+   * @throws If the format has a fill, or if this isn't an area, line or stock chart
+   * @example
+   * chart.setDropLinesFormat(new ChartLine().setColor('silver'));
+   */
+  setDropLinesFormat(format: ChartFormatLike): this {
+    this._native.setDropLinesFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set how the chart shows empty cells. Without this, Excel uses the default of the type: zeros
+   * in stacked area and line charts, and gaps in others.
+   * @param option - Display option. `connected` is for line charts that aren't stacked, and stock,
+   *   scatter and radar charts; `gaps` isn't for stacked area and line charts. The chart throws
+   *   when it is inserted if neither it nor a combined chart can have the option.
+   * @example
+   * new Chart('line').showEmptyCellsAs('connected');
+   */
+  showEmptyCellsAs(option: EmptyCells): this {
+    this._native.showEmptyCellsAs(option);
+    return this;
+  }
+
+  /**
+   * Show `#N/A` errors as empty cells, see {@link showEmptyCellsAs}. For Excel 365 and later
+   * versions; others connect the points next to them.
+   */
+  showNaAsEmptyCell(): this {
+    this._native.showNaAsEmptyCell();
+    return this;
+  }
+
+  /**
+   * Show the data of hidden rows and columns, which a chart leaves out by default
+   */
+  showHiddenData(): this {
+    this._native.showHiddenData();
+    return this;
+  }
+
+  /**
+   * Check the chart before it is inserted. `insertChart()` does the same: some settings can only
+   * be checked together with others, when the chart is complete.
+   * @throws If the chart has no series, or if its settings don't go together
+   * @example
+   * chart.validate();
+   */
+  validate(): this {
+    this._native.validate();
+    return this;
+  }
+}
+
+/**
+ * Where the legend of a chart is. `right` is the default.
+ */
+export type ChartLegendPosition = 'right' | 'left' | 'top' | 'bottom' | 'topRight';
+
+/**
+ * Legend of a chart, from {@link Chart.legend}. It names the series, or the points in a pie or
+ * doughnut chart.
+ *
+ * @example
+ * chart
+ *   .legend()
+ *   .setPosition('bottom')
+ *   .setFont(new ChartFont().setSize(9))
+ *   .setFormat(new ChartSolidFill().setColor('#F2F2F2'));
+ */
+export class ChartLegend {
+  /** Internal native binding of the chart */
+  _native: RuscChart;
+
+  /** @internal */
+  constructor(nativeChart: RuscChart) {
+    this._native = nativeChart;
+  }
+
+  /**
+   * Hide the legend. It can't be shown again.
+   */
+  setHidden(): this {
+    this._native.setLegendHidden();
+    return this;
+  }
+
+  /**
+   * Set the position of the legend
+   * @param position - Side or corner of the chart
+   * @example
+   * chart.legend().setPosition('top');
+   */
+  setPosition(position: ChartLegendPosition): this {
+    this._native.setLegendPosition(position);
+    return this;
+  }
+
+  /**
+   * Let the legend overlap the plot area, instead of making room for it
+   * @param enable - True to overlap; off by default. A legend that overlaps can't have a format:
+   *   the chart throws when it is inserted, because of an error in `rust_xlsxwriter`.
+   */
+  setOverlay(enable: boolean): this {
+    this._native.setLegendOverlay(enable);
+    return this;
+  }
+
+  /**
+   * Set the position and size of the legend, instead of {@link setPosition}. The chart keeps a
+   * copy of `layout`.
+   * @param layout - Layout; a new `ChartLayout` leaves the position and size to Excel
+   * @example
+   * chart.legend().setLayout(new ChartLayout().setOffset(0.8, 0.1).setDimensions(0.2, 0.3));
+   */
+  setLayout(layout: ChartLayout): this {
+    this._native.setLegendLayout(layout._native);
+    return this;
+  }
+
+  /**
+   * Set the fill and border of the legend. The chart keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill. See {@link setOverlay}.
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setLegendFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the font of the legend. The chart keeps a copy of `font`.
+   * @param font - Chart font
+   */
+  setFont(font: ChartFont): this {
+    this._native.setLegendFont(font._native);
+    return this;
+  }
+
+  /**
+   * Leave entries out of the legend. The series or points are still in the chart.
+   * @param entries - Numbers of the entries, from 0; they replace those of an earlier call, and an
+   *   empty array shows all entries again. A pie or doughnut chart has an entry for each point,
+   *   and others have one for each series: first those on the primary axis, then those on the
+   *   secondary axis, and then those of a combined chart in the same order.
+   * @throws If a number isn't a whole number from 0. An entry that doesn't exist throws when the
+   *   chart is inserted, and so do entries together with {@link ChartSeries.deleteFromLegend}.
+   * @example
+   * chart.legend().deleteEntries([0, 2]);
+   */
+  deleteEntries(entries: number[]): this {
+    this._native.deleteLegendEntries(entries);
+    return this;
+  }
+}
+
+/**
+ * Table with the values of a chart, for {@link Chart.setDataTable}. It has all borders and no
+ * legend keys by default.
+ *
+ * @example
+ * chart.setDataTable(
+ *   new ChartDataTable()
+ *     .showVerticalBorders(false)
+ *     .showLegendKeys(true)
+ *     .setFont(new ChartFont().setSize(8))
+ * );
+ */
+export class ChartDataTable {
+  /** Internal native binding */
+  _native: RuscChartDataTable;
+
+  constructor() {
+    this._native = new RuscChartDataTable();
+  }
+
+  /**
+   * Show the horizontal borders between the cells
+   * @param enable - False to hide them; on by default
+   */
+  showHorizontalBorders(enable: boolean): this {
+    this._native.showHorizontalBorders(enable);
+    return this;
+  }
+
+  /**
+   * Show the vertical borders between the cells
+   * @param enable - False to hide them; on by default
+   */
+  showVerticalBorders(enable: boolean): this {
+    this._native.showVerticalBorders(enable);
+    return this;
+  }
+
+  /**
+   * Show the border around the table
+   * @param enable - False to hide it; on by default
+   */
+  showOutlineBorders(enable: boolean): this {
+    this._native.showOutlineBorders(enable);
+    return this;
+  }
+
+  /**
+   * Show the legend keys next to the names of the series, as in a legend
+   * @param enable - True to show them; off by default
+   */
+  showLegendKeys(enable: boolean): this {
+    this._native.showLegendKeys(enable);
+    return this;
+  }
+
+  /**
+   * Set the fill and the lines of the table. The table keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the font of the table. The table keeps a copy of `font`.
+   * @param font - Chart font
+   */
+  setFont(font: ChartFont): this {
+    this._native.setFont(font._native);
+    return this;
   }
 }
 
@@ -7262,7 +7756,7 @@ export class Sparkline {
    * Set how empty cells are displayed
    * @param option - Display option: 'gaps', 'zero', or 'connected'
    */
-  showEmptyCellsAs(option: 'gaps' | 'zero' | 'connected'): this {
+  showEmptyCellsAs(option: EmptyCells): this {
     this._native.showEmptyCellsAs(option);
     return this;
   }
@@ -7447,7 +7941,7 @@ export class Button {
    * Set how the button moves and sizes with cells
    * @param option - Movement option: 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'
    */
-  setObjectMovement(option: 'moveAndSize' | 'moveOnly' | 'none' | 'moveAndSizeAfter'): this {
+  setObjectMovement(option: ObjectMovement): this {
     this._native.setObjectMovement(option);
     return this;
   }
@@ -7892,7 +8386,7 @@ export class Shape {
    * Set how the shape moves and sizes with cells
    * @param option - Movement option: 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'
    */
-  setObjectMovement(option: 'moveAndSize' | 'moveOnly' | 'none' | 'moveAndSizeAfter'): this {
+  setObjectMovement(option: ObjectMovement): this {
     this._native.setObjectMovement(option);
     return this;
   }
@@ -8237,6 +8731,7 @@ export {
   RuscFilterCondition,
   RuscChart,
   RuscChartDataLabel,
+  RuscChartDataTable,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,

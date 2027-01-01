@@ -13,7 +13,7 @@ import {
   ChartSolidFill,
   Workbook,
 } from '../wrapper.ts';
-import { readXlsxPart } from './test-helpers.mjs';
+import { childElements, readXlsxPart } from './test-helpers.mjs';
 
 const dates = ['2026-01-01', '2026-02-01', '2026-03-01'];
 /** The serial number of 2026-01-01. */
@@ -60,18 +60,6 @@ function axisXml(axis) {
   const chart = new Chart('column');
   chart._native = axis._native;
   return axes(chart)[axis._axis];
-}
-
-/** The names of the child elements of an axis, without those inside of them. */
-function childElements(xml) {
-  const children = [];
-  let depth = 0;
-  for (const [, end, name, empty] of xml.matchAll(/<(\/?)\w+:(\w+)[^>]*?(\/?)>/g)) {
-    if (!end && depth === 1) children.push(name);
-    if (end) depth -= 1;
-    else if (!empty) depth += 1;
-  }
-  return children;
 }
 
 /** The gridlines that an axis has. */

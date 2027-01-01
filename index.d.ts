@@ -45,8 +45,69 @@ export declare class RuscChart {
   setYAxisName(name: string): void
   /** Set the chart style (1-48) */
   setStyle(style: number): void
-  /** Hide the chart legend */
-  setLegendHidden(): void
+  /**
+   * Check what is otherwise checked when the chart is inserted: that it has
+   * series, and that its settings go together
+   */
+  validate(): void
+  /** Set the width of the chart in pixels. It is 480 by default. */
+  setWidth(width: number): void
+  /** Set the height of the chart in pixels. It is 288 by default. */
+  setHeight(height: number): void
+  /** Scale the width of the chart by a factor above 0, e.g. 1.5 */
+  setScaleWidth(scale: number): void
+  /** Scale the height of the chart by a factor above 0, e.g. 1.5 */
+  setScaleHeight(scale: number): void
+  /** Set the name of the chart. An empty string goes back to "Chart 1" etc. */
+  setName(name: string): void
+  /** Set the alt text of the chart, with at most 255 characters */
+  setAltText(altText: string): void
+  /** Mark the chart as decorative, so that it needs no alt text, or not */
+  setDecorative(enable: boolean): void
+  /**
+   * Set how the chart moves and sizes with cells: 'moveAndSize', 'moveOnly',
+   * 'none' or 'moveAndSizeAfter'
+   */
+  setObjectMovement(option: string): void
+  /** Set the angle of the first slice of a pie or doughnut chart, from 0 to 360 */
+  setRotation(rotation: number): void
+  /** Set the size of the hole of a doughnut chart in percent, from 1 to 90 */
+  setHoleSize(holeSize: number): void
+  /**
+   * Show bars between the first and last series of a line or stock chart, or
+   * not
+   */
+  setUpDownBars(enable: boolean): void
+  /**
+   * Show up-down bars, with a fill and border for those that go up. The chart
+   * keeps a copy.
+   */
+  setUpBarFormat(format: RuscChartFormatLike): void
+  /**
+   * Show up-down bars, with a fill and border for those that go down. The
+   * chart keeps a copy.
+   */
+  setDownBarFormat(format: RuscChartFormatLike): void
+  /**
+   * Show lines between the highest and lowest values of a line or stock chart,
+   * or not
+   */
+  setHighLowLines(enable: boolean): void
+  /** Show high-low lines with a line format. The chart keeps a copy. */
+  setHighLowLinesFormat(format: RuscChartFormatLike): void
+  /**
+   * Show lines from the points of an area, line or stock chart to the category
+   * axis, or not
+   */
+  setDropLines(enable: boolean): void
+  /** Show drop lines with a line format. The chart keeps a copy. */
+  setDropLinesFormat(format: RuscChartFormatLike): void
+  /** Set how the chart shows empty cells: as 'gaps', as 'zero' or 'connected' */
+  showEmptyCellsAs(option: string): void
+  /** Show #N/A errors as empty cells */
+  showNaAsEmptyCell(): void
+  /** Show the data of hidden rows and columns */
+  showHiddenData(): void
   /**
    * Set the title to a text or the cell of a reference such as
    * `=Sheet1!$A$1`. An empty string removes it.
@@ -178,6 +239,34 @@ export declare class RuscChart {
   setAxisLogBase(axis: string, base: number): void
   /** Hide an axis with its labels, or show it */
   setAxisHidden(axis: string, enable: boolean): void
+  /**
+   * Combine the chart with a copy of a second one of another type. Only the
+   * series of the second chart and the settings of its type are used; the
+   * title, legend, axes and other settings are those of this chart.
+   */
+  combine(chart: RuscChart): void
+  /** Hide the chart legend */
+  setLegendHidden(): void
+  /**
+   * Set the position of the legend: 'right', 'left', 'top', 'bottom' or
+   * 'topRight'
+   */
+  setLegendPosition(position: string): void
+  /** Let the legend overlap the plot area, or not */
+  setLegendOverlay(enable: boolean): void
+  /** Set the position and size of the legend. The chart keeps a copy. */
+  setLegendLayout(layout: RuscChartLayout): void
+  /** Set the fill and border of the legend. The chart keeps a copy. */
+  setLegendFormat(format: RuscChartFormatLike): void
+  /** Set the font of the legend. The chart keeps a copy. */
+  setLegendFont(font: RuscChartFont): void
+  /**
+   * Leave entries out of the legend by their numbers from 0. An empty list
+   * shows all of them again.
+   */
+  deleteLegendEntries(entries: Array<number>): void
+  /** Show a data table below the plot area. The chart keeps a copy. */
+  setDataTable(table: RuscChartDataTable): void
 }
 
 /** The data labels of a series, or the custom label of one of its points. */
@@ -231,6 +320,24 @@ export declare class RuscChartDataLabel {
   setHidden(): this
   /** Copy the label */
   toCustom(): RuscChartDataLabel
+}
+
+/** A table with the values of a chart, which is below its plot area. */
+export declare class RuscChartDataTable {
+  /** Create a data table with all borders and without legend keys */
+  constructor()
+  /** Show or hide the horizontal borders between the cells */
+  showHorizontalBorders(enable: boolean): this
+  /** Show or hide the vertical borders between the cells */
+  showVerticalBorders(enable: boolean): this
+  /** Show or hide the border around the table */
+  showOutlineBorders(enable: boolean): this
+  /** Show or hide the legend keys next to the names of the series */
+  showLegendKeys(enable: boolean): this
+  /** Set the fill and the lines of the table. The table keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /** Set the font of the table. The table keeps a copy. */
+  setFont(font: RuscChartFont): this
 }
 
 /** The font of a chart element. */
