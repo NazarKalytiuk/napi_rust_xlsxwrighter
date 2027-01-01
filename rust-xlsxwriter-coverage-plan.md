@@ -35,7 +35,7 @@
 ### 0. Уточнення статусів
 
 - [x] Вісім `Worksheet::write_*_with_format`: MISSING → PARTIAL.
-- [ ] `Chart::new_area`, `new_bar`, `new_column`, `new_doughnut`, `new_line`, `new_pie`, `new_radar`, `new_scatter`, `new_stock` (9 рядків): той самий результат дає `new Chart('<type>')`. Додати мапінги з літералом, напр. `Chart::constructor('area')`.
+- [x] `Chart::new_area`, `new_bar`, `new_column`, `new_doughnut`, `new_line`, `new_pie`, `new_radar`, `new_scatter`, `new_stock` (9 рядків): MISSING → FULL. Кожен – лише скорочення для `Chart::new(ChartType::X)`, тому мапінг має літерал, напр. `Chart::constructor('area')`. XML усіх дев'яти типів уже перевіряє `tests/complete-coverage.test.mjs`.
 
 ### 1. Fluent `Worksheet`
 
@@ -142,7 +142,7 @@
 | Публічний клас `ExcelDateTime` | 10 | Не додавати: `Date`, timestamp, ISO-рядок і частини дати вже покривають потребу. Лишити PARTIAL/MISSING з поясненням. |
 | Структуровані `XlsxError` | 72 | Відкласти. `error.code` уже розрізняє `InvalidArg` і `GenericFailure`; назву варіанта можна додати окремою властивістю, не змінюючи `code`. |
 | Самостійні аркуші (`Worksheet::new`, `new_chartsheet`, `Worksheet::set_default_format`) | 3 | Не додавати: аркуші пакета завжди належать workbook. |
-| `IgnoreError::iterator`, `Comment` | 2 | Перевірити, чи це N/A: перше – Rust-ітератор, друге – внутрішня структура з давнішою назвою `Note`. |
+| `IgnoreError::iterator`, `Comment` | 2 | Вирішено на етапі 0. `Comment` – N/A: публічна лише назва типу, без конструктора, полів і методів. `IgnoreError::iterator` лишається MISSING: це звичайна функція, яка під час виконання повертає всі варіанти, а в JavaScript такого переліку немає (`IgnoreErrorType` – лише тип). Відповідником був би експортований масив значень; поки не плануємо. |
 
 У `Workbook` (етап 8) так само під питанням `push_worksheet`, `new_worksheet_with_*` і `worksheets_mut`.
 
