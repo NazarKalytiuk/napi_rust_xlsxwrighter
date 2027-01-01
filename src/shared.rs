@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use napi::bindgen_prelude::*;
 use parking_lot::{Mutex, MutexGuard};
@@ -15,6 +15,8 @@ pub(crate) struct SharedWorkbook {
     workbook: Mutex<Workbook>,
     /// Whether a `PendingSave` exists.
     saving: AtomicBool,
+    /// How many saves were started.
+    save_count: AtomicU32,
     /// The descriptions of the image files embedded in cells, by the hash of
     /// the file.
     embedded_images: Mutex<HashMap<u64, ImageDescription>>,
@@ -25,6 +27,7 @@ impl SharedWorkbook {
         Self {
             workbook: Mutex::new(Workbook::new()),
             saving: AtomicBool::new(false),
+            save_count: AtomicU32::new(0),
             embedded_images: Mutex::new(HashMap::new()),
         }
     }
@@ -38,6 +41,18 @@ impl SharedWorkbook {
         Ok(self.workbook.lock())
     }
 
+    /// Locks the workbook for a save on the calling thread.
+    pub(crate) fn lock_to_save(&self) -> Result<MutexGuard<'_, Workbook>> {
+        let workbook = self.lock()?;
+        self.save_count.fetch_add(1, Ordering::Relaxed);
+        Ok(workbook)
+    }
+
+    /// How many saves of the workbook were started, whether or not they succeeded.
+    pub(crate) fn save_count(&self) -> u32 {
+        self.save_count.load(Ordering::Relaxed)
+    }
+
     /// Reserves the workbook for a background save, until the returned value is
     /// dropped. Called when the save is requested rather than when its thread
     /// starts, so that whether a later call fails doesn't depend on timing.
@@ -45,6 +60,7 @@ impl SharedWorkbook {
         if self.saving.swap(true, Ordering::AcqRel) {
             return Err(saving_error());
         }
+        self.save_count.fetch_add(1, Ordering::Relaxed);
         Ok(PendingSave(Arc::clone(self)))
     }
 

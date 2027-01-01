@@ -25,10 +25,10 @@ export const ERROR_BOUNDARY = 'error-boundary';
 /**
  * A public API key, optionally narrowed to calls passing one literal argument:
  * `Format.prototype.setBold`, `Chart::constructor('radar')`, `Table.prototype.setStyle(30)`.
- * The first group is the API without the argument.
+ * An exported function is `cellRange::function`. The first group is the API without the argument.
  */
 export const API_KEY: RegExp =
-  /^(\w+(?:\.(?:prototype|static)\.\w+|::constructor))(?:\((?:'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?)\))?$/;
+  /^(\w+(?:\.(?:prototype|static)\.\w+|::constructor|::function))(?:\((?:'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?)\))?$/;
 
 type Literal = string | number;
 
@@ -54,6 +54,7 @@ interface ClassShape {
 type ValueType =
   | { instance: string }
   | { klass: string }
+  | { imported: string }
   | { returns: ValueType | null }
   | { fields: Map<string, ValueType | null> }
   | { literals: Literal[] }
@@ -76,10 +77,18 @@ export function readApiShapes(wrapperSource: string, fileName: string): Map<stri
 
 /**
  * Public API keys (`Format.prototype.setBold`, `Image.static.fromBuffer`,
- * `Format::constructor`) declared by the classes in a TypeScript source.
+ * `Format::constructor`, `cellRange::function`) declared by the classes and exported
+ * functions in a TypeScript source.
  */
 export function declaredApis(source: string, fileName: string): Set<string> {
   const apis = new Set<string>();
+  for (const statement of parseProgram(source, fileName).body) {
+    if (statement.type !== 'ExportNamedDeclaration') continue;
+    const { declaration } = statement;
+    if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'TSDeclareFunction') {
+      apis.add(`${declaration.id.name}::function`);
+    }
+  }
   for (const [className, members] of classMembers(source, fileName)) {
     for (const member of members) {
       if (member.type !== 'MethodDefinition' || (member.accessibility ?? 'public') !== 'public') {
@@ -92,17 +101,22 @@ export function declaredApis(source: string, fileName: string): Set<string> {
   return apis;
 }
 
+function parseProgram(source: string, fileName: string): any {
+  const { program, errors } = parseSync(fileName, source);
+  if (errors.length) throw new Error(`Cannot parse ${fileName}: ${errors[0]!.message}`);
+  return program;
+}
+
 /**
  * The members of each class in a TypeScript source, after those it inherits
  * from a class declared before it in the same source. Abstract classes are only
  * listed through the classes that extend them: they have no instances.
  */
 function classMembers(source: string, fileName: string): Map<string, any[]> {
-  const { program, errors } = parseSync(fileName, source);
-  if (errors.length) throw new Error(`Cannot parse ${fileName}: ${errors[0]!.message}`);
+  const program = parseProgram(source, fileName);
   const all = new Map<string, any[]>();
   const concrete = new Map<string, any[]>();
-  for (const statement of program.body as any[]) {
+  for (const statement of program.body) {
     const declaration =
       statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
     if (declaration?.type !== 'ClassDeclaration') continue;
@@ -130,7 +144,7 @@ const FUNCTION_TYPES = new Set([
 
 /**
  * Collects call sites per API key (`Format.prototype.setBold`,
- * `Image.static.fromBuffer`, {@link ERROR_BOUNDARY}), ordered by file and line.
+ * `Image.static.fromBuffer`, `cellRange::function`, {@link ERROR_BOUNDARY}), ordered by file and line.
  */
 export function collectCallSites(
   root: string,
@@ -140,8 +154,7 @@ export function collectCallSites(
   const sites = new Map<string, CallSite[]>();
   for (const file of [...testFiles].toSorted()) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
-    const { program, errors } = parseSync(file, source);
-    if (errors.length) throw new Error(`Cannot parse ${file}: ${errors[0]!.message}`);
+    const program = parseProgram(source, file);
     const lineOf = lineLocator(source);
     // The first pass only infers what local helpers return, so that calls to a
     // helper declared further down are typed in the second, recording pass.
@@ -335,8 +348,11 @@ function walkFile(
       case 'ImportDeclaration':
         for (const specifier of node.specifiers) {
           const imported = specifier.imported?.name;
-          if (imported && shapes.has(imported))
-            scopes[0]!.set(specifier.local.name, { klass: imported });
+          if (!imported) continue;
+          scopes[0]!.set(
+            specifier.local.name,
+            shapes.has(imported) ? { klass: imported } : { imported },
+          );
         }
         break;
       case 'VariableDeclarator':
@@ -362,6 +378,10 @@ function walkFile(
       case 'CallExpression': {
         const callee = node.callee;
         bindEachParams(node);
+        if (callee.type === 'Identifier') {
+          const fn = lookup(callee.name);
+          if (fn && 'imported' in fn) recordCall(`${fn.imported}::function`, node);
+        }
         if (record && callee.type === 'MemberExpression' && !callee.computed) {
           const member: string = callee.property.name;
           const negated =

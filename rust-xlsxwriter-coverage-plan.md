@@ -112,15 +112,27 @@
 
 ### 5. Фільтри, валідація, URL, утиліти
 
-- [ ] **Фільтри (24):** `FilterCondition`, `worksheet.filterColumn()`, `filterAutomaticOff()`.
-- [ ] **Валідація (15):** `allowDate*`, `allowTime*`, варіанти з формулою для whole/decimal, `notBetween`, `setMultiRange`. Дати приймати в тих самих формах, що й `writeDatetime`.
-- [ ] **URL (4):** клас `Url` з `setText` і `setTip`, який приймають `writeUrl` та `Image.setUrl`.
-- [ ] **Утиліти (12):** `rowColToCell`, `cellRange`, `worksheetRange`, `columnNumberToName`, `quoteSheetName`, `checkSheetName` тощо як окремі функції.
+- [x] **Фільтри (24):** `FilterCondition`, `worksheet.filterColumn()`, `filterAutomaticOff()`.
+- [x] **Валідація (15):** `allowDate*`, `allowTime*`, варіанти з формулою для всіх типів, `notBetween`, `setMultiRange`. Дати приймаються в тих самих формах, що й у `writeDatetime`.
+- [x] **URL (4):** клас `Url` з `setText` і `setTip`, який приймають `writeUrl`, `writeUrlWithText` та `Image.setUrl`.
+- [x] **Утиліти (12):** `rowColToCell`, `cellRange`, `worksheetRange`, `columnNumberToName`, `quoteSheetName`, `checkSheetName` тощо як окремі функції.
 
-На що зважати:
+Ухвалена поведінка:
 
-- Upstream приховує невідповідні рядки під час збереження за даними в пам'яті, а в constant/low memory mode вони вже записані на диск. До реалізації перевірити це тестом і визначити поведінку.
-- `column_name_to_number()` не перевіряє символи: рядок із малими літерами дає неправильний номер. Binding має перевіряти вхід.
+- У constant/low memory mode upstream записує умову фільтра, але рядки на диску лишає видимими. Тому `filterColumn` кидає помилку, доки не викликано `filterAutomaticOff()`; рядки тоді приховує користувач через `setRowHidden()`.
+- Так само відхиляються умови, за якими upstream приховав би не ті рядки: `notEqual` і `not*` (зникають числа та порожні клітинки), `*`, `?`, `~` (порівнюються буквально) і пробіли на краях тексту.
+- Рядки, приховані збереженням, upstream назад не показує, тому після нього фільтри аркуша змінити не можна.
+- Рядок із boolean, `Date` чи формулою в колонці приховує будь-яка умова, а текст порівнюється з числом як текст. Це описано в TSDoc і README.
+- `InvalidArg` дають суміш списку та власних умов, третя умова, порожній текст і нескінченні числа. `'5'` і `5` – те саме значення, як і в Excel.
+- Час – це рядок `'09:30'` або `{ hour, min?, sec? }` у межах доби. Дати й час перевіряються повністю, бо upstream читає нечислові частини як 0.
+- `checkSheetName` і `checkName` нічого не повертають, а для некоректної назви кидають `InvalidArg` із причиною.
+- `columnNameToNumber` приймає і малі літери; назви поза `A`–`XFD` дають `InvalidArg`.
+- Посилання зображення не має тексту, тому `Image.setUrl` відхиляє `Url` з `setText`.
+
+Лишилися PARTIAL:
+
+- `filter_column` – через описані вище відмови; їх можна прибрати після виправлень в upstream.
+- `allow_whole_number` і `allow_decimal_number` – наявні методи приймають дробові, завеликі та нескінченні числа. Суворіша перевірка змінила б їхню поведінку, тож потрібне окреме рішення.
 
 ### 6. Діаграми
 

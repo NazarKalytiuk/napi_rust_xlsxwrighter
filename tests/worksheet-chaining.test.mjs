@@ -9,6 +9,7 @@ import {
   Chart,
   ConditionalFormatBlank,
   DataValidation,
+  FilterCondition,
   Format,
   Image,
   Note,
@@ -100,6 +101,7 @@ const chainable = {
   setDefaultNoteAuthor: () => ['Author'],
   addDataValidation: () => [0, 0, 0, 0, new DataValidation().allowListStrings(['a', 'b'])],
   autofilter: () => [0, 0, 2, 1],
+  filterAutomaticOff: () => [],
   setFreezePanes: () => [1, 0],
   addConditionalFormat: () => [0, 0, 9, 0, new ConditionalFormatBlank()],
   addConditionalFormat2ColorScale: () => [0, 0, 9, 0, 'red', 'green'],
@@ -181,6 +183,7 @@ const chainable = {
 const chainableAfterSetup = [
   'setFormulaResult',
   'setFreezePanesTopCell',
+  'filterColumn',
   'setHeaderImage',
   'setFooterImage',
 ];
@@ -206,6 +209,8 @@ describe('Worksheet method chaining', () => {
     const worksheet = new Workbook().addWorksheet().writeFormula(0, 0, '=1+1').setFreezePanes(1, 0);
     expect(worksheet.setFormulaResult(0, 0, '2')).toBe(worksheet);
     expect(worksheet.setFreezePanesTopCell(9, 0)).toBe(worksheet);
+    worksheet.autofilter(0, 0, 2, 1);
+    expect(worksheet.filterColumn(0, new FilterCondition().addListFilter('a'))).toBe(worksheet);
     worksheet.setHeader('&L&G').setFooter('&R&G');
     expect(worksheet.setHeaderImage(image(), 'left')).toBe(worksheet);
     expect(worksheet.setFooterImage(image(), 'right')).toBe(worksheet);

@@ -399,16 +399,58 @@ export declare class RuscDataValidation {
   allowWholeNumber(rule: string, value: number): void
   /** Allow whole number validation between two values */
   allowWholeNumberBetween(min: number, max: number): void
+  /** Allow whole numbers that are not between two values */
+  allowWholeNumberNotBetween(min: number, max: number): void
+  /**
+   * Allow whole numbers that match a rule against a formula. The rules 'between'
+   * and 'notBetween' have a second formula, the maximum.
+   */
+  allowWholeNumberFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow decimal number validation */
   allowDecimalNumber(rule: string, value: number): void
   /** Allow decimal number validation between two values */
   allowDecimalNumberBetween(min: number, max: number): void
+  /** Allow decimal numbers that are not between two values */
+  allowDecimalNumberNotBetween(min: number, max: number): void
+  /**
+   * Allow decimal numbers that match a rule against a formula. The rules
+   * 'between' and 'notBetween' have a second formula, the maximum.
+   */
+  allowDecimalNumberFormula(rule: string, formula: string, maximum?: string | undefined | null): void
+  /**
+   * Allow dates that match a rule: a `Date` read as UTC, a Unix timestamp in
+   * seconds, an ISO 8601 string or the parts of a date. The rules 'between' and
+   * 'notBetween' have a second date, the maximum.
+   */
+  allowDate(rule: string, date: Date | number | string | RuscDatetimeParts, maximum?: Date | number | string | RuscDatetimeParts): void
+  /**
+   * Allow dates that match a rule against a formula. The rules 'between' and
+   * 'notBetween' have a second formula, the maximum.
+   */
+  allowDateFormula(rule: string, formula: string, maximum?: string | undefined | null): void
+  /**
+   * Allow times of day that match a rule: a string such as '09:30' or the parts
+   * of a time. The rules 'between' and 'notBetween' have a second time, the
+   * maximum.
+   */
+  allowTime(rule: string, time: string | RuscTimeParts, maximum?: string | RuscTimeParts): void
+  /**
+   * Allow times that match a rule against a formula. The rules 'between' and
+   * 'notBetween' have a second formula, the maximum.
+   */
+  allowTimeFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow text whose length (number of characters) matches a rule */
   allowTextLength(rule: string, length: number): void
   /** Allow text whose length is between two lengths (inclusive) */
   allowTextLengthBetween(min: number, max: number): void
-  /** Allow text whose length matches a rule against a formula, e.g. a cell reference */
-  allowTextLengthFormula(rule: string, formula: string): void
+  /** Allow text whose length is not between two lengths */
+  allowTextLengthNotBetween(min: number, max: number): void
+  /**
+   * Allow text whose length matches a rule against a formula, e.g. a cell
+   * reference. The rules 'between' and 'notBetween' have a second formula, the
+   * maximum.
+   */
+  allowTextLengthFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow list validation with strings */
   allowListStrings(list: Array<string>): void
   /** Allow list validation from a formula/cell range */
@@ -435,6 +477,11 @@ export declare class RuscDataValidation {
   setErrorMessage(message: string): void
   /** Set the error style */
   setErrorStyle(style: string): void
+  /**
+   * Apply the validation to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): void
 }
 
 export declare class RuscDocProperties {
@@ -460,6 +507,26 @@ export declare class RuscDocProperties {
   setKeywords(keywords: string): this
   /** Set the document hyperlink base */
   setHyperlinkBase(base: string): this
+}
+
+/**
+ * The filter condition of a column in an autofilter range: a list of values or
+ * one or two custom conditions.
+ */
+export declare class RuscFilterCondition {
+  /** Create a filter condition; it needs list values, blanks or a custom filter */
+  constructor()
+  /** Show the cells with a value, besides those added before */
+  addListFilter(value: string | number): this
+  /** Show blank cells, besides those with a value added before */
+  addListBlanksFilter(): this
+  /**
+   * Show the cells that compare to a value, such as 'greaterThan' 4000. Two
+   * conditions must both be true, unless `addCustomBooleanOr` is called.
+   */
+  addCustomFilter(criteria: string, value: string | number): this
+  /** Show the cells that one of two custom filters is true for */
+  addCustomBooleanOr(): this
 }
 
 export declare class RuscFormat {
@@ -591,8 +658,8 @@ export declare class RuscImage {
    * Options: 'moveAndSize', 'moveOnly', 'none', 'moveAndSizeAfter'
    */
   setObjectMovement(option: string): this
-  /** Add a URL link to the image */
-  setUrl(url: string): this
+  /** Add a URL link to the image, with an optional tip but without a text */
+  setUrl(url: string | RuscUrlData): this
 }
 
 export declare class RuscNote {
@@ -1198,11 +1265,28 @@ export declare class RuscWorksheet {
   /** Add data validation to a cell or range */
   addDataValidation(firstRow: number, firstCol: number, lastRow: number, lastCol: number, validation: RuscDataValidation): void
   /** Write a URL to a cell */
-  writeUrl(row: number, col: number, url: string, format?: RuscFormat | undefined | null): void
-  /** Write a URL to a cell with custom display text */
-  writeUrlWithText(row: number, col: number, url: string, text: string, format?: RuscFormat | undefined | null): void
-  /** Set autofilter on a range */
+  writeUrl(row: number, col: number, url: string | RuscUrlData, format?: RuscFormat | undefined | null): void
+  /**
+   * Write a URL to a cell with custom display text, which replaces the text
+   * of the URL if it has one
+   */
+  writeUrlWithText(row: number, col: number, url: string | RuscUrlData, text: string, format?: RuscFormat | undefined | null): void
+  /**
+   * Set autofilter on a range. It replaces an earlier range and removes its
+   * filter conditions.
+   */
   autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
+  /**
+   * Set the filter condition of a column in the autofilter range. Saving hides
+   * the rows that don't match, unless `filterAutomaticOff()` was called, which
+   * constant and low memory mode need.
+   */
+  filterColumn(col: number, condition: RuscFilterCondition): void
+  /**
+   * Leave it to the caller to hide the rows that don't match the filter
+   * conditions
+   */
+  filterAutomaticOff(): void
   /** Freeze panes at the specified row and column */
   setFreezePanes(row: number, col: number): void
   /**
@@ -1384,8 +1468,146 @@ export declare class RuscWorksheet {
   insertShapeWithOffset(row: number, col: number, shape: RuscShape, xOffset: number, yOffset: number): void
 }
 
+/**
+ * Get the width that fits a text in a cell, for `worksheet.setColumnAutofitWidth()`. It is
+ * an estimate for the default font, Calibri 11.
+ *
+ * @param text - Text of the cell
+ * @returns Width in pixels, up to Excel's limit of 1790 plus the padding of a cell
+ * @example
+ * const cities = ['Addis Ababa', 'Buenos Aires', 'Cairo'];
+ * worksheet.writeColumn(0, 0, cities);
+ * worksheet.setColumnAutofitWidth(0, Math.max(...cities.map(cellAutofitWidth)));
+ */
+export declare function cellAutofitWidth(text: string): number
+
+/**
+ * Get the A1 reference of a range; a range of one cell is a cell reference.
+ *
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If a row or column isn't a whole number within Excel's limits, or the first
+ *   one is after the last one
+ * @example
+ * cellRange(0, 0, 9, 1); // 'A1:B10'
+ * cellRange(0, 0, 0, 0); // 'A1'
+ */
+export declare function cellRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Get the absolute A1 reference of a range; a range of one cell is a cell reference.
+ *
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If a row or column isn't a whole number within Excel's limits, or the first
+ *   one is after the last one
+ * @example
+ * cellRangeAbsolute(0, 0, 9, 1); // '$A$1:$B$10'
+ */
+export declare function cellRangeAbsolute(firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Check that Excel accepts a name for a defined name or a table: up to 255 characters,
+ * without spaces and most punctuation, not starting with a digit and not looking like a cell
+ * reference. Returns nothing for a valid name and throws an error with the reason for an
+ * invalid one.
+ *
+ * @param name - Defined name or table name, without a worksheet name
+ * @throws If the name is invalid
+ * @example
+ * checkName('Exchange_Rate');
+ * checkName('Q1'); // Throws: a cell reference
+ */
+export declare function checkName(name: string): void
+
+/**
+ * Check that Excel accepts a worksheet name: 1 to 31 characters, without
+ * `[ ] : * ? / \` and not starting or ending with an apostrophe. Returns nothing for a
+ * valid name and throws an error with the reason for an invalid one. A workbook can't have
+ * two worksheets with the same name, which isn't checked here.
+ *
+ * @param name - Worksheet name
+ * @throws If the name is invalid
+ * @example
+ * checkSheetName('Sales 2026');
+ * checkSheetName('Sales 01/2026'); // Throws: the name has a slash
+ */
+export declare function checkSheetName(name: string): void
+
+/**
+ * Get the number of a column.
+ *
+ * @param column - Column name from `'A'` to `'XFD'`, in upper or lower case
+ * @returns Column number (0-indexed)
+ * @throws If there is no column with the name
+ * @example
+ * columnNameToNumber('A'); // 0
+ * columnNameToNumber('xfd'); // 16383
+ */
+export declare function columnNameToNumber(column: string): number
+
+/**
+ * Get the name of a column.
+ *
+ * @param col - Column number (0-indexed)
+ * @throws If the column isn't a whole number within Excel's limits
+ * @example
+ * columnNumberToName(0); // 'A'
+ * columnNumberToName(16383); // 'XFD'
+ */
+export declare function columnNumberToName(col: number): string
+
+/**
+ * Quote a worksheet name for a formula if it needs to be, for example because it has a
+ * space or looks like a cell reference. A name that is already quoted stays the same.
+ *
+ * @param sheetName - Worksheet name
+ * @throws If the name isn't a valid worksheet name
+ * @example
+ * quoteSheetName('Sheet1'); // 'Sheet1'
+ * quoteSheetName("Bob's data"); // "'Bob''s data'"
+ */
+export declare function quoteSheetName(sheetName: string): string
+
+/**
+ * Get the A1 reference of a cell.
+ *
+ * @param row - Row number (0-indexed)
+ * @param col - Column number (0-indexed)
+ * @throws If the row or column isn't a whole number within Excel's limits
+ * @example
+ * rowColToCell(0, 0); // 'A1'
+ * worksheet.writeFormula(3, 1, `=SUM(${rowColToCell(0, 1)}:${rowColToCell(2, 1)})`);
+ */
+export declare function rowColToCell(row: number, col: number): string
+
+/**
+ * Get the absolute A1 reference of a cell.
+ *
+ * @param row - Row number (0-indexed)
+ * @param col - Column number (0-indexed)
+ * @throws If the row or column isn't a whole number within Excel's limits
+ * @example
+ * rowColToCellAbsolute(0, 0); // '$A$1'
+ */
+export declare function rowColToCellAbsolute(row: number, col: number): string
+
 /** A conditional format of any type. */
 export type RuscConditionalFormat = RuscConditionalFormatCell | RuscConditionalFormatText | RuscConditionalFormatTop | RuscConditionalFormatAverage | RuscConditionalFormatDate | RuscConditionalFormatFormula | RuscConditionalFormatBlank | RuscConditionalFormatError | RuscConditionalFormatDuplicate | RuscConditionalFormat2ColorScale | RuscConditionalFormat3ColorScale | RuscConditionalFormatDataBar | RuscConditionalFormatIconSet
+
+/** A date and optional time of day, as an object with its parts. */
+export interface RuscDatetimeParts {
+  year: number
+  month: number
+  day: number
+  hour?: number
+  min?: number
+  sec?: number
+}
 
 /**
  * The data of a JavaScript `Formula`: the formula text and, for applications
@@ -1397,6 +1619,23 @@ export type RuscConditionalFormat = RuscConditionalFormatCell | RuscConditionalF
 export interface RuscFormulaData {
   formula: string
   result?: string
+}
+
+/** A time of day, as an object with its parts. */
+export interface RuscTimeParts {
+  hour: number
+  min?: number
+  sec?: number
+}
+
+/**
+ * The data of a JavaScript `Url`: the link, the text that a cell shows instead
+ * of it and the tip shown when the mouse is over it.
+ */
+export interface RuscUrlData {
+  url: string
+  text?: string
+  tip?: string
 }
 
 /**
@@ -1419,3 +1658,36 @@ export declare function rustMemoryResetPeak(): void
  * console.log(`Rust heap: ${(current / 1024 / 1024).toFixed(2)} MB (peak: ${(peak / 1024 / 1024).toFixed(2)} MB)`);
  */
 export declare function rustMemoryStats(): [number, number]
+
+/**
+ * Get the reference of a range in a worksheet, for a formula in another one. The
+ * name is quoted if it needs to be.
+ *
+ * @param sheetName - Worksheet name, quoted or not
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If the name isn't a valid worksheet name, a row or column isn't a whole number
+ *   within Excel's limits, or the first one is after the last one
+ * @example
+ * worksheetRange('Sheet1', 0, 0, 9, 1); // 'Sheet1!A1:B10'
+ * worksheetRange('Sales 2026', 0, 0, 0, 0); // "'Sales 2026'!A1"
+ */
+export declare function worksheetRange(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Get the absolute reference of a range in a worksheet, as chart series, defined names
+ * and data validation lists use it. The name is quoted if it needs to be.
+ *
+ * @param sheetName - Worksheet name, quoted or not
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If the name isn't a valid worksheet name, a row or column isn't a whole number
+ *   within Excel's limits, or the first one is after the last one
+ * @example
+ * chart.addSeries({ values: worksheetRangeAbsolute('Sales 2026', 1, 1, 12, 1) });
+ */
+export declare function worksheetRangeAbsolute(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): string

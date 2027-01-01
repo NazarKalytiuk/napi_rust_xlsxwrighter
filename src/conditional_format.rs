@@ -18,18 +18,19 @@ use rust_xlsxwriter::{
     Formula, IntoConditionalFormatValue,
 };
 
-use crate::datetime::from_js_time;
+use crate::datetime::from_js_date;
 use crate::format::RuscFormat;
 use crate::formula::RuscFormulaData;
-use crate::utils::{parse_multi_range, parse_rgb_color};
+use crate::utils::{
+    check_formula, formula_body, invalid_arg, parse_multi_range, parse_rgb_color, whole_number,
+};
 
 /// The longest text that Excel accepts in a formula, in UTF-16 units. Excel
 /// stores the text of a rule in a formula.
 const MAX_FORMULA_TEXT: usize = 255;
 
-fn invalid_arg(message: impl Into<String>) -> Error {
-    Error::new(Status::InvalidArg, message.into())
-}
+/// What the values and formulas of this module belong to, for errors.
+const OWNER: &str = "a conditional format";
 
 /// A conditional format of any type.
 #[napi]
@@ -81,20 +82,11 @@ impl RuleValue {
             }
             ValueType::Boolean => Ok(Self::Boolean(unsafe { value.cast()? })),
             ValueType::Object if value.is_date()? => {
-                // SAFETY: `is_date()` established that this is a JavaScript Date.
-                let time = unsafe { value.cast::<napi::JsDate>()? }.value_of()?;
-                if time.is_nan() {
-                    return Err(invalid_arg(
-                        "Unsupported conditional format value: Invalid Date",
-                    ));
-                }
-                from_js_time(time)
-                    .map(Self::DateTime)
-                    .map_err(|e| invalid_arg(format!("Invalid conditional format value: {e}")))
+                from_js_date("conditional format value", value).map(Self::DateTime)
             }
             ValueType::Object if !value.is_array()? => {
                 let data: RuscFormulaData = unsafe { value.cast()? };
-                Ok(Self::Formula(check_formula(data.formula)?))
+                Ok(Self::Formula(check_formula(OWNER, data.formula)?))
             }
             _ => Err(invalid_arg(
                 "Unsupported conditional format value. Use a number, string, boolean, Date or Formula",
@@ -131,25 +123,6 @@ fn check_text_length(text: &str) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-/// The part of a formula string that Excel stores, without a leading `=` and
-/// array formula braces, which `Formula::new()` removes.
-fn formula_body(formula: &str) -> &str {
-    let formula = formula
-        .strip_prefix('{')
-        .and_then(|formula| formula.strip_suffix('}'))
-        .unwrap_or(formula);
-    formula.strip_prefix('=').unwrap_or(formula).trim()
-}
-
-fn check_formula(formula: String) -> Result<String> {
-    if formula_body(&formula).is_empty() {
-        return Err(invalid_arg(
-            "The formula of a conditional format must not be empty",
-        ));
-    }
-    Ok(formula)
 }
 
 /// A limit of a color scale or data bar, or the lower limit of an icon.
@@ -202,7 +175,9 @@ fn parse_limit(
             number.into()
         }
         ("number", Some(RuleValue::DateTime(datetime))) => datetime.into(),
-        ("formula", Some(RuleValue::Text(formula))) => Formula::new(check_formula(formula)?).into(),
+        ("formula", Some(RuleValue::Text(formula))) => {
+            Formula::new(check_formula(OWNER, formula)?).into()
+        }
         (_, Some(RuleValue::Formula(formula))) => {
             // `rust_xlsxwriter` checks a formula that is only a number, too.
             if let (true, Ok(number)) = (is_percentage, formula_body(&formula).parse()) {
@@ -512,11 +487,7 @@ impl RuscConditionalFormatTop {
             ConditionalFormatTopRule::TopPercent(_)
             | ConditionalFormatTopRule::BottomPercent(_) => 100.0,
         };
-        if value.fract() != 0.0 || !(1.0..=max).contains(&value) {
-            return Err(invalid_arg(format!(
-                "The value of the rule '{rule}' must be a whole number from 1 to {max}, got {value}"
-            )));
-        }
+        whole_number(&format!("The value of the rule '{rule}'"), value, 1.0, max)?;
         self.format = self.format.clone().set_rule(top_rule);
         Ok(self)
     }
@@ -607,7 +578,7 @@ impl RuscConditionalFormatFormula {
     /// Set the formula, written for the top left cell of the range
     #[napi]
     pub fn set_rule(&mut self, formula: RuscFormulaData) -> Result<&Self> {
-        let formula = Formula::new(check_formula(formula.formula)?);
+        let formula = Formula::new(check_formula(OWNER, formula.formula)?);
         self.format = self.format.clone().set_rule(formula);
         Ok(self)
     }
@@ -1212,11 +1183,12 @@ impl RuscConditionalFormatCustomIcon {
     pub fn set_icon_type(&mut self, icon_type: String, index: f64) -> Result<&Self> {
         let icons = parse_icon_type(&icon_type)?;
         let last = icon_count(icons) - 1;
-        if index.fract() != 0.0 || !(0.0..=last as f64).contains(&index) {
-            return Err(invalid_arg(format!(
-                "The icon index of '{icon_type}' must be a whole number from 0 to {last}, got {index}"
-            )));
-        }
+        whole_number(
+            &format!("The icon index of '{icon_type}'"),
+            index,
+            0.0,
+            last as f64,
+        )?;
         self.icon = self.icon.clone().set_icon_type(icons, index as u8);
         Ok(self)
     }

@@ -35,8 +35,8 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1811 | 215 | 1596 | 822 | 173 | 601 | 51.5% |
-| Grouped input capabilities | 1733 | 212 | 1521 | 793 | 141 | 587 | 52.1% |
+| Symbol rows | 1811 | 215 | 1596 | 878 | 164 | 554 | 55.0% |
+| Grouped input capabilities | 1733 | 212 | 1521 | 847 | 132 | 542 | 55.7% |
 
 ## Dashboard і group milestones
 
@@ -47,13 +47,13 @@
 | [ ] | [Кольори](coverage-checklist/03-color.md) | 21 | 18 | 3 | 0 | 0 | 85.7% |
 | N/A | [Comment API](coverage-checklist/04-comment.md) | 0 | 0 | 0 | 0 | 1 | 0.0% |
 | [ ] | [Умовне форматування](coverage-checklist/05-conditional-format.md) | 181 | 177 | 0 | 4 | 51 | 97.8% |
-| [ ] | [Валідація даних](coverage-checklist/06-data-validation.md) | 39 | 26 | 5 | 8 | 17 | 66.7% |
+| [ ] | [Валідація даних](coverage-checklist/06-data-validation.md) | 39 | 37 | 2 | 0 | 17 | 94.9% |
 | [ ] | [Дата й час](coverage-checklist/07-datetime.md) | 10 | 0 | 5 | 5 | 16 | 0.0% |
 | [ ] | [Помилки](coverage-checklist/08-error.md) | 38 | 0 | 36 | 2 | 3 | 0.0% |
-| [ ] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 0 | 0 | 22 | 5 | 0.0% |
+| [x] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 22 | 0 | 0 | 5 | 100.0% |
 | [ ] | [Форматування](coverage-checklist/10-format.md) | 121 | 72 | 34 | 15 | 0 | 59.5% |
 | [x] | [Формули](coverage-checklist/11-formula.md) | 3 | 3 | 0 | 0 | 0 | 100.0% |
-| [ ] | [Зображення](coverage-checklist/12-image.md) | 25 | 24 | 1 | 0 | 0 | 96.0% |
+| [x] | [Зображення](coverage-checklist/12-image.md) | 25 | 25 | 0 | 0 | 0 | 100.0% |
 | [ ] | [Нотатки / коментарі](coverage-checklist/13-note.md) | 13 | 9 | 1 | 3 | 0 | 69.2% |
 | [ ] | [Зведені таблиці](coverage-checklist/14-pivot-table.md) | 119 | 0 | 0 | 119 | 5 | 0.0% |
 | [ ] | [Властивості документа](coverage-checklist/15-properties.md) | 15 | 12 | 0 | 3 | 22 | 80.0% |
@@ -62,10 +62,10 @@
 | [ ] | [Фігури](coverage-checklist/18-shape.md) | 142 | 123 | 0 | 19 | 7 | 86.6% |
 | [ ] | [Спарклайни](coverage-checklist/19-sparkline.md) | 33 | 30 | 1 | 2 | 0 | 90.9% |
 | [ ] | [Таблиці](coverage-checklist/20-table.md) | 95 | 86 | 5 | 4 | 0 | 90.5% |
-| [ ] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 0 | 3 | 1 | 0 | 0.0% |
-| [ ] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 0 | 0 | 12 | 2 | 0.0% |
+| [x] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 4 | 0 | 0 | 0 | 100.0% |
+| [x] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 12 | 0 | 0 | 2 | 100.0% |
 | [ ] | [Workbook](coverage-checklist/23-workbook.md) | 35 | 20 | 4 | 11 | 4 | 57.1% |
-| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 128 | 27 | 8 | 44 | 78.5% |
+| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 132 | 25 | 6 | 44 | 81.0% |
 
 ## Cross-cutting backlogs
 

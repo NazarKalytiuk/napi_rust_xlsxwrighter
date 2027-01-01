@@ -3,6 +3,7 @@ mod button;
 mod chart;
 mod conditional_format;
 mod datetime;
+mod filter;
 mod format;
 mod formula;
 mod header_footer;
@@ -17,6 +18,8 @@ mod shape;
 mod shared;
 mod sparkline;
 mod table;
+mod url;
+mod utility;
 mod utils;
 mod validation;
 mod workbook;
@@ -32,6 +35,8 @@ pub use conditional_format::{
     RuscConditionalFormatDuplicate, RuscConditionalFormatError, RuscConditionalFormatFormula,
     RuscConditionalFormatIconSet, RuscConditionalFormatText, RuscConditionalFormatTop,
 };
+pub use datetime::{RuscDatetimeParts, RuscTimeParts};
+pub use filter::RuscFilterCondition;
 pub use format::RuscFormat;
 pub use formula::{RuscFormula, RuscFormulaData};
 pub use image::RuscImage;
@@ -45,6 +50,12 @@ pub use shape::{
 };
 pub use sparkline::RuscSparkline;
 pub use table::{RuscTable, RuscTableColumn};
+pub use url::RuscUrlData;
+pub use utility::{
+    cell_autofit_width, cell_range, cell_range_absolute, check_name, check_sheet_name,
+    column_name_to_number, column_number_to_name, quote_sheet_name, row_col_to_cell,
+    row_col_to_cell_absolute, worksheet_range, worksheet_range_absolute,
+};
 pub use validation::RuscDataValidation;
 pub use workbook::RuscWorkbook;
 pub use worksheet::RuscWorksheet;

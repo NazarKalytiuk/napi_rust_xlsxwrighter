@@ -9,7 +9,14 @@
  * - Freeze Panes
  */
 
-const { Workbook, Format, Formula, DataValidation } = require('@nazarkalytiuk/rusc-xlsx');
+const {
+  Workbook,
+  Format,
+  Formula,
+  DataValidation,
+  FilterCondition,
+  Url,
+} = require('@nazarkalytiuk/rusc-xlsx');
 
 const workbook = new Workbook();
 
@@ -160,6 +167,11 @@ linksSheet.writeUrlWithText(8, 1, 'internal:Formulas!A1', 'Go to Formulas sheet'
 linksSheet.write(10, 0, 'Email:');
 linksSheet.writeUrlWithText(10, 1, 'mailto:example@example.com', 'Send Email');
 
+// Link with a text and a tip
+linksSheet.write(12, 0, 'With a tip:');
+const docsLink = new Url('https://docs.rs').setText('Docs').setTip('Documentation of Rust crates');
+linksSheet.writeUrl(12, 1, docsLink);
+
 linksSheet.setColumnWidth(0, 20);
 linksSheet.setColumnWidth(1, 30);
 
@@ -202,6 +214,9 @@ employees.forEach((employee, rowIndex) => {
 
 // Add autofilter to the data range (including header)
 dataSheet.autofilter(0, 0, employees.length, headers.length - 1);
+
+// Show only the rows of one department
+dataSheet.filterColumn(1, new FilterCondition().addListFilter('Engineering'));
 
 // Set column widths
 dataSheet.setColumnWidth(0, 18);

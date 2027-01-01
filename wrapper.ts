@@ -26,6 +26,7 @@ import {
   RuscConditionalFormatTop,
   RuscDataValidation,
   RuscDocProperties,
+  RuscFilterCondition,
   RuscFormat,
   RuscFormula,
   type RuscFormulaData,
@@ -43,6 +44,7 @@ import {
   RuscSparkline,
   RuscTable,
   RuscTableColumn,
+  type RuscUrlData,
   RuscWorkbook,
   RuscWorksheet,
 } from './index.js';
@@ -192,6 +194,26 @@ export type ValidationErrorStyle = 'stop' | 'warning' | 'information';
  * date and time; `null` and `undefined` are no value.
  */
 export type CellValue = string | number | boolean | Date | null | undefined;
+
+/**
+ * A date and optional time of day, taken as it is, without a time zone:
+ * - a `Date` is its UTC date and time
+ * - a `number` is a Unix timestamp in seconds
+ * - a `string` is an ISO 8601 date with an optional time, such as `'2026-01-25'` or
+ *   `'2026-01-25T12:30:00'`
+ * - an object has the parts; January is month 1
+ */
+export type DatetimeValue =
+  | Date
+  | number
+  | string
+  | { year: number; month: number; day: number; hour?: number; min?: number; sec?: number };
+
+/**
+ * A time of day from 00:00 to 23:59:59.999: a string such as `'09:30'`, `'09:30:15'` or
+ * `'09:30:15.250'`, or an object with the parts
+ */
+export type TimeValue = string | { hour: number; min?: number; sec?: number };
 
 /**
  * When Excel recalculates formulas: `automatic` (the default), `manual` (only on
@@ -620,10 +642,75 @@ function formulaData(formula: Formula | string): RuscFormulaData {
   return typeof formula === 'string' ? { formula } : formula._data;
 }
 
+/** The text of a `Formula` or a formula string. */
+function formulaText(formula: Formula | string): string {
+  return formulaData(formula).formula;
+}
+
+/**
+ * Link with a display text and a tip, for {@link Worksheet.writeUrl},
+ * {@link Worksheet.writeUrlWithText} and {@link Image.setUrl}
+ *
+ * The link is checked when it is written. It can be a web address (`https://`, `ftp://`,
+ * `mailto:`), a cell in the workbook (`internal:Sheet2!A1`) or a file
+ * (`file:///C:\\Reports\\May.xlsx`), up to 2080 characters.
+ *
+ * @example
+ * const url = new Url('https://example.com/report')
+ *   .setText('Report')
+ *   .setTip('Opens the monthly report');
+ * worksheet.writeUrl(0, 0, url);
+ */
+export class Url {
+  /**
+   * Internal link data passed to the native writer. A `Url` is plain JavaScript
+   * data, so creating one per row allocates no Rust memory.
+   */
+  readonly _data: RuscUrlData;
+
+  /**
+   * Create a new link
+   * @param url - URL string (https://, mailto:, file:// or internal:Sheet1!A1)
+   */
+  constructor(url: string) {
+    this._data = { url };
+  }
+
+  /**
+   * Set the text that the cell shows instead of the link. Images have no such text and
+   * reject a link with one.
+   * @param text - Display text, up to 32,767 characters like any cell text; the cell shows
+   *   the link if it is empty
+   */
+  setText(text: string): this {
+    this._data.text = text;
+    return this;
+  }
+
+  /**
+   * Set the tip that Excel shows when the mouse is over the link, instead of the address
+   * @param tip - Tip text, up to 255 characters; a longer one makes writing the link throw
+   */
+  setTip(tip: string): this {
+    this._data.tip = tip;
+    return this;
+  }
+}
+
+/** The link as the native writers take it. */
+function urlData(url: Url | string): RuscUrlData | string {
+  return typeof url === 'string' ? url : url._data;
+}
+
 /**
  * DataValidation class for restricting cell input with fluent API
  *
  * Allows you to create dropdown lists, number ranges, date validation, etc.
+ *
+ * Whole and decimal numbers, dates, times and text lengths have the same six methods. For
+ * dates these are `allowDate`, `allowDateBetween`, `allowDateNotBetween` and, to compare with
+ * formulas or cells, `allowDateFormula`, `allowDateFormulaBetween` and
+ * `allowDateFormulaNotBetween`. The last `allow*` call replaces earlier ones.
  *
  * @example
  * // Dropdown list
@@ -638,6 +725,10 @@ function formulaData(formula: Formula | string): RuscFormulaData {
  *   .allowWholeNumberBetween(1, 100)
  *   .setErrorTitle('Invalid number')
  *   .setErrorMessage('Please enter a number between 1 and 100');
+ *
+ * @example
+ * // Dates from a day until the one in cell B1
+ * const validation = new DataValidation().allowDateFormulaBetween('=DATE(2026,1,1)', '=$B$1');
  */
 export class DataValidation {
   /** Internal native binding */
@@ -669,6 +760,46 @@ export class DataValidation {
   }
 
   /**
+   * Allow a whole number that is not between min and max
+   * @param min - Minimum value (a whole number)
+   * @param max - Maximum value (a whole number)
+   */
+  allowWholeNumberNotBetween(min: number, max: number): this {
+    this._native.allowWholeNumberNotBetween(min, max);
+    return this;
+  }
+
+  /**
+   * Allow a whole number that matches a rule against a formula, such as a cell reference
+   * @param rule - Validation rule type
+   * @param formula - Formula giving the value to compare with (e.g., '=$B$1')
+   */
+  allowWholeNumberFormula(rule: ValidationRule, formula: Formula | string): this {
+    this._native.allowWholeNumberFormula(rule, formulaText(formula));
+    return this;
+  }
+
+  /**
+   * Allow a whole number between the results of two formulas
+   * @param min - Formula giving the minimum (inclusive)
+   * @param max - Formula giving the maximum (inclusive)
+   */
+  allowWholeNumberFormulaBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowWholeNumberFormula('between', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a whole number that is not between the results of two formulas
+   * @param min - Formula giving the minimum
+   * @param max - Formula giving the maximum
+   */
+  allowWholeNumberFormulaNotBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowWholeNumberFormula('notBetween', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
    * Allow decimal number validation with a rule
    * @param rule - Validation rule type
    * @param value - Comparison value
@@ -685,6 +816,170 @@ export class DataValidation {
    */
   allowDecimalNumberBetween(min: number, max: number): this {
     this._native.allowDecimalNumberBetween(min, max);
+    return this;
+  }
+
+  /**
+   * Allow a decimal number that is not between min and max
+   * @param min - Minimum value
+   * @param max - Maximum value
+   */
+  allowDecimalNumberNotBetween(min: number, max: number): this {
+    this._native.allowDecimalNumberNotBetween(min, max);
+    return this;
+  }
+
+  /**
+   * Allow a decimal number that matches a rule against a formula, such as a cell reference
+   * @param rule - Validation rule type
+   * @param formula - Formula giving the value to compare with (e.g., '=$B$1')
+   */
+  allowDecimalNumberFormula(rule: ValidationRule, formula: Formula | string): this {
+    this._native.allowDecimalNumberFormula(rule, formulaText(formula));
+    return this;
+  }
+
+  /**
+   * Allow a decimal number between the results of two formulas
+   * @param min - Formula giving the minimum (inclusive)
+   * @param max - Formula giving the maximum (inclusive)
+   */
+  allowDecimalNumberFormulaBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowDecimalNumberFormula('between', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a decimal number that is not between the results of two formulas
+   * @param min - Formula giving the minimum
+   * @param max - Formula giving the maximum
+   */
+  allowDecimalNumberFormulaNotBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowDecimalNumberFormula('notBetween', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a date that matches a rule
+   * @param rule - Validation rule type
+   * @param date - Date to compare with, from 1900 to 9999; it can have a time of day
+   * @example
+   * new DataValidation().allowDate('greaterThanOrEqual', '2026-01-01');
+   */
+  allowDate(rule: ValidationRule, date: DatetimeValue): this {
+    this._native.allowDate(rule, date);
+    return this;
+  }
+
+  /**
+   * Allow a date between min and max
+   * @param min - Minimum date (inclusive)
+   * @param max - Maximum date (inclusive)
+   */
+  allowDateBetween(min: DatetimeValue, max: DatetimeValue): this {
+    this._native.allowDate('between', min, max);
+    return this;
+  }
+
+  /**
+   * Allow a date that is not between min and max
+   * @param min - Minimum date
+   * @param max - Maximum date
+   */
+  allowDateNotBetween(min: DatetimeValue, max: DatetimeValue): this {
+    this._native.allowDate('notBetween', min, max);
+    return this;
+  }
+
+  /**
+   * Allow a date that matches a rule against a formula, such as a cell reference
+   * @param rule - Validation rule type
+   * @param formula - Formula giving the value to compare with (e.g., '=TODAY()')
+   */
+  allowDateFormula(rule: ValidationRule, formula: Formula | string): this {
+    this._native.allowDateFormula(rule, formulaText(formula));
+    return this;
+  }
+
+  /**
+   * Allow a date between the results of two formulas
+   * @param min - Formula giving the minimum (inclusive)
+   * @param max - Formula giving the maximum (inclusive)
+   */
+  allowDateFormulaBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowDateFormula('between', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a date that is not between the results of two formulas
+   * @param min - Formula giving the minimum
+   * @param max - Formula giving the maximum
+   */
+  allowDateFormulaNotBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowDateFormula('notBetween', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a time of day that matches a rule
+   * @param rule - Validation rule type
+   * @param time - Time to compare with
+   * @example
+   * new DataValidation().allowTimeBetween('09:00', { hour: 17, min: 30 });
+   */
+  allowTime(rule: ValidationRule, time: TimeValue): this {
+    this._native.allowTime(rule, time);
+    return this;
+  }
+
+  /**
+   * Allow a time of day between min and max
+   * @param min - Minimum time (inclusive)
+   * @param max - Maximum time (inclusive)
+   */
+  allowTimeBetween(min: TimeValue, max: TimeValue): this {
+    this._native.allowTime('between', min, max);
+    return this;
+  }
+
+  /**
+   * Allow a time of day that is not between min and max
+   * @param min - Minimum time
+   * @param max - Maximum time
+   */
+  allowTimeNotBetween(min: TimeValue, max: TimeValue): this {
+    this._native.allowTime('notBetween', min, max);
+    return this;
+  }
+
+  /**
+   * Allow a time of day that matches a rule against a formula, such as a cell reference
+   * @param rule - Validation rule type
+   * @param formula - Formula giving the value to compare with (e.g., '=$B$1')
+   */
+  allowTimeFormula(rule: ValidationRule, formula: Formula | string): this {
+    this._native.allowTimeFormula(rule, formulaText(formula));
+    return this;
+  }
+
+  /**
+   * Allow a time of day between the results of two formulas
+   * @param min - Formula giving the minimum (inclusive)
+   * @param max - Formula giving the maximum (inclusive)
+   */
+  allowTimeFormulaBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowTimeFormula('between', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow a time of day that is not between the results of two formulas
+   * @param min - Formula giving the minimum
+   * @param max - Formula giving the maximum
+   */
+  allowTimeFormulaNotBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowTimeFormula('notBetween', formulaText(min), formulaText(max));
     return this;
   }
 
@@ -712,13 +1007,43 @@ export class DataValidation {
   }
 
   /**
+   * Allow text whose length is not between min and max
+   * @param min - Minimum length (a non-negative integer)
+   * @param max - Maximum length (a non-negative integer)
+   */
+  allowTextLengthNotBetween(min: number, max: number): this {
+    this._native.allowTextLengthNotBetween(min, max);
+    return this;
+  }
+
+  /**
    * Allow text whose length matches a rule against a formula, such as a cell
    * reference holding the limit
    * @param rule - Validation rule type
    * @param formula - Formula giving the length (e.g., '=$B$1')
    */
-  allowTextLengthFormula(rule: ValidationRule, formula: string): this {
-    this._native.allowTextLengthFormula(rule, formula);
+  allowTextLengthFormula(rule: ValidationRule, formula: Formula | string): this {
+    this._native.allowTextLengthFormula(rule, formulaText(formula));
+    return this;
+  }
+
+  /**
+   * Allow text whose length is between the results of two formulas
+   * @param min - Formula giving the minimum (inclusive)
+   * @param max - Formula giving the maximum (inclusive)
+   */
+  allowTextLengthFormulaBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowTextLengthFormula('between', formulaText(min), formulaText(max));
+    return this;
+  }
+
+  /**
+   * Allow text whose length is not between the results of two formulas
+   * @param min - Formula giving the minimum
+   * @param max - Formula giving the maximum
+   */
+  allowTextLengthFormulaNotBetween(min: Formula | string, max: Formula | string): this {
+    this._native.allowTextLengthFormula('notBetween', formulaText(min), formulaText(max));
     return this;
   }
 
@@ -735,8 +1060,8 @@ export class DataValidation {
    * Allow list validation from a cell range formula
    * @param formula - Cell range formula (e.g., '=$A$1:$A$10')
    */
-  allowListFormula(formula: string): this {
-    this._native.allowListFormula(formula);
+  allowListFormula(formula: Formula | string): this {
+    this._native.allowListFormula(formulaText(formula));
     return this;
   }
 
@@ -744,8 +1069,8 @@ export class DataValidation {
    * Allow custom formula validation
    * @param formula - Excel formula that returns true/false
    */
-  allowCustom(formula: string): this {
-    this._native.allowCustom(formula);
+  allowCustom(formula: Formula | string): this {
+    this._native.allowCustom(formulaText(formula));
     return this;
   }
 
@@ -835,6 +1160,119 @@ export class DataValidation {
    */
   setErrorStyle(style: ValidationErrorStyle): this {
     this._native.setErrorStyle(style);
+    return this;
+  }
+
+  /**
+   * Apply the validation to several separate ranges. They replace the range given to
+   * {@link Worksheet.addDataValidation}.
+   * @param range - Cells and ranges separated by spaces or commas, with or without `$`,
+   *   such as `'B3:D6 I3:K6'` or `'$B$3:$D$6,$I$3:$K$6'`
+   */
+  setMultiRange(range: string): this {
+    this._native.setMultiRange(range);
+    return this;
+  }
+}
+
+/**
+ * Comparison of a custom filter in a {@link FilterCondition}. The criteria from
+ * `beginsWith` on compare only text, not numbers.
+ */
+export type FilterCriteria =
+  | 'equal'
+  | 'notEqual'
+  | 'greaterThan'
+  | 'greaterThanOrEqual'
+  | 'lessThan'
+  | 'lessThanOrEqual'
+  | 'beginsWith'
+  | 'notBeginsWith'
+  | 'endsWith'
+  | 'notEndsWith'
+  | 'contains'
+  | 'notContains';
+
+/**
+ * Condition for a column of an autofilter, set with {@link Worksheet.filterColumn}
+ *
+ * It is either a list of the values to show, or one or two custom filters such as
+ * "greater than 4000". Excel has no mix of both, so adding one to the other throws. Upper and
+ * lower case are the same, and so are the number 5 and the text `'5'`.
+ *
+ * @example
+ * // Cells with one of the values, and blank cells
+ * const regions = new FilterCondition()
+ *   .addListFilter('East')
+ *   .addListFilter('West')
+ *   .addListBlanksFilter();
+ *
+ * @example
+ * // Numbers from 4000 to 8000
+ * const sales = new FilterCondition()
+ *   .addCustomFilter('greaterThanOrEqual', 4000)
+ *   .addCustomFilter('lessThanOrEqual', 8000);
+ */
+export class FilterCondition {
+  /** Internal native binding */
+  _native: RuscFilterCondition;
+
+  /** Create a filter condition; it needs at least one filter */
+  constructor() {
+    this._native = new RuscFilterCondition();
+  }
+
+  /**
+   * Show the cells with a value, besides those of earlier calls
+   * @param value - Text or number. Excel compares it with the text that a cell displays, so
+   *   use custom filters for numbers with a number format such as `$#,##0`.
+   * @throws If the text is blank, the number isn't finite or there is a custom filter
+   */
+  addListFilter(value: string | number): this {
+    this._native.addListFilter(value);
+    return this;
+  }
+
+  /**
+   * Show blank cells: empty ones and those with only spaces
+   * @throws If there is a custom filter
+   */
+  addListBlanksFilter(): this {
+    this._native.addListBlanksFilter();
+    return this;
+  }
+
+  /**
+   * Show the cells that compare to a value. Two custom filters must both match, unless
+   * {@link FilterCondition.addCustomBooleanOr} is called.
+   *
+   * With `equal`, `notEqual` and the criteria that compare only text, Excel takes `*` for any
+   * characters and `?` for one; `~` before them makes them plain. To show all cells that
+   * aren't blank, use `'notEqual'` with one space, `' '`.
+   *
+   * {@link Worksheet.filterColumn} can't hide rows automatically for `notEqual`, the `not*`
+   * criteria, wildcards, and spaces around the text that a cell begins with, ends with or
+   * contains.
+   * @param criteria - Comparison
+   * @param value - Text or number to compare with
+   * @throws If there are two custom filters already or a list filter, or the value is blank
+   *   text or a number that isn't finite
+   */
+  addCustomFilter(criteria: FilterCriteria, value: string | number): this {
+    this._native.addCustomFilter(criteria, value);
+    return this;
+  }
+
+  /**
+   * Show the cells that match one of two custom filters instead of both
+   * @example
+   * const extremes = new FilterCondition()
+   *   .addCustomFilter('lessThan', 1000)
+   *   .addCustomFilter('greaterThan', 9000)
+   *   .addCustomBooleanOr();
+   */
+  addCustomBooleanOr(): this {
+    this._native.addCustomBooleanOr();
     return this;
   }
 }
@@ -1976,13 +2414,17 @@ export class Image {
 
   /**
    * Add a URL link to the image
-   * @param url - URL to link to
+   * @param url - URL string, or a {@link Url} with a tip; a `Url` with a text throws,
+   *   because images have none
    * @returns this for method chaining
    * @example
    * image.setUrl('https://example.com');
+   *
+   * @example
+   * image.setUrl(new Url('https://example.com').setTip('Open the website'));
    */
-  setUrl(url: string): this {
-    this._native.setUrl(url);
+  setUrl(url: Url | string): this {
+    this._native.setUrl(urlData(url));
     return this;
   }
 }
@@ -2383,16 +2825,7 @@ export class Worksheet {
    * // Using object
    * worksheet.writeDatetime(3, 0, { year: 2023, month: 1, day: 25, hour: 12, min: 30 }, dateFormat);
    */
-  writeDatetime(
-    row: number,
-    col: number,
-    datetime:
-      | Date
-      | number
-      | string
-      | { year: number; month: number; day: number; hour?: number; min?: number; sec?: number },
-    format?: Format,
-  ): this {
+  writeDatetime(row: number, col: number, datetime: DatetimeValue, format?: Format): this {
     // Convenience method that handles multiple input types
     if (datetime instanceof Date) {
       // A Date is a cell value of its own, written with its milliseconds
@@ -3155,11 +3588,15 @@ export class Worksheet {
    * Write a URL/hyperlink to a cell
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
-   * @param url - URL string (http://, https://, file://, or internal:Sheet1!A1)
+   * @param url - URL string (http://, https://, file://, or internal:Sheet1!A1), or a
+   *   {@link Url} with a display text and a tip
    * @param format - Optional format to apply
+   * @example
+   * worksheet.writeUrl(0, 0, 'https://example.com');
+   * worksheet.writeUrl(1, 0, new Url('internal:Totals!A1').setText('Totals').setTip('Go to totals'));
    */
-  writeUrl(row: number, col: number, url: string, format?: Format): this {
-    this._native.writeUrl(row, col, url, format ? format._native : undefined);
+  writeUrl(row: number, col: number, url: Url | string, format?: Format): this {
+    this._native.writeUrl(row, col, urlData(url), format ? format._native : undefined);
     return this;
   }
 
@@ -3167,17 +3604,30 @@ export class Worksheet {
    * Write a URL/hyperlink to a cell with custom display text
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
-   * @param url - URL string
-   * @param text - Display text for the link
+   * @param url - URL string, or a {@link Url} with a tip
+   * @param text - Display text for the link, used instead of the text of a `Url`
    * @param format - Optional format to apply
    */
-  writeUrlWithText(row: number, col: number, url: string, text: string, format?: Format): this {
-    this._native.writeUrlWithText(row, col, url, text, format ? format._native : undefined);
+  writeUrlWithText(
+    row: number,
+    col: number,
+    url: Url | string,
+    text: string,
+    format?: Format,
+  ): this {
+    this._native.writeUrlWithText(
+      row,
+      col,
+      urlData(url),
+      text,
+      format ? format._native : undefined,
+    );
     return this;
   }
 
   /**
-   * Add autofilter dropdown buttons to a range
+   * Add autofilter dropdown buttons to a range. A worksheet has one autofilter: another call
+   * replaces the range and removes the conditions set with {@link Worksheet.filterColumn}.
    * @param firstRow - First row of range (0-indexed, typically header row)
    * @param firstCol - First column of range (0-indexed)
    * @param lastRow - Last row of range (0-indexed)
@@ -3185,6 +3635,63 @@ export class Worksheet {
    */
   autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): this {
     this._native.autofilter(firstRow, firstCol, lastRow, lastCol);
+    return this;
+  }
+
+  /**
+   * Set the filter condition of a column in the range of {@link Worksheet.autofilter}. Rows
+   * have to match the conditions of all columns.
+   *
+   * An Excel file stores the condition and, separately, which rows are hidden: Excel applies
+   * the filter itself only when the user does. Saving therefore hides the rows that don't
+   * match, by comparing the strings and numbers in the column:
+   * - **Other cells never match.** A row with a boolean, a `Date` or a formula in the column is
+   *   hidden by every condition.
+   * - **Text is compared with a number as text**, so a cell with `'n/a'` is shown for "greater
+   *   than 5", while Excel compares only numbers with a number.
+   * - Conditions that would hide the wrong rows throw: `notEqual`, the `not*` criteria,
+   *   wildcards, and spaces around a text that cells begin with, end with or contain.
+   * - In constant and low memory mode the rows are already on disk, so every condition throws.
+   * - Rows hidden by a save stay hidden. After it `filterColumn()`, `autofilter()` and
+   *   `filterAutomaticOff()` throw. If you write a matching value to a hidden row, show the row
+   *   with {@link Worksheet.setRowUnhidden}.
+   *
+   * In the first four cases call {@link Worksheet.filterAutomaticOff} first and hide the rows
+   * yourself.
+   * @param col - Column number (0-indexed) in the autofilter range
+   * @param condition - Values to show or comparisons; the worksheet keeps a copy
+   * @throws If there is no autofilter, the column is outside its range, the condition is empty
+   *   or the rows can't be hidden automatically
+   * @example
+   * worksheet
+   *   .autofilter(0, 0, 50, 3)
+   *   .filterColumn(0, new FilterCondition().addListFilter('East').addListFilter('West'))
+   *   .filterColumn(3, new FilterCondition().addCustomFilter('greaterThan', 4000));
+   */
+  filterColumn(col: number, condition: FilterCondition): this {
+    this._native.filterColumn(col, condition._native);
+    return this;
+  }
+
+  /**
+   * Turn off hiding the rows that don't match the conditions of
+   * {@link Worksheet.filterColumn}, and hide them yourself with
+   * {@link Worksheet.setRowHidden}. It can't be turned on again.
+   *
+   * Any condition can be set after this call, in every memory mode. In constant and low
+   * memory mode hide a row before writing the next one.
+   * @example
+   * worksheet
+   *   .filterAutomaticOff()
+   *   .autofilter(0, 0, orders.length, 1)
+   *   .filterColumn(1, new FilterCondition().addCustomFilter('notEqual', 'paid'));
+   * orders.forEach((order, index) => {
+   *   worksheet.writeRow(index + 1, 0, [order.id, order.status]);
+   *   if (order.status === 'paid') worksheet.setRowHidden(index + 1);
+   * });
+   */
+  filterAutomaticOff(): this {
+    this._native.filterAutomaticOff();
     return this;
   }
 
@@ -6062,6 +6569,7 @@ export {
   RuscNote,
   RuscFormula,
   RuscDataValidation,
+  RuscFilterCondition,
   RuscChart,
   RuscWorkbook,
   RuscWorksheet,
@@ -6095,7 +6603,23 @@ export {
   RuscConditionalFormatText,
   RuscConditionalFormatTop,
 };
-export type { RuscConditionalFormat, RuscFormulaData };
+export type { RuscConditionalFormat, RuscFormulaData, RuscUrlData };
+
+// Cell references, names and widths; documented on the Rust functions in src/utility.rs
+export {
+  cellAutofitWidth,
+  cellRange,
+  cellRangeAbsolute,
+  checkName,
+  checkSheetName,
+  columnNameToNumber,
+  columnNumberToName,
+  quoteSheetName,
+  rowColToCell,
+  rowColToCellAbsolute,
+  worksheetRange,
+  worksheetRangeAbsolute,
+} from './index.js';
 
 // Rust allocator diagnostics; documented on the Rust functions in src/lib.rs
 export { rustMemoryResetPeak, rustMemoryStats } from './index.js';

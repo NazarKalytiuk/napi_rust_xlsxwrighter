@@ -10,6 +10,7 @@ import {
   Format,
   Formula,
   RichText,
+  Url,
   Workbook,
   rustMemoryResetPeak,
   rustMemoryStats,
@@ -402,6 +403,14 @@ describe('Values created per row', () => {
       },
     ],
     ['Formula', (worksheet, row) => worksheet.writeFormula(row, 0, new Formula(`=B${row + 1}*2`))],
+    [
+      'Url',
+      // One cell: `rust_xlsxwriter` keeps the links of all cells in memory in every mode.
+      (worksheet, row) => {
+        const url = new Url('https://example.com').setText(`Row ${row}`).setTip('Tip');
+        worksheet.writeUrl(0, 0, url);
+      },
+    ],
   ])('a %s per row retains no Rust memory in a synchronous loop', (_name, writeRow) => {
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheetWithConstantMemory('Data');

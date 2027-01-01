@@ -17,7 +17,7 @@
 
 ## Допоміжні функції (`utility`)
 
-- [ ] **MISSING / added** `rust_xlsxwriter::utility::check_name#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::utility::check_name#function -->
+- [x] **FULL / added** `rust_xlsxwriter::utility::check_name#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::utility::check_name#function -->
 
 ## Workbook (`workbook`)
 

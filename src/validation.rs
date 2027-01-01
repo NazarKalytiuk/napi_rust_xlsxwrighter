@@ -1,8 +1,13 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{DataValidation, DataValidationErrorStyle, DataValidationRule, Formula};
+use rust_xlsxwriter::{
+    DataValidation, DataValidationErrorStyle, DataValidationRule, Formula, IntoDataValidationValue,
+};
 
-use crate::utils::parse_validation_rule;
+use crate::datetime::{datetime_from_js, time_from_js};
+use crate::utils::{
+    check_formula, invalid_arg, parse_multi_range, parse_validation_rule, whole_number,
+};
 
 #[napi]
 pub struct RuscDataValidation {
@@ -43,6 +48,31 @@ impl RuscDataValidation {
         Ok(())
     }
 
+    /// Allow whole numbers that are not between two values
+    #[napi]
+    pub fn allow_whole_number_not_between(&mut self, min: f64, max: f64) -> Result<()> {
+        let rule = DataValidationRule::NotBetween(
+            whole_value("The minimum", min)?,
+            whole_value("The maximum", max)?,
+        );
+        self.validation = self.validation.clone().allow_whole_number(rule);
+        Ok(())
+    }
+
+    /// Allow whole numbers that match a rule against a formula. The rules 'between'
+    /// and 'notBetween' have a second formula, the maximum.
+    #[napi]
+    pub fn allow_whole_number_formula(
+        &mut self,
+        rule: String,
+        formula: String,
+        maximum: Option<String>,
+    ) -> Result<()> {
+        let rule = parse_formula_rule(&rule, formula, maximum)?;
+        self.validation = self.validation.clone().allow_whole_number_formula(rule);
+        Ok(())
+    }
+
     /// Allow decimal number validation
     #[napi]
     pub fn allow_decimal_number(&mut self, rule: String, value: f64) -> Result<()> {
@@ -58,6 +88,95 @@ impl RuscDataValidation {
             .validation
             .clone()
             .allow_decimal_number(DataValidationRule::Between(min, max));
+        Ok(())
+    }
+
+    /// Allow decimal numbers that are not between two values
+    #[napi]
+    pub fn allow_decimal_number_not_between(&mut self, min: f64, max: f64) -> Result<()> {
+        let rule = DataValidationRule::NotBetween(
+            finite_value("The minimum", min)?,
+            finite_value("The maximum", max)?,
+        );
+        self.validation = self.validation.clone().allow_decimal_number(rule);
+        Ok(())
+    }
+
+    /// Allow decimal numbers that match a rule against a formula. The rules
+    /// 'between' and 'notBetween' have a second formula, the maximum.
+    #[napi]
+    pub fn allow_decimal_number_formula(
+        &mut self,
+        rule: String,
+        formula: String,
+        maximum: Option<String>,
+    ) -> Result<()> {
+        let rule = parse_formula_rule(&rule, formula, maximum)?;
+        self.validation = self.validation.clone().allow_decimal_number_formula(rule);
+        Ok(())
+    }
+
+    /// Allow dates that match a rule: a `Date` read as UTC, a Unix timestamp in
+    /// seconds, an ISO 8601 string or the parts of a date. The rules 'between' and
+    /// 'notBetween' have a second date, the maximum.
+    #[napi]
+    pub fn allow_date(
+        &mut self,
+        rule: String,
+        #[napi(ts_arg_type = "Date | number | string | RuscDatetimeParts")] date: Unknown,
+        #[napi(ts_arg_type = "Date | number | string | RuscDatetimeParts")] maximum: Option<
+            Unknown,
+        >,
+    ) -> Result<()> {
+        let parse = |date: &Unknown| datetime_from_js("validation date", date);
+        let maximum = maximum.as_ref().map(parse).transpose()?;
+        let rule = parse_rule(&rule, parse(&date)?, maximum)?;
+        self.validation = self.validation.clone().allow_date(rule);
+        Ok(())
+    }
+
+    /// Allow dates that match a rule against a formula. The rules 'between' and
+    /// 'notBetween' have a second formula, the maximum.
+    #[napi]
+    pub fn allow_date_formula(
+        &mut self,
+        rule: String,
+        formula: String,
+        maximum: Option<String>,
+    ) -> Result<()> {
+        let rule = parse_formula_rule(&rule, formula, maximum)?;
+        self.validation = self.validation.clone().allow_date_formula(rule);
+        Ok(())
+    }
+
+    /// Allow times of day that match a rule: a string such as '09:30' or the parts
+    /// of a time. The rules 'between' and 'notBetween' have a second time, the
+    /// maximum.
+    #[napi]
+    pub fn allow_time(
+        &mut self,
+        rule: String,
+        #[napi(ts_arg_type = "string | RuscTimeParts")] time: Unknown,
+        #[napi(ts_arg_type = "string | RuscTimeParts")] maximum: Option<Unknown>,
+    ) -> Result<()> {
+        let parse = |time: &Unknown| time_from_js("validation time", time);
+        let maximum = maximum.as_ref().map(parse).transpose()?;
+        let rule = parse_rule(&rule, parse(&time)?, maximum)?;
+        self.validation = self.validation.clone().allow_time(rule);
+        Ok(())
+    }
+
+    /// Allow times that match a rule against a formula. The rules 'between' and
+    /// 'notBetween' have a second formula, the maximum.
+    #[napi]
+    pub fn allow_time_formula(
+        &mut self,
+        rule: String,
+        formula: String,
+        maximum: Option<String>,
+    ) -> Result<()> {
+        let rule = parse_formula_rule(&rule, formula, maximum)?;
+        self.validation = self.validation.clone().allow_time_formula(rule);
         Ok(())
     }
 
@@ -80,11 +199,33 @@ impl RuscDataValidation {
         Ok(())
     }
 
-    /// Allow text whose length matches a rule against a formula, e.g. a cell reference
+    /// Allow text whose length is not between two lengths
     #[napi]
-    pub fn allow_text_length_formula(&mut self, rule: String, formula: String) -> Result<()> {
-        let rule_enum = parse_validation_rule(&rule, Formula::new(formula))?;
-        self.validation = self.validation.clone().allow_text_length_formula(rule_enum);
+    pub fn allow_text_length_not_between(&mut self, min: f64, max: f64) -> Result<()> {
+        let rule = DataValidationRule::NotBetween(
+            text_length("Minimum text length", min)?,
+            text_length("Maximum text length", max)?,
+        );
+        self.validation = self.validation.clone().allow_text_length(rule);
+        Ok(())
+    }
+
+    /// Allow text whose length matches a rule against a formula, e.g. a cell
+    /// reference. The rules 'between' and 'notBetween' have a second formula, the
+    /// maximum.
+    #[napi]
+    pub fn allow_text_length_formula(
+        &mut self,
+        rule: String,
+        formula: String,
+        maximum: Option<String>,
+    ) -> Result<()> {
+        let rule = match maximum {
+            // This form has always taken an empty formula.
+            None => parse_rule(&rule, Formula::new(formula), None)?,
+            maximum => parse_formula_rule(&rule, formula, maximum)?,
+        };
+        self.validation = self.validation.clone().allow_text_length_formula(rule);
         Ok(())
     }
 
@@ -263,10 +404,69 @@ impl RuscDataValidation {
         Ok(())
     }
 
+    /// Apply the validation to several ranges, such as "B3:D6 I3:K6" or
+    /// "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+    #[napi]
+    pub fn set_multi_range(&mut self, range: String) -> Result<()> {
+        let range = parse_multi_range(&range)?;
+        self.validation = self.validation.clone().set_multi_range(range);
+        Ok(())
+    }
+
     /// Get the internal DataValidation object
     pub(crate) fn get_validation(&self) -> &DataValidation {
         &self.validation
     }
+}
+
+/// Parses a `ValidationRule` of the JavaScript API, or 'between' or 'notBetween'
+/// with a maximum.
+fn parse_rule<T: IntoDataValidationValue>(
+    rule: &str,
+    value: T,
+    maximum: Option<T>,
+) -> Result<DataValidationRule<T>> {
+    match (rule, maximum) {
+        ("between", Some(maximum)) => Ok(DataValidationRule::Between(value, maximum)),
+        ("notBetween", Some(maximum)) => Ok(DataValidationRule::NotBetween(value, maximum)),
+        ("between" | "notBetween", None) => Err(invalid_arg(format!(
+            "Invalid validation rule: {rule} needs a minimum and a maximum"
+        ))),
+        (_, maximum) => {
+            let parsed = parse_validation_rule(rule, value)?;
+            if maximum.is_some() {
+                return Err(invalid_arg(format!(
+                    "The validation rule '{rule}' has one value"
+                )));
+            }
+            Ok(parsed)
+        }
+    }
+}
+
+fn parse_formula_rule(
+    rule: &str,
+    formula: String,
+    maximum: Option<String>,
+) -> Result<DataValidationRule<Formula>> {
+    let parse = |formula| check_formula("a data validation", formula).map(Formula::new);
+    parse_rule(rule, parse(formula)?, maximum.map(parse).transpose()?)
+}
+
+/// Converts a JavaScript number to the integer type `rust_xlsxwriter` has for
+/// whole number rules. `name` names the value in errors.
+fn whole_value(name: &str, value: f64) -> Result<i32> {
+    whole_number(name, value, f64::from(i32::MIN), f64::from(i32::MAX)).map(|value| value as i32)
+}
+
+/// Checks a number for a decimal rule. `name` names the value in errors.
+fn finite_value(name: &str, value: f64) -> Result<f64> {
+    if !value.is_finite() {
+        return Err(invalid_arg(format!(
+            "{name} must be a finite number, got {value}"
+        )));
+    }
+    Ok(value)
 }
 
 /// Converts a JavaScript number to a text length, which Excel stores as a

@@ -281,13 +281,13 @@ impl RuscWorkbook {
     /// Save the workbook to a file
     #[napi]
     pub fn save(&self, filename: String) -> Result<()> {
-        save_to_file(&mut *self.workbook.lock()?, &filename)
+        save_to_file(&mut *self.workbook.lock_to_save()?, &filename)
     }
 
     /// Save the workbook to a buffer
     #[napi]
     pub fn save_to_buffer(&self) -> Result<Buffer> {
-        save_to_vec(&mut *self.workbook.lock()?).map(Buffer::from)
+        save_to_vec(&mut *self.workbook.lock_to_save()?).map(Buffer::from)
     }
 
     /// Save the workbook to a file on a worker thread. Until the promise

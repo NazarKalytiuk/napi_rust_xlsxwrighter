@@ -4,50 +4,50 @@
 
 > Pinned baseline: `rust_xlsxwriter 0.107.0`; **14 grouped capabilities**, **14 canonical symbol rows**.
 
-- Grouped: **0 full · 0 partial · 12 missing · 2 N/A**.
-- Symbol rows: **0 full · 0 partial · 12 missing · 2 N/A**.
+- Grouped: **12 full · 0 partial · 0 missing · 2 N/A**.
+- Symbol rows: **12 full · 0 partial · 0 missing · 2 N/A**.
 - `[x] FULL`; `[ ] PARTIAL`; `[ ] MISSING`; plain `N/A` is outside the compiled/runtime denominator.
 - Before marking `FULL`, satisfy the [shared definition of done](../rust-xlsxwriter-coverage-checklist.md#definition-of-done).
 
 ## `cell_autofit_width`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::cell_autofit_width#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::cell_autofit_width#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_autofit_width#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::cell_autofit_width#function` — → `cellAutofitWidth::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:211`, `tests/utility.test.mjs:217` <!-- coverage-capability:rust_xlsxwriter::utility::cell_autofit_width#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_autofit_width#function -->
 
 ## `cell_range`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::cell_range#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::cell_range#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_range#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::cell_range#function` — → `cellRange::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:45`, `tests/utility.test.mjs:73`, `tests/utility.test.mjs:84` <!-- coverage-capability:rust_xlsxwriter::utility::cell_range#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_range#function -->
 
 ## `cell_range_absolute`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::cell_range_absolute#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::cell_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_range_absolute#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::cell_range_absolute#function` — → `cellRangeAbsolute::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:46`, `tests/utility.test.mjs:74`, `tests/utility.test.mjs:85` <!-- coverage-capability:rust_xlsxwriter::utility::cell_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::cell_range_absolute#function -->
 
 ## `check_name`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::check_name#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::check_name#function --><!-- coverage-row:rust_xlsxwriter::utility::check_name#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::check_name#function` — → `checkName::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:176`, `tests/utility.test.mjs:191` <!-- coverage-capability:rust_xlsxwriter::utility::check_name#function --><!-- coverage-row:rust_xlsxwriter::utility::check_name#function -->
 
 ## `check_sheet_name`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::check_sheet_name#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::check_sheet_name#function --><!-- coverage-row:rust_xlsxwriter::utility::check_sheet_name#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::check_sheet_name#function` — → `checkSheetName::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:152`, `tests/utility.test.mjs:166` <!-- coverage-capability:rust_xlsxwriter::utility::check_sheet_name#function --><!-- coverage-row:rust_xlsxwriter::utility::check_sheet_name#function -->
 
 ## `column_name_to_number`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::column_name_to_number#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::column_name_to_number#function --><!-- coverage-row:rust_xlsxwriter::utility::column_name_to_number#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::column_name_to_number#function` — → `columnNameToNumber::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:111`, `tests/utility.test.mjs:112`, `tests/utility.test.mjs:118` <!-- coverage-capability:rust_xlsxwriter::utility::column_name_to_number#function --><!-- coverage-row:rust_xlsxwriter::utility::column_name_to_number#function -->
 
 ## `column_number_to_name`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::column_number_to_name#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::column_number_to_name#function --><!-- coverage-row:rust_xlsxwriter::utility::column_number_to_name#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::column_number_to_name#function` — → `columnNumberToName::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:86`, `tests/utility.test.mjs:110` <!-- coverage-capability:rust_xlsxwriter::utility::column_number_to_name#function --><!-- coverage-row:rust_xlsxwriter::utility::column_number_to_name#function -->
 
 ## `quote_sheet_name`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::quote_sheet_name#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::quote_sheet_name#function --><!-- coverage-row:rust_xlsxwriter::utility::quote_sheet_name#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::quote_sheet_name#function` — → `quoteSheetName::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:138`, `tests/utility.test.mjs:153`, `tests/utility.test.mjs:160` <!-- coverage-capability:rust_xlsxwriter::utility::quote_sheet_name#function --><!-- coverage-row:rust_xlsxwriter::utility::quote_sheet_name#function -->
 
 ## `row_col_to_cell`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::row_col_to_cell#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::row_col_to_cell#function --><!-- coverage-row:rust_xlsxwriter::utility::row_col_to_cell#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::row_col_to_cell#function` — → `rowColToCell::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:36`, `tests/utility.test.mjs:71`, `tests/utility.test.mjs:82` <!-- coverage-capability:rust_xlsxwriter::utility::row_col_to_cell#function --><!-- coverage-row:rust_xlsxwriter::utility::row_col_to_cell#function -->
 
 ## `row_col_to_cell_absolute`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::row_col_to_cell_absolute#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::row_col_to_cell_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::row_col_to_cell_absolute#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::row_col_to_cell_absolute#function` — → `rowColToCellAbsolute::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:37`, `tests/utility.test.mjs:72`, `tests/utility.test.mjs:83` <!-- coverage-capability:rust_xlsxwriter::utility::row_col_to_cell_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::row_col_to_cell_absolute#function -->
 
 ## `serialize_datetime_to_excel`
 
@@ -59,8 +59,8 @@
 
 ## `worksheet_range`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::worksheet_range#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range#function` — → `worksheetRange::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:47`, `tests/utility.test.mjs:52`, `tests/utility.test.mjs:75` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range#function -->
 
 ## `worksheet_range_absolute`
 
-- [ ] **MISSING** `rust_xlsxwriter::utility::worksheet_range_absolute#function` — evidence: `runtime` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range_absolute#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range_absolute#function` — → `worksheetRangeAbsolute::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:48`, `tests/utility.test.mjs:53`, `tests/utility.test.mjs:59` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range_absolute#function -->

@@ -17,6 +17,7 @@ use crate::conditional_format::{
     parse_text_rule, parse_top_rule,
 };
 use crate::datetime::{DateTimeFormats, from_js_time, from_timestamp};
+use crate::filter::RuscFilterCondition;
 use crate::format::RuscFormat;
 use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
 use crate::header_footer::{HeaderFooter, Section};
@@ -28,6 +29,7 @@ use crate::shape::RuscShape;
 use crate::shared::SharedWorkbook;
 use crate::sparkline::RuscSparkline;
 use crate::table::RuscTable;
+use crate::url::{RuscUrlData, to_url};
 use crate::utils::{parse_color, parse_ignore_error, parse_rgb_color};
 use crate::validation::RuscDataValidation;
 
@@ -43,6 +45,11 @@ pub struct RuscWorksheet {
     freeze_cell: Cell<(u32, u16)>,
     header: RefCell<HeaderFooter>,
     footer: RefCell<HeaderFooter>,
+    /// Whether `filterAutomaticOff()` was called.
+    filter_automatic_off: Cell<bool>,
+    /// The number of saves before the first filter condition that hides rows
+    /// automatically was set; `None` without such a condition.
+    hides_rows_after_saves: Cell<Option<u32>>,
 }
 
 impl RuscWorksheet {
@@ -58,6 +65,8 @@ impl RuscWorksheet {
             freeze_cell: Cell::new((0, 0)),
             header: RefCell::new(HeaderFooter::new("header")),
             footer: RefCell::new(HeaderFooter::new("footer")),
+            filter_automatic_off: Cell::new(false),
+            hides_rows_after_saves: Cell::new(None),
         }
     }
 }
@@ -1432,72 +1441,28 @@ impl RuscWorksheet {
         &self,
         row: u32,
         col: u16,
-        url: String,
+        url: Either<String, RuscUrlData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let url_obj = Url::new(&url);
-
-        if let Some(fmt) = format {
-            let f = fmt.to_format();
-            ws.write_url_with_format(row, col, &url_obj, &f)
-        } else {
-            ws.write_url(row, col, &url_obj)
-        }
-        .map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to write URL: {}", e),
-            )
-        })?;
-
-        Ok(())
+        self.write_link(row, col, &to_url(url.into())?, format)
     }
 
-    /// Write a URL to a cell with custom display text
+    /// Write a URL to a cell with custom display text, which replaces the text
+    /// of the URL if it has one
     #[napi]
     pub fn write_url_with_text(
         &self,
         row: u32,
         col: u16,
-        url: String,
+        url: Either<String, RuscUrlData>,
         text: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let url_obj = Url::new(&url).set_text(&text);
-
-        if let Some(fmt) = format {
-            let f = fmt.to_format();
-            ws.write_url_with_format(row, col, &url_obj, &f)
-        } else {
-            ws.write_url(row, col, &url_obj)
-        }
-        .map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to write URL: {}", e),
-            )
-        })?;
-
-        Ok(())
+        self.write_link(row, col, &to_url(url.into())?.set_text(text), format)
     }
 
-    /// Set autofilter on a range
+    /// Set autofilter on a range. It replaces an earlier range and removes its
+    /// filter conditions.
     #[napi]
     pub fn autofilter(
         &self,
@@ -1506,22 +1471,52 @@ impl RuscWorksheet {
         last_row: u32,
         last_col: u16,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
+        self.check_filters_hid_no_rows()?;
+        self.with_worksheet(|ws| {
+            ws.autofilter(first_row, first_col, last_row, last_col)
+                .or_js_error("set autofilter")
         })?;
+        self.hides_rows_after_saves.set(None);
+        Ok(())
+    }
 
-        ws.autofilter(first_row, first_col, last_row, last_col)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to set autofilter: {}", e),
-                )
-            })?;
+    /// Set the filter condition of a column in the autofilter range. Saving hides
+    /// the rows that don't match, unless `filterAutomaticOff()` was called, which
+    /// constant and low memory mode need.
+    #[napi]
+    pub fn filter_column(&self, col: u16, condition: &RuscFilterCondition) -> Result<()> {
+        let automatic = !self.filter_automatic_off.get();
+        // `rust_xlsxwriter` hides rows on saving, by the data it has in memory.
+        if automatic && self.writes_rows_to_disk {
+            return Err(Error::new(
+                Status::GenericFailure,
+                "Filters can't hide rows that are already written to disk in constant or low memory mode: call filterAutomaticOff() first and hide each row that doesn't match with setRowHidden() before writing it",
+            ));
+        }
+        self.check_filters_hid_no_rows()?;
+        let condition = condition.complete(automatic)?;
+        self.with_worksheet(|ws| {
+            ws.filter_column(col, condition)
+                .or_js_error("filter column")
+        })?;
+        if automatic && self.hides_rows_after_saves.get().is_none() {
+            self.hides_rows_after_saves
+                .set(Some(self.workbook.save_count()));
+        }
+        Ok(())
+    }
 
+    /// Leave it to the caller to hide the rows that don't match the filter
+    /// conditions
+    #[napi]
+    pub fn filter_automatic_off(&self) -> Result<()> {
+        self.check_filters_hid_no_rows()?;
+        self.with_worksheet(|ws| {
+            ws.filter_automatic_off();
+            Ok(())
+        })?;
+        self.filter_automatic_off.set(true);
+        self.hides_rows_after_saves.set(None);
         Ok(())
     }
 
@@ -2940,6 +2935,29 @@ impl RuscWorksheet {
 }
 
 impl RuscWorksheet {
+    /// Writes a URL, with the cell format when one is given.
+    fn write_link(&self, row: u32, col: u16, url: &Url, format: Option<&RuscFormat>) -> Result<()> {
+        self.with_worksheet(|ws| {
+            match format {
+                Some(format) => ws.write_url_with_format(row, col, url, &format.to_format()),
+                None => ws.write_url(row, col, url),
+            }
+            .or_js_error("write URL")
+        })
+    }
+
+    /// Fails if a save has hidden rows for the filters of this worksheet.
+    /// `rust_xlsxwriter` doesn't show them again when the filters change.
+    fn check_filters_hid_no_rows(&self) -> Result<()> {
+        match self.hides_rows_after_saves.get() {
+            Some(saves) if self.workbook.save_count() > saves => Err(Error::new(
+                Status::GenericFailure,
+                "The filters can't be changed after saving: the rows hidden by the earlier filters would stay hidden",
+            )),
+            _ => Ok(()),
+        }
+    }
+
     /// Writes a rich string, with the cell format when one is given.
     fn write_rich_text(
         &self,

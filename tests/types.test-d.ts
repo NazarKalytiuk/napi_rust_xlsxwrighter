@@ -10,6 +10,7 @@ import {
   ConditionalFormatDataBar,
   type ConditionalFormatIconSet,
   DataValidation,
+  FilterCondition,
   Format,
   Formula,
   type HeaderImagePosition,
@@ -24,9 +25,16 @@ import {
   ShapeSolidFill,
   ShapeText,
   type UnprotectRangeOptions,
+  Url,
   Workbook,
   Worksheet,
+  cellAutofitWidth,
+  checkName,
+  checkSheetName,
+  columnNameToNumber,
+  rowColToCell,
   rustMemoryStats,
+  worksheetRangeAbsolute,
 } from '@nazarkalytiuk/rusc-xlsx';
 
 const format = new Format();
@@ -174,3 +182,43 @@ worksheet.write(0, 0, []);
 // A missing value leaves the cell empty.
 worksheet.write(0, 0, null);
 worksheet.write(0, 0, undefined, format);
+
+// Filter conditions chain, and the criteria are a closed set.
+const filter = new FilterCondition().addCustomFilter('greaterThan', 5).addCustomBooleanOr();
+expectTypeOf(filter).toEqualTypeOf<FilterCondition>();
+expectTypeOf(new FilterCondition().addListFilter('a').addListBlanksFilter()).toEqualTypeOf(filter);
+expectTypeOf(worksheet.filterColumn).toBeCallableWith(0, filter);
+// @ts-expect-error -- two conditions make a range
+filter.addCustomFilter('between', 5);
+// @ts-expect-error -- cells can't be filtered by a boolean
+filter.addListFilter(true);
+
+// Dates take the forms of `writeDatetime`; times have no date.
+const validation = new DataValidation();
+expectTypeOf(validation.allowDate('equal', new Date())).toEqualTypeOf<DataValidation>();
+expectTypeOf(validation.allowDateBetween)
+  .parameter(0)
+  .toEqualTypeOf<Parameters<Worksheet['writeDatetime']>[2]>();
+expectTypeOf(validation.allowTimeBetween).toBeCallableWith('09:00', { hour: 17, min: 30 });
+expectTypeOf(validation.allowDateFormula).toBeCallableWith('lessThan', new Formula('=TODAY()'));
+// @ts-expect-error -- a Date isn't a time of day
+validation.allowTime('equal', new Date());
+// @ts-expect-error -- two values have methods of their own
+validation.allowDate('between', '2026-01-01');
+
+// Links take a Url or a string, and cell values don't.
+const url = new Url('https://example.com').setText('Example').setTip('Website');
+expectTypeOf(url).toEqualTypeOf<Url>();
+expectTypeOf(worksheet.writeUrl).toBeCallableWith(0, 0, url);
+expectTypeOf(worksheet.writeUrl).toBeCallableWith(0, 0, 'https://example.com', format);
+expectTypeOf(worksheet.writeUrlWithText).toBeCallableWith(0, 0, url, 'text');
+expectTypeOf<Image['setUrl']>().toBeCallableWith(url);
+expectTypeOf(url).not.toExtend<CellValue>();
+
+// Utility functions; the checks return nothing.
+expectTypeOf(rowColToCell(0, 0)).toEqualTypeOf<string>();
+expectTypeOf(worksheetRangeAbsolute('Sheet1', 0, 0, 1, 1)).toEqualTypeOf<string>();
+expectTypeOf(columnNameToNumber('A')).toEqualTypeOf<number>();
+expectTypeOf(cellAutofitWidth('text')).toEqualTypeOf<number>();
+expectTypeOf(checkName).returns.toEqualTypeOf<void>();
+expectTypeOf(checkSheetName).returns.toEqualTypeOf<void>();

@@ -191,7 +191,7 @@ const worksheet = workbook.addWorksheetWithConstantMemory('Large');
 
 - **Use when**: Millions of rows with memory constraints
 - **Memory**: Constant ~0.02 MB (regardless of size!)
-- **Limitations**: Sequential row writing only, no tables; group rows before writing them. To write columns, use one `writeColumnMatrix()` call instead of several `writeColumn()` calls. `setFormulaResult()` throws: use `Formula.setResult()`
+- **Limitations**: Sequential row writing only, no tables; group rows before writing them. To write columns, use one `writeColumnMatrix()` call instead of several `writeColumn()` calls. `setFormulaResult()` throws: use `Formula.setResult()`. `filterColumn()` throws unless you hide the rows yourself (see [Filters](#filters))
 
 > **Important:** For large exports, use `save(filename)` or `await saveToStream(writable)` instead of `saveToBuffer()`. `saveToStream()` is temp-file-backed: it saves to the operating system's temporary directory, pipes the file into the writable, waits for completion, and removes the temporary file. It avoids buffering the entire XLSX file in JavaScript memory, but it does use temporary disk I/O.
 
@@ -218,7 +218,7 @@ const worksheet = workbook.addWorksheetWithLowMemory('Sales');
 - **Use when**: Large datasets with repeated strings
 - **Memory**: Scales with unique strings
 - **Best for**: Categorical data, status fields, repeated names
-- **Limitations**: Sequential row writing only; group rows before writing them. Columns and formula results are written as in constant memory mode
+- **Limitations**: Sequential row writing only; group rows before writing them. Columns, formula results and filters work as in constant memory mode
 
 ## TypeScript Support
 
@@ -284,9 +284,10 @@ worksheet
 - **Images**: `insertImage()`, `insertImageWithOffset()`, `insertImageFitToCell()` and `insertImageFitToCellCentered()` place an image over the cells, `embedImage()` in a cell (Excel 365), `insertBackgroundImage()` behind the sheet, `setHeaderImage()` and `setFooterImage()` on printed pages (see [Images](#images))
 - **Conditional Formatting**: `addConditionalFormat()` for conditional formats of any type, and 13 short forms such as `addConditionalFormatCell()` (see [Conditional formats](#conditional-formats))
 - **Page Setup**: 29 methods for printing, margins, headers, page breaks (`setPageBreaks()`, `setVerticalPageBreaks()`), page order (`setPageOrder()`), etc.
-- **View**: `autofilter()`, `setFreezePanes()`, `setFreezePanesTopCell()`, `setZoom()`, `setViewNormal()`, `setViewPageLayout()`, `setViewPageBreakPreview()`, `setRightToLeft()`, `setScreenGridlines()`, `setHiddenZeroes()`
+- **Filters**: `autofilter()`, `filterColumn()`, `filterAutomaticOff()` (see [Filters](#filters))
+- **View**: `setFreezePanes()`, `setFreezePanesTopCell()`, `setZoom()`, `setViewNormal()`, `setViewPageLayout()`, `setViewPageBreakPreview()`, `setRightToLeft()`, `setScreenGridlines()`, `setHiddenZeroes()`
 - **Tabs**: `setTabColor()`, `setActive()`, `setSelected()`, `setFirstTab()`, `setHidden()`, `setVeryHidden()`
-- **Hyperlinks**: `writeUrl()`
+- **Hyperlinks**: `writeUrl()` and `writeUrlWithText()` take a string or a `Url` with a text and a tip
 - **Warnings**: `ignoreError()`, `ignoreErrorRange()` turn off Excel warnings such as "number stored as text"
 - **Protection**: `protect()`, `protectWithPassword()`, `unprotectRange()`
 - **Compatibility**: `setVbaName()`, `useX14Extensions()`
@@ -336,6 +337,36 @@ worksheet
 - Limits of scales, data bars and icons have a type: `'number'`, `'percent'`, `'percentile'` or `'formula'`. Excel needs absolute references in them, such as `=$B$1`.
 - `setStopIfTrue()` exists only for rules with a format: Excel doesn't have it for color scales, data bars and icon sets.
 
+#### Filters
+```javascript
+worksheet
+  .autofilter(0, 0, 50, 3)
+  .filterColumn(0, new FilterCondition().addListFilter('East').addListBlanksFilter())
+  .filterColumn(3, new FilterCondition().addCustomFilter('greaterThan', 4000));
+```
+
+A file stores the conditions and, separately, which rows are hidden. Saving hides the rows that don't match by comparing the strings and numbers in the column, with these limits:
+
+- A row with a boolean, a `Date` or a formula in the column is hidden by every condition.
+- Text is compared with a number as text, so `'n/a'` is shown for "greater than 5". Excel compares only numbers with a number.
+- `filterColumn()` throws for conditions that would hide the wrong rows: `notEqual`, `notBeginsWith`, `notEndsWith`, `notContains`, wildcards (`*`, `?`, `~`) and spaces around the text that cells begin with, end with or contain.
+- In constant and low memory mode the rows are already on disk, so `filterColumn()` throws.
+
+In all these cases, call `filterAutomaticOff()` first and hide the rows yourself:
+
+```javascript
+worksheet
+  .filterAutomaticOff()
+  .autofilter(0, 0, orders.length, 1)
+  .filterColumn(1, new FilterCondition().addCustomFilter('notEqual', 'paid'));
+orders.forEach((order, index) => {
+  worksheet.writeRow(index + 1, 0, [order.id, order.status]);
+  if (order.status === 'paid') worksheet.setRowHidden(index + 1);
+});
+```
+
+Rows hidden by a save stay hidden, so the filters of a worksheet can't be changed after it.
+
 ### Format (40 methods)
 - **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
 - **Alignment**: `setAlign()`, `setVerticalAlign()`, `setRotation()`, `setIndent()`, `setTextWrap()`, `setShrink()`
@@ -350,7 +381,9 @@ worksheet
 - **Image**: Load from a path or with `Image.fromBuffer()`; scaling, positioning, alt text, URLs; `width()`, `height()`, `widthDpi()` and `heightDpi()` of the file
 - **Table**: Custom columns, total rows, alternative text, 60 styles
 - **Sparkline**: 3 types, markers, colors, 36 styles
-- **DataValidation**: Lists, whole and decimal numbers, text length (`allowTextLength()`, `allowTextLengthBetween()`, `allowTextLengthFormula()`), custom formulas, with messages
+- **DataValidation**: Lists, custom formulas, whole and decimal numbers, dates, times and text lengths, with messages and `setMultiRange()`. Each of the last five has the same methods, e.g. `allowDate()`, `allowDateBetween()`, `allowDateNotBetween()`, `allowDateFormula()`, `allowDateFormulaBetween()` and `allowDateFormulaNotBetween()`. Dates take the forms of `writeDatetime()`, times are `'09:30'` or `{ hour: 9, min: 30 }`
+- **FilterCondition**: list values and blanks, or one or two custom filters with 12 criteria
+- **Url**: a link with `setText()` and `setTip()`, for `writeUrl()`, `writeUrlWithText()` and `Image.setUrl()` (an image has no text)
 - **ConditionalFormatCell** / **Text** / **Top** / **Average** / **Date** / **Formula** / **Blank** / **Error** / **Duplicate**: rules that apply a `Format`, with `setRule()` or `invert()`, `setMultiRange()` and `setStopIfTrue()`
 - **ConditionalFormat2ColorScale** / **ConditionalFormat3ColorScale**: limits and colors
 - **ConditionalFormatDataBar**: limits, fill, border, negative and axis colors, direction, axis position, bars without values
@@ -366,6 +399,19 @@ worksheet
 - **ShapeSolidFill** / **ShapePatternFill** / **ShapeLine**: colors (named, `#RRGGBB`, `theme:<color>:<shade>`), transparency, 48 patterns, line width and 8 dash types
 - **ShapeFont**: name, size, bold, italic, underline, strikethrough, color
 - **ShapeText**: horizontal and vertical alignment, text direction (`rotate90`, `rotate270`, `stacked`, ...)
+
+### Utility Functions
+- **References**: `rowColToCell()`, `cellRange()` and `worksheetRange()`, and the same with `$`: `rowColToCellAbsolute()`, `cellRangeAbsolute()` and `worksheetRangeAbsolute()`
+- **Columns**: `columnNumberToName()`, `columnNameToNumber()`
+- **Names**: `quoteSheetName()`; `checkSheetName()` and `checkName()` (defined names and tables) return nothing for a valid name and throw with the reason for an invalid one
+- **Width**: `cellAutofitWidth()` in pixels, for `setColumnAutofitWidth()`
+
+```javascript
+const sales = worksheetRangeAbsolute('Sales 2026', 1, 1, 12, 1); // 'Sales 2026'!$B$2:$B$13
+chart.addSeries({ values: sales });
+```
+
+Rows and columns outside Excel's limits throw.
 
 ## Examples
 

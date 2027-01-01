@@ -18,6 +18,7 @@ import {
   ConditionalFormatIconSet,
   DataValidation,
   DocProperties,
+  FilterCondition,
   Format,
   Formula,
   Image,
@@ -32,8 +33,13 @@ import {
   Sparkline,
   Table,
   TableColumn,
+  Url,
   Workbook,
+  cellRange,
+  checkSheetName,
+  columnNameToNumber,
   rustMemoryStats,
+  worksheetRangeAbsolute,
 } from '../../wrapper.browser.mjs';
 import imageUrl from '../test-image.png?url';
 
@@ -48,6 +54,42 @@ describe('Browser entry', () => {
   test('loads the WebAssembly build', () => {
     expect(__napiBindingTarget).toBe('wasm32-wasip1');
     expect(globalThis.process).toBeUndefined();
+  });
+
+  test('filters, validates dates, writes links with tips and builds references', async () => {
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet('Sales 2026')
+      .writeRows(0, 0, [
+        ['Region', 'Sales'],
+        ['East', 3000],
+        ['West', 8000],
+      ])
+      .autofilter(0, 0, 2, 1)
+      .filterColumn(
+        columnNameToNumber('b'),
+        new FilterCondition().addCustomFilter('lessThan', 5000),
+      )
+      .addDataValidation(0, 3, 9, 3, new DataValidation().allowDate('greaterThan', '2026-01-25'))
+      .addDataValidation(0, 4, 9, 4, new DataValidation().allowTimeBetween('06:00', { hour: 18 }))
+      .writeUrl(4, 0, new Url('https://example.com').setText('Example').setTip('Website'));
+    workbook.defineName('Sales', `=${worksheetRangeAbsolute('Sales 2026', 1, 1, 2, 1)}`);
+
+    const base64 = workbook.saveToBuffer().toString('base64');
+    const sheet = await commands.readXlsxPart(base64, 'xl/worksheets/sheet1.xml');
+    expect(sheet).toContain('<customFilter operator="lessThan" val="5000"/>');
+    expect(sheet.match(/<row r="\d+"[^>]* hidden="1"/g)).toHaveLength(1);
+    expect(sheet).toContain('<formula1>46047</formula1>');
+    expect(sheet).toContain('<formula1>0.25</formula1><formula2>0.75</formula2>');
+    expect(sheet).toContain('tooltip="Website"');
+    expect(await commands.readXlsxPart(base64, 'xl/workbook.xml')).toContain(
+      '<definedName name="Sales">\'Sales 2026\'!$B$2:$B$3</definedName>',
+    );
+
+    expect(cellRange(0, 0, 9, 1)).toBe('A1:B10');
+    expect(() => checkSheetName('a/b')).toThrow(
+      expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining('a/b') }),
+    );
   });
 
   test('saves to a buffer asynchronously', async () => {

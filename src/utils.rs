@@ -6,8 +6,46 @@ use rust_xlsxwriter::{
 };
 
 /// The number of rows and columns of an Excel worksheet.
-const MAX_ROWS: u32 = 1_048_576;
-const MAX_COLS: u16 = 16_384;
+pub const MAX_ROWS: u32 = 1_048_576;
+pub const MAX_COLS: u16 = 16_384;
+
+/// The error for an argument that this package rejects itself.
+pub fn invalid_arg(message: impl Into<String>) -> Error {
+    Error::new(Status::InvalidArg, message.into())
+}
+
+/// Checks that a JavaScript number is a whole number from `min` to `max`, so
+/// that a cast to an integer type with that range is lossless. `name` names the
+/// value in errors.
+pub fn whole_number(name: &str, value: f64, min: f64, max: f64) -> Result<f64> {
+    if value.fract() == 0.0 && (min..=max).contains(&value) {
+        return Ok(value);
+    }
+    Err(invalid_arg(format!(
+        "{name} must be a whole number from {min} to {max}, got {value}"
+    )))
+}
+
+/// The part of a formula string that Excel stores, without a leading `=` and
+/// array formula braces, which `Formula::new()` removes.
+pub fn formula_body(formula: &str) -> &str {
+    let formula = formula
+        .strip_prefix('{')
+        .and_then(|formula| formula.strip_suffix('}'))
+        .unwrap_or(formula);
+    formula.strip_prefix('=').unwrap_or(formula).trim()
+}
+
+/// Checks that a formula isn't empty. `owner` names what it belongs to in
+/// errors, e.g. `"a conditional format"`.
+pub fn check_formula(owner: &str, formula: String) -> Result<String> {
+    if formula_body(&formula).is_empty() {
+        return Err(invalid_arg(format!(
+            "The formula of {owner} must not be empty"
+        )));
+    }
+    Ok(formula)
+}
 
 /// Parses a single-value `ValidationRule` of the JavaScript API, comparing
 /// cell input with `value`.
