@@ -2,7 +2,7 @@
 
 [← Coverage dashboard](../rust-xlsxwriter-coverage-checklist.md)
 
-> Pinned baseline: `rust_xlsxwriter 0.107.0`; **41 grouped capabilities**, **78 canonical symbol rows**.
+> Pinned baseline: `rust_xlsxwriter 0.109.0`; **41 grouped capabilities**, **78 canonical symbol rows**.
 
 - Grouped: **0 full · 38 partial · 0 missing · 3 N/A**.
 - Symbol rows: **0 full · 72 partial · 0 missing · 6 N/A**.

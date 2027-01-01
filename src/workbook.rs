@@ -1,6 +1,6 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{CalculationMode, Workbook, Worksheet, XlsxError};
+use rust_xlsxwriter::{CalculationMode, FontScheme, Format, Workbook, Worksheet, XlsxError};
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -81,21 +81,24 @@ pub(crate) fn default_row_height_pixels(height: f64) -> Result<u32> {
 /// Returns it with the largest column width for that font, as in
 /// `rust_xlsxwriter`.
 fn default_column_width(width: f64) -> Result<(u32, u32)> {
-    const WIDTHS: [(u32, u32); 7] = [
+    const WIDTHS: [(u32, u32); 10] = [
         (56, 1533),
         (64, 1790),
         (72, 2043),
         (80, 2300),
+        (88, 2557),
         (96, 2810),
         (104, 3065),
         (120, 3323),
+        (128, 3580),
+        (136, 3830),
     ];
     WIDTHS
         .into_iter()
         .find(|(default, _)| f64::from(*default) == width)
         .ok_or_else(|| {
             invalid_arg(format!(
-                "The default column width must be 56, 64, 72, 80, 96, 104 or 120 pixels, got {width}"
+                "The default column width must be 56, 64, 72, 80, 88, 96, 104, 120, 128 or 136 pixels, got {width}"
             ))
         })
 }
@@ -365,7 +368,7 @@ impl RuscWorkbook {
                     format!("Failed to set default format: {}", e),
                 )
             })?;
-        self.workbook.set_max_column_width(max_column_width);
+        self.workbook.note_default_format(format, max_column_width);
         Ok(())
     }
 
@@ -426,6 +429,12 @@ impl RuscWorkbook {
                 format!("Failed to use Excel 2023 theme: {}", e),
             )
         })?;
+        // The default format that `rust_xlsxwriter` has for the theme.
+        let format = Format::new()
+            .set_font_name("Aptos Narrow")
+            .set_font_size(11)
+            .set_font_scheme(FontScheme::Body);
+        self.workbook.note_default_format(Arc::new(format), 1790);
         Ok(())
     }
 

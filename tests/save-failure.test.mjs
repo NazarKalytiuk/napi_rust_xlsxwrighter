@@ -153,14 +153,29 @@ describe('The categories of addSeries() with several columns', () => {
     expect(xml).toContain('<c:multiLvlStrCache><c:ptCount val="3"/>');
   });
 
-  test('can be saved in low memory mode when a later row is written', () => {
-    const workbook = new Workbook();
-    const worksheet = workbook.addWorksheetWithLowMemory('Sheet1');
-    for (let row = 0; row < 3; row++) worksheet.writeRow(row, 0, ['2025', `Q${row}`, row]);
-    worksheet.write(3, 0, 'below').insertChart(5, 5, chart());
-    expect(readXlsxPart(workbook.saveToBuffer(), 'xl/charts/chart1.xml')).toContain(
-      '<c:f>Sheet1!$A$1:$B$3</c:f>',
-    );
+  // The last row that was written is still in memory, and the others aren't.
+  describe.each([
+    ['constant', (workbook) => workbook.addWorksheetWithConstantMemory('Sheet1')],
+    ['low', (workbook) => workbook.addWorksheetWithLowMemory('Sheet1')],
+  ])('in %s memory mode', (_mode, add) => {
+    const write = () => {
+      const workbook = new Workbook();
+      const worksheet = add(workbook);
+      for (let row = 0; row < 3; row++) worksheet.writeRow(row, 0, ['2025', `Q${row}`, row]);
+      return { workbook, worksheet: worksheet.insertChart(5, 5, chart()) };
+    };
+
+    test('can be saved when a later row is written', () => {
+      const { workbook, worksheet } = write();
+      worksheet.write(3, 0, 'below');
+      expect(readXlsxPart(workbook.saveToBuffer(), 'xl/charts/chart1.xml')).toContain(
+        '<c:f>Sheet1!$A$1:$B$3</c:f>',
+      );
+    });
+
+    test.runIf(native)('cannot be saved when they end with the last written row', () => {
+      expect(() => write().workbook.saveToBuffer()).toThrow(expect.objectContaining(failure));
+    });
   });
 });
 

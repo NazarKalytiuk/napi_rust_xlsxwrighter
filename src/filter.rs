@@ -21,14 +21,7 @@ enum FilterValue {
 impl FilterValue {
     fn from_js(value: Either<String, f64>) -> Result<Self> {
         match value {
-            // The file has the same text for 5 and '5', and Excel finds numbers
-            // and texts with both, but `rust_xlsxwriter` only with the number.
-            Either::A(text) => Ok(match text.parse::<f64>() {
-                Ok(number) if number.is_finite() && number.to_string() == text => {
-                    Self::Number(number)
-                }
-                _ => Self::Text(text),
-            }),
+            Either::A(text) => Ok(Self::Text(text)),
             Either::B(number) => finite_number("A filter value", number).map(Self::Number),
         }
     }
@@ -57,25 +50,21 @@ fn parse_criteria(criteria: &str) -> Result<FilterCriteria> {
     })
 }
 
-/// Why `rust_xlsxwriter` would hide other rows than Excel for a custom condition;
-/// `None` if it hides the same ones.
-fn automatic_hiding_problem(criteria: FilterCriteria, text: Option<&str>) -> Option<&'static str> {
+/// Why `rust_xlsxwriter` 0.109.0 would hide other rows than Excel for a custom
+/// condition with a text; `None` if it hides the same ones.
+fn automatic_hiding_problem(criteria: FilterCriteria, text: &str) -> Option<&'static str> {
     use FilterCriteria as Criteria;
-    if matches!(
-        criteria,
-        Criteria::NotEqualTo
-            | Criteria::DoesNotBeginWith
-            | Criteria::DoesNotEndWith
-            | Criteria::DoesNotContain
-    ) {
-        return Some("rows with numbers or empty cells would be hidden, which Excel shows");
-    }
-    let text = text?;
     let is_pattern = matches!(
         criteria,
-        Criteria::BeginsWith | Criteria::EndsWith | Criteria::Contains
+        Criteria::BeginsWith
+            | Criteria::DoesNotBeginWith
+            | Criteria::EndsWith
+            | Criteria::DoesNotEndWith
+            | Criteria::Contains
+            | Criteria::DoesNotContain
     );
-    if (is_pattern || criteria == Criteria::EqualTo) && text.contains(['*', '?', '~']) {
+    let is_equality = matches!(criteria, Criteria::EqualTo | Criteria::NotEqualTo);
+    if (is_pattern || is_equality) && text.contains(['*', '?', '~']) {
         return Some("'*', '?' and '~' would be compared as text, but are wildcards in Excel");
     }
     if is_pattern && text.trim() != text {
@@ -175,12 +164,9 @@ impl RuscFilterCondition {
             }
             FilterValue::Text(text) => (
                 condition.add_custom_filter(parsed, text.as_str()),
-                automatic_hiding_problem(parsed, Some(&text)),
+                automatic_hiding_problem(parsed, &text),
             ),
-            FilterValue::Number(number) => (
-                condition.add_custom_filter(parsed, number),
-                automatic_hiding_problem(parsed, None),
-            ),
+            FilterValue::Number(number) => (condition.add_custom_filter(parsed, number), None),
         };
         self.condition = condition;
         self.custom_conditions += 1;

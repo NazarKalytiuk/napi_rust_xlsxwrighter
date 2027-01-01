@@ -290,7 +290,7 @@ worksheet
   .setFreezePanes(1, 0);
 ```
 
-- **Writing**: `write()`, `writeRow()`, `writeRows()`, `writeColumn()`, `writeColumnMatrix()` (strings, numbers, booleans and `Date`s), `writeString()`, `writeNumber()`, `writeBoolean()`, `writeBlank()`, `insertCheckbox()`. Excel has no `NaN` or infinite numbers, so they are written as the strings `NAN`, `INF` and `-INF`, or those set with `setNanValue()`, `setInfinityValue()` and `setNegInfinityValue()`
+- **Writing**: `write()`, `writeRow()`, `writeRows()`, `writeColumn()`, `writeColumnMatrix()` (strings, numbers, booleans and `Date`s), `writeString()`, `writeNumber()`, `writeBoolean()`, `writeBlank()`, `insertCheckbox()`. Excel has no `NaN` or infinite numbers, so they are written as the errors `#NUM!` and `#DIV/0!`, or as the strings set with `setNanValue()`, `setInfinityValue()` and `setNegInfinityValue()`
 - **DateTime**: `writeDatetime()`, `writeDatetimeFromTimestamp()`, `writeDatetimeFromYmd()`, etc. A datetime written without a number format is shown with Excel's built-in date, date-time or time format, in the viewer's locale
 - **Formulas**: `writeFormula()`, `writeArrayFormula()`, `writeDynamicFormula()`, `writeDynamicArrayFormula()`. For applications that don't recalculate, `setFormulaResult()` sets the result of a written formula and `setFormulaResultDefault()` the one of formulas without their own
 - **Layout**: `setColumnWidth()`, `setColumnWidthPixels()`, `setColumnRangeWidth()`, `setColumnAutofitWidth()`, `setRowHeight()`, `setRowHeightPixels()`, `setDefaultRowHeight()`, `mergeRange()`, `setName()`, `name()`, `autofit()`, `setAutofitMaxRow()`, `setAutofitMaxWidth()`
@@ -331,7 +331,7 @@ worksheet
 ```
 
 - `setHeaderImage()` and `setFooterImage()` take `'left'`, `'center'` or `'right'` and throw unless that section of the header or footer text has a `&[Picture]` (or `&G`) placeholder. A later `setHeader()` or `setFooter()` must keep it.
-- A file embedded in several cells is stored once, so `embedImage()` throws if the workbook already has it with another alt text or decorative setting. The link of an embedded image can't have a `#` part, except for `internal:` links.
+- A file embedded in several cells is stored once. Each copy has its own alt text and decorative setting.
 - Only the settings that a target has are used: embedded and background images ignore size and scale; header, footer and background images ignore alt text and links; object movement applies only to images over cells.
 
 #### Conditional formats
@@ -370,14 +370,13 @@ worksheet
   .filterColumn(3, new FilterCondition().addCustomFilter('greaterThan', 4000));
 ```
 
-A file stores the conditions and, separately, which rows are hidden. Saving hides the rows that don't match by comparing the strings and numbers in the column, with these limits:
+A file stores the conditions and, separately, which rows are hidden. Saving hides the rows that don't match by comparing the values in the column, with these limits:
 
-- A row with a boolean, a `Date` or a formula in the column is hidden by every condition.
-- Text is compared with a number as text, so `'n/a'` is shown for "greater than 5". Excel compares only numbers with a number.
-- `filterColumn()` throws for conditions that would hide the wrong rows: `notEqual`, `notBeginsWith`, `notEndsWith`, `notContains`, wildcards (`*`, `?`, `~`) and spaces around the text that cells begin with, end with or contain.
+- A formula has the result that was set for it, or 0 without one. Set it with `new Formula('=A2*2').setResult('10')`.
+- `filterColumn()` throws for conditions that would hide the wrong rows: wildcards (`*`, `?`, `~`) and spaces around the text that cells begin with, end with or contain, or don't.
 - In constant and low memory mode the rows are already on disk, so `filterColumn()` throws.
 
-In all these cases, call `filterAutomaticOff()` first and hide the rows yourself:
+In these cases, call `filterAutomaticOff()` first and hide the rows yourself:
 
 ```javascript
 worksheet
@@ -537,10 +536,10 @@ const scatter = new Chart('scatter').pushSeries(
 );
 ```
 
-- **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels, a range of several columns, only work with `addSeries()`. Each row of the range needs a cell, in any column, or [saving fails](https://github.com/jmcnamara/rust_xlsxwriter/issues/267); in low memory mode also write a cell below the range.
+- **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels, a range of several columns, only work with `addSeries()`. Each row of the range needs a cell, in any column, or [saving fails](https://github.com/jmcnamara/rust_xlsxwriter/issues/267); in constant and low memory mode also write a cell below the range.
 - **Chart types**: `pushSeries()` throws if Excel couldn't open a chart of that type with the series: markers are for line, scatter, radar and stock charts, `setInvertIfNegative()` for bar and column charts, and label positions depend on the type. Settings without an effect, such as `setSmooth()` in a column chart, are ignored.
 - **Points and custom labels** are lists that start at the first point, and can't be longer than the values. A new `ChartPoint` or `ChartDataLabel` leaves its point as it is.
-- **Trendlines** are for area, bar, column, line, stock and scatter charts that aren't stacked. The types are `'linear'`, `'exponential'`, `'logarithmic'`, `'power'`, `('polynomial', order)` with an order from 2 to 6, and `('movingAverage', period)` with a period of at least 2 and less than the number of values; `'none'` removes a trendline. A moving average has no equation, R-squared value, forward or backward period, and only linear, polynomial and exponential trendlines have an intercept. `setLabelFormat()` and `setLabelFont()` need `displayEquation(true)`.
+- **Trendlines** are for area, bar, column, line, stock and scatter charts that aren't stacked. The types are `'linear'`, `'exponential'`, `'logarithmic'`, `'power'`, `('polynomial', order)` with an order from 2 to 6, and `('movingAverage', period)` with a period of at least 2 and less than the number of values; `'none'` removes a trendline. A moving average has no equation, R-squared value, forward or backward period, and only linear, polynomial and exponential trendlines have an intercept. `setLabelFormat()` and `setLabelFont()` need `displayEquation(true)` or `displayRSquared(true)`.
 - **Error bars** are vertical with `setYErrorBars()` in area, column, line and stock charts, horizontal with `setXErrorBars()` in bar charts, and both in scatter charts. The types are `'standardError'`, `('fixedValue', number)`, `('percentage', number)`, `('standardDeviation', number)`, and `('custom', plusRange, minusRange)`.
 - **Whole chart**: `setGap()` and `setOverlap()` count for all series on the same axis. At least one series must be on the primary axis.
 - **Axes**: one axis has the categories and the other one the values. In bar charts the X axis has the values, in scatter charts both axes have, and pie and doughnut charts have no axes. An axis method throws if the axis can't have the setting in a chart of this type, and `insertChart()` throws if settings don't go together.
@@ -618,7 +617,7 @@ Rows and columns outside Excel's limits throw.
 
 A number that an argument can't have throws an `Error` with the `code` `InvalidArg`, and its message has the name of the argument, the limits and the number: `The column must be a whole number from 0 to 16383, got 16384`. This goes for rows, columns, sizes, scales, offsets and all other settings: nothing is rounded, cut off or ignored. There are two exceptions:
 
-- `NaN` and infinite numbers as cell values are written as strings, see `setNanValue()`.
+- `NaN` and infinite numbers as cell values are written as errors, or as the strings that you set, see `setNanValue()`.
 - -1 in `setMargins()` keeps the margin as it is.
 
 ## Examples

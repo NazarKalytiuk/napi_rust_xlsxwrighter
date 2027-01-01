@@ -89,10 +89,15 @@ function embeddedImage(xlsx, sheet, cell) {
   ][1];
   const richValue = Number([...metadata.matchAll(/<xlrd:rvb i="(\d+)"\/>/g)][block][1]);
 
-  const values = [
-    ...readXlsxPart(xlsx, 'xl/richData/rdrichvalue.xml').matchAll(/<rv s="0">(.*?)<\/rv>/g),
-  ][richValue][1];
+  const [, structure, values] = [
+    ...readXlsxPart(xlsx, 'xl/richData/rdrichvalue.xml').matchAll(/<rv s="(\d+)">(.*?)<\/rv>/g),
+  ][richValue];
   const [relation, origin, text] = [...values.matchAll(/<v>(.*?)<\/v>/g)].map(([, v]) => v);
+  // Images without an alt text have a structure of their own.
+  const structures = readXlsxPart(xlsx, 'xl/richData/rdrichvaluestructure.xml').match(
+    /<s t="_localImage">.*?<\/s>/g,
+  );
+  expect(structures[structure].includes('n="Text"')).toBe(text !== undefined);
 
   const ids = readXlsxPart(xlsx, 'xl/richData/richValueRel.xml').match(/<rel [^>]*>/g);
   const targets = relationships(xlsx, 'xl/richData/_rels/richValueRel.xml.rels');
@@ -252,6 +257,47 @@ describe.each(memoryModes)('embedImage in %s mode', (_mode, addSheet) => {
     });
   });
 
+  test('links the cell to a place in a website or file', () => {
+    const workbook = new Workbook();
+    addSheet(workbook)
+      .embedImage(0, 0, png().setUrl('https://example.com/#top'))
+      .embedImage(1, 0, png().setUrl('file:///C:\\Book.xlsx#Sheet1!A1'));
+    const xlsx = workbook.saveToBuffer();
+    expect(readXlsxPart(xlsx, SHEET)).toContain(
+      '<hyperlink ref="A1" r:id="rId1" location="top" display="https://example.com/ - top"/>' +
+        '<hyperlink ref="A2" r:id="rId2" location="Sheet1!A1" display="C:\\Book.xlsx - Sheet1!A1"/>',
+    );
+    expect(relationships(xlsx, 'xl/worksheets/_rels/sheet1.xml.rels')).toEqual({
+      rId1: 'https://example.com/',
+      rId2: 'file:///C:\\Book.xlsx',
+    });
+  });
+
+  test('keeps the description of every copy of a file', () => {
+    const workbook = new Workbook();
+    addSheet(workbook)
+      .embedImage(0, 0, png().setAltText('First'))
+      .embedImage(1, 0, png().setAltText('Second'))
+      .embedImage(2, 0, png())
+      .embedImage(3, 0, png().setAltText('First').setDecorative(true))
+      .embedImage(4, 0, Image.fromBuffer(PNG).setAltText('First'));
+    addSheet(workbook).embedImage(0, 0, png().setAltText('Third'));
+    const xlsx = workbook.saveToBuffer();
+
+    const described = (sheet, cell) => {
+      const { origin, text, file } = embeddedImage(xlsx, sheet, cell);
+      expect(file).toEqual(PNG);
+      return [origin, text];
+    };
+    expect(described(1, 'A1')).toEqual(['5', 'First']);
+    expect(described(1, 'A2')).toEqual(['5', 'Second']);
+    expect(described(1, 'A3')).toEqual(['5', undefined]);
+    expect(described(1, 'A4')).toEqual(['6', 'First']);
+    expect(described(1, 'A5')).toEqual(['5', 'First']);
+    expect(described(2, 'A1')).toEqual(['5', 'Third']);
+    expect(embeddedFiles(xlsx)).toBe(1);
+  });
+
   test('rejects cells outside the worksheet', () => {
     const workbook = new Workbook();
     const worksheet = addSheet(workbook);
@@ -298,37 +344,16 @@ describe('embedImage', () => {
     expect(changed).toBe(plain);
   });
 
-  test.each([
-    ['another alt text', () => png().setAltText('Second')],
-    ['no alt text', () => png()],
-    ['another decorative setting', () => png().setAltText('First').setDecorative(true)],
-  ])('rejects an embedded file with %s', (_case, second) => {
-    const workbook = new Workbook();
-    workbook.addWorksheet().embedImage(0, 0, png().setAltText('First'));
-    const other = workbook.addWorksheetWithConstantMemory();
-    expect(thrown(() => other.embedImage(0, 0, second()))).toEqual({
-      code: 'InvalidArg',
-      message: expect.stringContaining('already embedded with another alt text or decorative'),
-    });
-
-    other.embedImage(0, 0, Image.fromBuffer(PNG).setAltText('First'));
-    const xlsx = workbook.saveToBuffer();
-    expect(embeddedImage(xlsx, 1, 'A1').text).toBe('First');
-    expect(embeddedImage(xlsx, 2, 'A1').text).toBe('First');
-  });
-
-  test('does not remember the alt text of an image that it failed to embed', () => {
+  test('is not possible on a chartsheet', () => {
     const workbook = new Workbook();
     const chartsheet = workbook.addChartsheet();
-    const worksheet = workbook.addWorksheet();
     // The public class of a chartsheet has no embedImage().
-    expect(() =>
-      chartsheet._native.embedImage(0, 0, png().setAltText('Lost')._native, null),
-    ).toThrow("can't be added to a chartsheet");
-    expect(worksheet.embedImage(0, 0, png().setAltText('Kept'))).toBe(worksheet);
+    expect(() => chartsheet._native.embedImage(0, 0, png()._native, null)).toThrow(
+      "can't be added to a chartsheet",
+    );
   });
 
-  test('compares the alt text that the image keeps when a longer one is ignored', () => {
+  test('keeps the alt text when a longer one is ignored', () => {
     const workbook = new Workbook();
     workbook
       .addWorksheet()
@@ -336,19 +361,6 @@ describe('embedImage', () => {
       .embedImage(1, 0, png().setAltText('Logo').setAltText('a'.repeat(256)));
     expect(embeddedImage(workbook.saveToBuffer(), 1, 'A2').text).toBe('Logo');
   });
-
-  test.each(['https://example.com/#top', 'file:///C:\\Book.xlsx#Sheet1!A1'])(
-    'rejects the link %s, whose # part would be written twice',
-    (url) => {
-      const worksheet = new Workbook().addWorksheet();
-      expect(thrown(() => worksheet.embedImage(0, 0, png().setUrl(url)))).toEqual({
-        code: 'InvalidArg',
-        message: expect.stringContaining("can't have a '#' part"),
-      });
-      const replaced = png().setUrl(url).setUrl('https://example.com/');
-      expect(worksheet.embedImage(0, 0, replaced)).toBe(worksheet);
-    },
-  );
 });
 
 describe('insertBackgroundImage', () => {

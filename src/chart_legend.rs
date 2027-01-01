@@ -41,10 +41,10 @@ impl LegendSettings {
         if self.is_hidden {
             return Ok(());
         }
-        // rust_xlsxwriter 0.107.0 writes the two elements in the wrong order.
+        // rust_xlsxwriter 0.109.0 writes the two elements in the wrong order.
         if self.has_overlay && self.has_format {
             return Err(invalid_arg(
-                "rust_xlsxwriter 0.107.0 can't write a legend with both a format and an overlay: use only one of them",
+                "rust_xlsxwriter 0.109.0 can't write a legend with both a format and an overlay: use only one of them",
             ));
         }
         let Some(last) = self.deleted_entries.last() else {
@@ -67,7 +67,7 @@ impl LegendSettings {
     }
 }
 
-/// Checks that `rust_xlsxwriter` 0.107.0 deletes the entries of the series and
+/// Checks that `rust_xlsxwriter` 0.109.0 deletes the entries of the series and
 /// trendlines that were asked for, and not others.
 fn check_deleted_series(
     series: &[SeriesPlacement],

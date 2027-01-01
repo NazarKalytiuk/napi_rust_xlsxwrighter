@@ -536,7 +536,7 @@ const METHODS = {
       new Format(),
       whole(1, MAX_HEIGHT),
       new NumberArgument(64, {
-        accepts: [56, 72, 80, 96, 104, 120],
+        accepts: [56, 72, 80, 88, 96, 104, 120, 128, 136],
         rejects: [0, -64, 64.5, 65, 2 ** 32 + 64, ...NOT_FINITE],
       }),
     ],

@@ -21,7 +21,7 @@ fn parse_upper_case_cell(cell: &str) -> std::result::Result<(u32, u16), String> 
 }
 
 /// Checks that an area is one row or one column. Excel takes larger ones only for
-/// categories with several levels, but `rust_xlsxwriter` 0.107.0 panics for those
+/// categories with several levels, but `rust_xlsxwriter` 0.109.0 panics for those
 /// while saving if the worksheet has no data in a row:
 /// <https://github.com/jmcnamara/rust_xlsxwriter/issues/267>.
 fn check_line(area: &SheetRange) -> std::result::Result<(), String> {
@@ -139,7 +139,7 @@ pub(crate) fn parse_data_range(name: &str, text: &str) -> Result<DataRange> {
 /// The name of a chart element, such as a title, a series or a data label: a
 /// text, or a reference to the cell with the text.
 ///
-/// `rust_xlsxwriter` 0.107.0 keeps a text when a reference replaces it, and
+/// `rust_xlsxwriter` 0.109.0 keeps a text when a reference replaces it, and
 /// writes the text. So this keeps track of whether there is one.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ElementName {

@@ -112,10 +112,10 @@ impl RuscChartTrendline {
             _ => {}
         }
         self.check_intercept(trend_type)?;
-        // rust_xlsxwriter 0.107.0 writes the label only together with the equation.
-        if (self.has_label_format || self.has_label_font) && !self.shows_equation {
+        let has_label = self.shows_equation || self.shows_r_squared;
+        if (self.has_label_format || self.has_label_font) && !has_label {
             return Err(invalid_arg(
-                "The label of a trendline can only have a format or font if it shows the equation: call displayEquation(true)",
+                "The label of a trendline can only have a format or font if it shows something: call displayEquation(true) or displayRSquared(true)",
             ));
         }
         Ok((&self.trendline, trend_type))
@@ -184,8 +184,8 @@ impl RuscChartTrendline {
         Ok(self)
     }
 
-    /// Set the fill and border of the label with the equation. The trendline
-    /// keeps a copy.
+    /// Set the fill and border of the label with the equation and the R-squared
+    /// value. The trendline keeps a copy.
     #[napi]
     pub fn set_label_format(&mut self, format: RuscChartFormatLike) -> Result<&Self> {
         let mut format = to_chart_format(&format)?;
@@ -194,7 +194,8 @@ impl RuscChartTrendline {
         Ok(self)
     }
 
-    /// Set the font of the label with the equation. The trendline keeps a copy.
+    /// Set the font of the label with the equation and the R-squared value. The
+    /// trendline keeps a copy.
     #[napi]
     pub fn set_label_font(&mut self, font: &RuscChartFont) -> &Self {
         self.trendline.set_label_font(&font.font);

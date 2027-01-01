@@ -13,7 +13,7 @@ use crate::drawing::{
     parse_pitch_family, parse_transparency,
 };
 use crate::sheet_range::parse_cell_link;
-use crate::url::{RuscUrlData, has_external_fragment, to_object_url};
+use crate::url::{RuscUrlData, to_object_url};
 use crate::utils::{invalid_arg, object_height, object_width, parse_color, parse_object_movement};
 
 #[napi]
@@ -52,14 +52,7 @@ impl RuscShape {
     /// Add a link to the shape, with an optional tip but without a text
     #[napi]
     pub fn set_url(&mut self, url: Either<String, RuscUrlData>) -> Result<&Self> {
-        let url = RuscUrlData::from(url);
-        // `rust_xlsxwriter` would leave the part out.
-        if has_external_fragment(&url.url) {
-            return Err(invalid_arg(
-                "The link of a shape can't have a '#' part, except for an 'internal:' link",
-            ));
-        }
-        let url = to_object_url("a shape", url)?;
+        let url = to_object_url("a shape", url.into())?;
         self.shape = self
             .shape
             .clone()

@@ -2,7 +2,7 @@
 
 [← Coverage dashboard](../rust-xlsxwriter-coverage-checklist.md)
 
-> Pinned baseline: `rust_xlsxwriter 0.107.0`; **13 grouped capabilities**, **13 canonical symbol rows**.
+> Pinned baseline: `rust_xlsxwriter 0.109.0`; **13 grouped capabilities**, **13 canonical symbol rows**.
 
 - Grouped: **11 full · 1 partial · 1 missing · 0 N/A**.
 - Symbol rows: **11 full · 1 partial · 1 missing · 0 N/A**.
@@ -21,6 +21,6 @@
 - [x] **FULL** `rust_xlsxwriter::note::Note#struct::set_font_name#function` — → `Note.prototype.setFontName`, `RuscNote.prototype.setFontName` — evidence: `runtime` — tests: `tests/notes.test.mjs:241` <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_font_name#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_font_name#function -->
 - [x] **FULL** `rust_xlsxwriter::note::Note#struct::set_font_size#function` — → `Note.prototype.setFontSize`, `RuscNote.prototype.setFontSize` — evidence: `runtime` — tests: `tests/notes.test.mjs:241`, `tests/notes.test.mjs:277` <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_font_size#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_font_size#function -->
 - [x] **FULL** `rust_xlsxwriter::note::Note#struct::set_height#function` — → `Note.prototype.setHeight`, `RuscNote.prototype.setHeight` — evidence: `static-forwarding` — tests: `tests/fluent-api.test.mjs:194`, `tests/fluent-api.test.mjs:213`, `tests/fluent-api.test.mjs:229` <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_height#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_height#function -->
-- [ ] **MISSING** `rust_xlsxwriter::note::Note#struct::set_object_movement#function` — evidence: `runtime` — gap: `rust_xlsxwriter 0.107.0` does not write the setting into the file, so the class leaves the method out. <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_object_movement#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_object_movement#function -->
+- [ ] **MISSING** `rust_xlsxwriter::note::Note#struct::set_object_movement#function` — evidence: `runtime` — gap: `rust_xlsxwriter 0.109.0` does not write the setting into the file, so the class leaves the method out. <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_object_movement#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_object_movement#function -->
 - [x] **FULL** `rust_xlsxwriter::note::Note#struct::set_visible#function` — → `Note.prototype.setVisible`, `RuscNote.prototype.setVisible` — evidence: `static-forwarding` — tests: `tests/fluent-api.test.mjs:215`, `tests/fluent-api.test.mjs:235`, `tests/fluent-api.test.mjs:250` <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_visible#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_visible#function -->
 - [x] **FULL** `rust_xlsxwriter::note::Note#struct::set_width#function` — → `Note.prototype.setWidth`, `RuscNote.prototype.setWidth` — evidence: `static-forwarding` — tests: `tests/fluent-api.test.mjs:191`, `tests/fluent-api.test.mjs:212`, `tests/fluent-api.test.mjs:229` <!-- coverage-capability:rust_xlsxwriter::note::Note#struct::set_width#function --><!-- coverage-row:rust_xlsxwriter::note::Note#struct::set_width#function -->

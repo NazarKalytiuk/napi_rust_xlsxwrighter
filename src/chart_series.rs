@@ -325,7 +325,7 @@ impl RuscChartDataLabel {
                 "Only a custom data label can have a value or be hidden: use setCustomDataLabels()",
             ));
         }
-        // rust_xlsxwriter 0.107.0 adds the value to such a label.
+        // rust_xlsxwriter 0.109.0 adds the value to such a label.
         if self.shows_series && !(self.shows_value || self.shows_category || self.shows_percentage)
         {
             return Err(invalid_arg(
@@ -353,14 +353,15 @@ impl RuscChartDataLabel {
                 "A custom data label needs something to show: call setValue(), showValue() or another show method, or setHidden()",
             ));
         }
-        // rust_xlsxwriter 0.107.0 writes an empty format in front of the
-        // elements that must come before it.
+        // rust_xlsxwriter 0.109.0 writes an empty format in front of the number
+        // format, which must come first. It doesn't for a label with a value.
         if self.font_has_color == Some(false)
             && !self.has_format
-            && (self.has_value || self.has_num_format)
+            && self.has_num_format
+            && !self.has_value
         {
             return Err(invalid_arg(
-                "The font of a custom data label with a value or number format needs a color: call setColor()",
+                "The font of a custom data label with a number format but without a value needs a color: call setColor()",
             ));
         }
         Ok(label)
@@ -578,7 +579,7 @@ impl SeriesPlacement {
     }
 }
 
-/// Checks that `rust_xlsxwriter` 0.107.0 writes the settings of each series for
+/// Checks that `rust_xlsxwriter` 0.109.0 writes the settings of each series for
 /// the right one. It writes the series of the primary axis first.
 pub(crate) fn check_series_placement(
     chart_type: ChartType,
@@ -602,7 +603,7 @@ pub(crate) fn check_series_placement(
 }
 
 /// Checks the gaps between the bars or columns of a chart. `rust_xlsxwriter`
-/// 0.107.0 takes the default gap for none, and keeps the one of an earlier series.
+/// 0.109.0 takes the default gap for none, and keeps the one of an earlier series.
 pub(crate) fn check_gaps(chart_type: ChartType, series: &[SeriesPlacement]) -> Result<()> {
     if Group::of(chart_type).is_bar() {
         let (secondary, primary): (Vec<&SeriesPlacement>, Vec<&SeriesPlacement>) =

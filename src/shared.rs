@@ -2,16 +2,14 @@
 //! its background saves share.
 
 use std::any::Any;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use napi::bindgen_prelude::*;
 use parking_lot::{Mutex, MutexGuard};
-use rust_xlsxwriter::Workbook;
-
-use crate::image::{ImageDescription, RuscImage};
+use rust_xlsxwriter::{Format, Workbook};
 
 pub(crate) struct SharedWorkbook {
     workbook: Mutex<Workbook>,
@@ -22,11 +20,11 @@ pub(crate) struct SharedWorkbook {
     incomplete: AtomicBool,
     /// How many saves were started.
     save_count: AtomicU32,
-    /// The descriptions of the image files embedded in cells, by the hash of
-    /// the file.
-    embedded_images: Mutex<HashMap<u64, ImageDescription>>,
     /// The indices of the worksheets in constant and low memory mode.
     disk_worksheets: Mutex<HashSet<usize>>,
+    /// The format of cells without one of their own. `Workbook` has no getter
+    /// for it.
+    default_format: Mutex<Arc<Format>>,
     /// The largest column width in pixels, which depends on the default format.
     max_column_width: AtomicU32,
 }
@@ -38,8 +36,8 @@ impl SharedWorkbook {
             saving: AtomicBool::new(false),
             incomplete: AtomicBool::new(false),
             save_count: AtomicU32::new(0),
-            embedded_images: Mutex::new(HashMap::new()),
             disk_worksheets: Mutex::new(HashSet::new()),
+            default_format: Mutex::default(),
             max_column_width: AtomicU32::new(1790),
         }
     }
@@ -128,32 +126,16 @@ impl SharedWorkbook {
         self.max_column_width.load(Ordering::Relaxed)
     }
 
-    pub(crate) fn set_max_column_width(&self, width: u32) {
-        self.max_column_width.store(width, Ordering::Relaxed);
+    /// The format of cells without one of their own.
+    pub(crate) fn default_format(&self) -> Arc<Format> {
+        Arc::clone(&self.default_format.lock())
     }
 
-    /// Embeds an image in a cell with `embed`. Fails if the workbook has the
-    /// same image file with another description: `rust_xlsxwriter` stores an
-    /// embedded file once and would silently use the first description.
-    pub(crate) fn embed_image(
-        &self,
-        image: &RuscImage,
-        embed: impl FnOnce() -> Result<()>,
-    ) -> Result<()> {
-        let mut embedded = self.embedded_images.lock();
-        let description = image.description();
-        if embedded
-            .get(&image.data_hash())
-            .is_some_and(|first| first != description)
-        {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "The same image file is already embedded with another alt text or decorative setting: a workbook stores them once per embedded file",
-            ));
-        }
-        embed()?;
-        embedded.insert(image.data_hash(), description.clone());
-        Ok(())
+    /// Takes note of a new default format and the largest column width for it.
+    pub(crate) fn note_default_format(&self, format: Arc<Format>, max_column_width: u32) {
+        *self.default_format.lock() = format;
+        self.max_column_width
+            .store(max_column_width, Ordering::Relaxed);
     }
 }
 

@@ -227,19 +227,28 @@ describe('Chart trendline settings', () => {
     expect(trendlineXml(trendline)).toContain('<c:name>=Data!$A$1</c:name>');
   });
 
-  test('show the R-squared value without a label of its own', () => {
+  test('show the R-squared value with a formatted label', () => {
+    const font = new ChartFont().setBold();
+    const xml = trendlineXml(
+      linear().displayRSquared(true).setLabelFormat(red()).setLabelFont(font),
+    );
+    const label = /<c:trendlineLbl>.*<\/c:trendlineLbl>/.exec(xml)[0];
+    expect(childElements(label)).toEqual(['layout', 'numFmt', 'spPr', 'txPr']);
+    expect(label).toContain(`<c:spPr>${redFillXml}`);
+    expect(label).toContain('<a:defRPr b="1"');
     expect(childElements(trendlineXml(linear().displayRSquared(true)))).toEqual([
       'trendlineType',
       'dispRSqr',
+      'trendlineLbl',
     ]);
   });
 
   test('reject a format or font for a label that is not written', () => {
-    const message = 'The label of a trendline can only have a format or font if it shows the eq';
+    const message = 'The label of a trendline can only have a format or font if it shows something';
     expect(() => newSeries(linear().setLabelFormat(red()))).toThrow(invalidArg(message));
-    expect(() =>
-      newSeries(linear().displayRSquared(true).setLabelFont(new ChartFont().setBold())),
-    ).toThrow(invalidArg(message));
+    expect(() => newSeries(linear().setLabelFont(new ChartFont().setBold()))).toThrow(
+      invalidArg(message),
+    );
   });
 
   test('reject a fill, which a line does not have', () => {

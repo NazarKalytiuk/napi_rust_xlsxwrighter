@@ -10,6 +10,18 @@ use crate::utils::{check_formula, invalid_arg, whole_number};
 #[napi]
 pub struct RuscTable {
     pub(crate) table: Table,
+    column_cells: Vec<ColumnCells>,
+}
+
+/// What a table writes into the cells of a column, besides the header.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ColumnCells {
+    /// Whether the data rows get a formula.
+    pub(crate) has_formula: bool,
+    /// Whether the total row gets a label, which replaces the formula.
+    pub(crate) has_total_label: bool,
+    /// Whether the total row gets a formula.
+    pub(crate) has_total_formula: bool,
 }
 
 impl Default for RuscTable {
@@ -25,6 +37,7 @@ impl RuscTable {
     pub fn new() -> Self {
         RuscTable {
             table: Table::new(),
+            column_cells: vec![],
         }
     }
 
@@ -180,6 +193,7 @@ impl RuscTable {
     pub fn set_columns(&mut self, columns: Vec<&RuscTableColumn>) -> &Self {
         let table_columns: Vec<TableColumn> = columns.iter().map(|c| c.column.clone()).collect();
         self.table = self.table.clone().set_columns(&table_columns);
+        self.column_cells = columns.iter().map(|c| c.cells).collect();
         self
     }
 
@@ -187,11 +201,16 @@ impl RuscTable {
     pub(crate) fn get_table(&self) -> &Table {
         &self.table
     }
+
+    pub(crate) fn column_cells(&self) -> &[ColumnCells] {
+        &self.column_cells
+    }
 }
 
 #[napi]
 pub struct RuscTableColumn {
     pub(crate) column: TableColumn,
+    cells: ColumnCells,
 }
 
 impl Default for RuscTableColumn {
@@ -207,6 +226,7 @@ impl RuscTableColumn {
     pub fn new() -> Self {
         RuscTableColumn {
             column: TableColumn::new(),
+            cells: ColumnCells::default(),
         }
     }
 
@@ -227,6 +247,7 @@ impl RuscTableColumn {
                 result: formula.result,
             })),
         };
+        self.cells.has_total_formula = table_func != TableFunction::None;
         self.column = self.column.clone().set_total_function(table_func);
         Ok(self)
     }
@@ -235,6 +256,7 @@ impl RuscTableColumn {
     #[napi]
     pub fn set_total_label(&mut self, label: String) -> &Self {
         self.column = self.column.clone().set_total_label(&label);
+        self.cells.has_total_label = !label.is_empty();
         self
     }
 
@@ -246,6 +268,7 @@ impl RuscTableColumn {
             Either::B(data) => data.into(),
         };
         self.column = self.column.clone().set_formula(formula);
+        self.cells.has_formula = true;
         self
     }
 

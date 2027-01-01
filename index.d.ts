@@ -635,11 +635,14 @@ export declare class RuscChartTrendline {
   /** Set the line format of the trendline. The trendline keeps a copy. */
   setFormat(format: RuscChartFormatLike): this
   /**
-   * Set the fill and border of the label with the equation. The trendline
-   * keeps a copy.
+   * Set the fill and border of the label with the equation and the R-squared
+   * value. The trendline keeps a copy.
    */
   setLabelFormat(format: RuscChartFormatLike): this
-  /** Set the font of the label with the equation. The trendline keeps a copy. */
+  /**
+   * Set the font of the label with the equation and the R-squared value. The
+   * trendline keeps a copy.
+   */
   setLabelFont(font: RuscChartFont): this
   /**
    * Set the name that the legend shows, which is always a text. An empty
@@ -2079,11 +2082,11 @@ export declare class RuscWorksheet {
    * 0 by default
    */
   setFormulaResultDefault(result: string): void
-  /** Set the string that is written for NaN; it is "NAN" by default */
+  /** Set the string that is written for NaN; it is the error #NUM! by default */
   setNanValue(value: string): void
-  /** Set the string that is written for Infinity; it is "INF" by default */
+  /** Set the string that is written for Infinity; it is the error #DIV/0! by default */
   setInfinityValue(value: string): void
-  /** Set the string that is written for -Infinity; it is "-INF" by default */
+  /** Set the string that is written for -Infinity; it is the error #DIV/0! by default */
   setNegInfinityValue(value: string): void
   /** Insert a checkbox, a boolean that Excel 365 shows as a checkbox */
   insertCheckbox(row: number, col: number, checked: boolean, format?: RuscFormat | undefined | null): void

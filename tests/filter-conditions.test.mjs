@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { FilterCondition, RichText, Workbook } from '../wrapper.ts';
+import { FilterCondition, Formula, RichText, Workbook } from '../wrapper.ts';
 import { readXlsxPart } from './test-helpers.mjs';
 
 /** The data under the header of the filtered column, from row 2 on. */
@@ -88,6 +88,18 @@ describe('List filters', () => {
     expect(shownValues(sheet)).toEqual(['West', null, '  ']);
   });
 
+  test('take a small number as the text that cells display', () => {
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet()
+      .writeColumn(0, 0, ['Rate', 0.005, '0.005', 0.5])
+      .autofilter(0, 0, 3, 0)
+      .filterColumn(0, new FilterCondition().addListFilter('0.005'));
+    const sheet = sheetXml(workbook);
+    expect(filterColumns(sheet)).toEqual({ 0: '<filters><filter val="0.005"/></filters>' });
+    expect(hiddenRows(sheet)).toEqual([4]);
+  });
+
   test('compare the whole text of a rich text cell', () => {
     const workbook = new Workbook();
     workbook
@@ -107,24 +119,48 @@ describe('List filters', () => {
 });
 
 describe('Custom filters', () => {
-  // Text is compared with a number as text: 'East' comes after '5', and '5' after '40'.
+  // A number is only compared with numbers, and a text with texts. A text that
+  // is a number counts as the number.
   test.each([
     ['equal', 'east', '<customFilter val="east"/>', ['East', 'east ']],
-    ['equal', 5, '<customFilter val="5"/>', [5, '5']],
-    ['greaterThan', 5, '<customFilter operator="greaterThan" val="5"/>', [...TEXTS, 40]],
-    ['greaterThan', '5', '<customFilter operator="greaterThan" val="5"/>', [...TEXTS, 40]],
-    [
-      'greaterThanOrEqual',
-      5,
-      '<customFilter operator="greaterThanOrEqual" val="5"/>',
-      [...TEXTS, 5, '5', 40],
-    ],
-    ['lessThan', 40, '<customFilter operator="lessThan" val="40"/>', [5, '  ']],
-    ['lessThanOrEqual', 40, '<customFilter operator="lessThanOrEqual" val="40"/>', [5, 40, '  ']],
+    ['equal', 5, '<customFilter val="5"/>', [5]],
+    ['equal', '5', '<customFilter val="5"/>', [5]],
+    ['greaterThan', 5, '<customFilter operator="greaterThan" val="5"/>', [40]],
+    ['greaterThan', '5', '<customFilter operator="greaterThan" val="5"/>', [40]],
+    ['greaterThan', 'east', '<customFilter operator="greaterThan" val="east"/>', ['West']],
+    ['greaterThanOrEqual', 5, '<customFilter operator="greaterThanOrEqual" val="5"/>', [5, 40]],
+    ['lessThan', 40, '<customFilter operator="lessThan" val="40"/>', [5]],
+    ['lessThanOrEqual', 40, '<customFilter operator="lessThanOrEqual" val="40"/>', [5, 40]],
     ['beginsWith', 'we', '<customFilter val="we*"/>', ['West']],
     ['endsWith', 'ST', '<customFilter val="*ST"/>', ['East', 'east ', 'West']],
     ['contains', 'as', '<customFilter val="*as*"/>', ['East', 'east ']],
     ['contains', 5, '<customFilter val="*5*"/>', ['5']],
+    [
+      'notEqual',
+      'East',
+      '<customFilter operator="notEqual" val="East"/>',
+      ['West', 5, '5', 40, null, '  '],
+    ],
+    ['notEqual', 5, '<customFilter operator="notEqual" val="5"/>', [...TEXTS, '5', 40, null, '  ']],
+    ['notEqual', ' ', '<customFilter operator="notEqual" val=" "/>', [...TEXTS, 5, '5', 40]],
+    [
+      'notBeginsWith',
+      'We',
+      '<customFilter operator="notEqual" val="We*"/>',
+      ['East', 'east ', 5, '5', 40, null, '  '],
+    ],
+    [
+      'notEndsWith',
+      'st',
+      '<customFilter operator="notEqual" val="*st"/>',
+      [5, '5', 40, null, '  '],
+    ],
+    [
+      'notContains',
+      'as',
+      '<customFilter operator="notEqual" val="*as*"/>',
+      ['West', 5, '5', 40, null, '  '],
+    ],
   ])('%s %j', (criteria, value, filter, shown) => {
     const sheet = sheetXml(filtered(new FilterCondition().addCustomFilter(criteria, value)));
     expect(filterColumns(sheet)).toEqual({ 0: `<customFilters>${filter}</customFilters>` });
@@ -132,12 +168,10 @@ describe('Custom filters', () => {
   });
 
   test.each([
-    ['notEqual', 'East', '<customFilter operator="notEqual" val="East"/>'],
-    ['notEqual', 5, '<customFilter operator="notEqual" val="5"/>'],
-    ['notEqual', ' ', '<customFilter operator="notEqual" val=" "/>'],
-    ['notBeginsWith', 'We', '<customFilter operator="notEqual" val="We*"/>'],
-    ['notEndsWith', 'st', '<customFilter operator="notEqual" val="*st"/>'],
-    ['notContains', 'as', '<customFilter operator="notEqual" val="*as*"/>'],
+    ['notEqual', 'E*', '<customFilter operator="notEqual" val="E*"/>'],
+    ['notBeginsWith', 'W?', '<customFilter operator="notEqual" val="W?*"/>'],
+    ['notEndsWith', 't ', '<customFilter operator="notEqual" val="*t "/>'],
+    ['notContains', '~', '<customFilter operator="notEqual" val="*~*"/>'],
     ['equal', 'E?st', '<customFilter val="E?st"/>'],
     ['beginsWith', 'E*t', '<customFilter val="E*t*"/>'],
     ['endsWith', '~*', '<customFilter val="*~*"/>'],
@@ -286,15 +320,27 @@ describe('filterColumn', () => {
     expect(shownValues(sheetXml(workbook))).toEqual([5, '5']);
   });
 
-  test('hides rows with other cells than strings and numbers, as documented', () => {
+  // Rows 2 to 8 have 7, TRUE, a date, a formula without a result, one with the
+  // result 7, one with the result East, and an error.
+  test.each([
+    ['a number', (c) => c.addCustomFilter('greaterThan', 1), [3, 5, 7, 8]],
+    ['the number 0', (c) => c.addListFilter(0), [2, 3, 4, 6, 7, 8]],
+    ['a number in a list', (c) => c.addListFilter(7), [3, 4, 5, 7, 8]],
+    ['a text', (c) => c.addListFilter('East'), [2, 3, 4, 5, 6, 8]],
+    ['a boolean', (c) => c.addListFilter('TRUE'), [2, 4, 5, 6, 7, 8]],
+    ['anything but a text', (c) => c.addCustomFilter('notEqual', 'East'), [7]],
+  ])('compares dates, booleans, formula results and errors with %s', (_case, add, hidden) => {
     const workbook = new Workbook();
     workbook
       .addWorksheet()
       .writeColumn(0, 0, ['Value', 7, true, new Date('2026-01-01')])
       .writeFormula(4, 0, '=3+4')
-      .autofilter(0, 0, 4, 0)
-      .filterColumn(0, new FilterCondition().addCustomFilter('greaterThan', 1));
-    expect(hiddenRows(sheetXml(workbook))).toEqual([3, 4, 5]);
+      .writeFormula(5, 0, new Formula('=3+4').setResult('7'))
+      .writeFormula(6, 0, new Formula('="East"').setResult('East'))
+      .writeNumber(7, 0, Number.NaN)
+      .autofilter(0, 0, 7, 0)
+      .filterColumn(0, add(new FilterCondition()));
+    expect(hiddenRows(sheetXml(workbook))).toEqual(hidden);
   });
 
   test('needs an autofilter range with the column', () => {

@@ -528,7 +528,7 @@ describe('Chart axis crossing', () => {
 describe('Chart axis scale', () => {
   test('writes the bounds of a value axis', () => {
     expect(axisXml(newChart().yAxis().setMin(-0.5).setMax(1e21))).toContain(
-      '<c:max val="1000000000000000000000"/><c:min val="-0.5"/>',
+      '<c:max val="1E+21"/><c:min val="-0.5"/>',
     );
     const chart = newChart('scatter');
     chart.xAxis().setMin(1).setMax(5).setMajorUnit(2);
@@ -824,7 +824,7 @@ describe('Chart axes of the wrong kind', () => {
 
   test.each(['bar', 'barStacked', 'barPercentStacked'])('reject dates in %s charts', (type) => {
     expect(() => newChart(type).yAxis().setDateAxis(true)).toThrow(
-      invalidArg("rust_xlsxwriter 0.107.0 can't write the date axis of a bar chart"),
+      invalidArg("rust_xlsxwriter 0.109.0 can't write the date axis of a bar chart"),
     );
   });
 

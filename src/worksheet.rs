@@ -69,7 +69,28 @@ pub(crate) struct SheetState {
     /// the last row.
     pivot_table_cells: RefCell<Vec<(u16, u32, u32)>>,
     objects: RefCell<DrawingObjects>,
+    /// The cells with a formula. They stay empty in constant and low memory mode,
+    /// where the result of a written formula can't be set.
+    formula_cells: RefCell<HashSet<(u32, u16)>>,
+    blank_numbers: Cell<BlankNumbers>,
     is_chartsheet: bool,
+}
+
+/// The numbers without a place in a file that are written as an empty string,
+/// which leaves a cell alone unless there is a format.
+#[derive(Clone, Copy, Default)]
+struct BlankNumbers {
+    nan: bool,
+    infinity: bool,
+    neg_infinity: bool,
+}
+
+impl BlankNumbers {
+    fn contains(self, number: f64) -> bool {
+        self.nan && number.is_nan()
+            || self.infinity && number == f64::INFINITY
+            || self.neg_infinity && number == f64::NEG_INFINITY
+    }
 }
 
 /// The row, the column and the offsets of an object. Another object of the same kind
@@ -117,6 +138,8 @@ impl SheetState {
             hides_rows_after_saves: Cell::new(None),
             pivot_table_cells: RefCell::new(vec![]),
             objects: RefCell::default(),
+            formula_cells: RefCell::default(),
+            blank_numbers: Cell::default(),
             is_chartsheet,
         }
     }
@@ -152,20 +175,71 @@ impl RuscWorksheet {
     fn writes_rows_to_disk(&self) -> bool {
         self.workbook.is_disk_worksheet(self.index)
     }
-}
 
-/// The result for `Worksheet::set_formula_result()`, which ignores a cell
-/// without a formula apart from a warning on stderr. It converts the result to
-/// a string only to store it, and `stored` records that.
-struct FormulaResult<'a> {
-    result: String,
-    stored: &'a Cell<bool>,
-}
+    /// Takes note of a cell that got a formula.
+    fn note_formula(&self, row: u32, col: u16) {
+        if !self.writes_rows_to_disk() {
+            self.state.formula_cells.borrow_mut().insert((row, col));
+        }
+    }
 
-impl From<FormulaResult<'_>> for String {
-    fn from(result: FormulaResult<'_>) -> Self {
-        result.stored.set(true);
-        result.result
+    /// Takes note of a cell whose content was replaced or removed.
+    fn note_no_formula(&self, row: u32, col: u16) {
+        let mut cells = self.state.formula_cells.borrow_mut();
+        if !cells.is_empty() {
+            cells.remove(&(row, col));
+        }
+    }
+
+    /// Takes note of cells whose content was replaced.
+    fn note_no_formulas(&self, (first_row, first_col, last_row, last_col): (u32, u16, u32, u16)) {
+        let mut cells = self.state.formula_cells.borrow_mut();
+        let rows = first_row..=last_row;
+        let cols = first_col..=last_col;
+        // Goes through the range or the formulas, whichever are fewer.
+        if rows.clone().count().saturating_mul(cols.len()) > cells.len() {
+            cells.retain(|(row, col)| !rows.contains(row) || !cols.contains(col));
+        } else {
+            for row in rows {
+                for col in cols.clone() {
+                    cells.remove(&(row, col));
+                }
+            }
+        }
+    }
+
+    /// Takes note of an array formula, which is in the first cell of its range.
+    /// The others get a number.
+    fn note_array_formula(&self, range: (u32, u16, u32, u16)) {
+        self.note_no_formulas(range);
+        self.note_formula(range.0, range.1);
+    }
+
+    /// Takes note of the cells that a table writes.
+    fn note_table(&self, range: (u32, u16, u32, u16), table: &RuscTable) {
+        let (mut first_row, first_col, mut last_row, last_col) = range;
+        if table.get_table().has_header_row() {
+            self.note_no_formulas((first_row, first_col, first_row, last_col));
+            first_row += 1;
+        }
+        let total_row = table.get_table().has_total_row().then_some(last_row);
+        if total_row.is_some() {
+            last_row = last_row.saturating_sub(1);
+        }
+        for (col, cells) in (first_col..=last_col).zip(table.column_cells()) {
+            if let Some(total_row) = total_row {
+                if cells.has_total_label {
+                    self.note_no_formula(total_row, col);
+                } else if cells.has_total_formula {
+                    self.note_formula(total_row, col);
+                }
+            }
+            if cells.has_formula {
+                for row in first_row..=last_row {
+                    self.note_formula(row, col);
+                }
+            }
+        }
     }
 }
 
@@ -235,8 +309,10 @@ impl<T> OrJsError for std::result::Result<T, rust_xlsxwriter::XlsxError> {
 }
 
 /// Writes `value` like `rust_xlsxwriter` writes `Option` cell data: no value
-/// leaves the cell alone, or writes a blank cell when there is a format. A date
-/// is written with its format from `dates`, so that it displays as a date.
+/// leaves the cell alone, or writes a blank cell when there is a format, and so
+/// does an empty string or one of `blank_numbers`. A date is written with its
+/// format from `dates`, so that it displays as a date. Returns whether the cell
+/// was written.
 fn write_cell(
     worksheet: &mut rust_xlsxwriter::Worksheet,
     row: u32,
@@ -244,7 +320,14 @@ fn write_cell(
     value: Option<CellValue>,
     format: Option<&Format>,
     dates: &DateTimeFormats,
-) -> std::result::Result<(), rust_xlsxwriter::XlsxError> {
+    blank_numbers: BlankNumbers,
+) -> std::result::Result<bool, rust_xlsxwriter::XlsxError> {
+    let is_written = match (&value, format) {
+        (None, None) => false,
+        (Some(CellValue::String(s)), None) => !s.is_empty(),
+        (Some(CellValue::Number(n)), None) => !blank_numbers.contains(*n),
+        _ => true,
+    };
     match (value, format) {
         (Some(CellValue::DateTime(time)), _) => {
             let datetime = from_js_time(time)?;
@@ -261,9 +344,9 @@ fn write_cell(
             worksheet.write_boolean_with_format(row, col, b, f)
         }
         (None, Some(f)) => worksheet.write_blank(row, col, f),
-        (None, None) => return Ok(()),
+        (None, None) => Ok(worksheet),
     }
-    .map(|_| ())
+    .map(|_| is_written)
 }
 
 /// Reads the array of cell values at `index` of `arrays`; `kind` names it in
@@ -342,8 +425,20 @@ impl RuscWorksheet {
 
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
-        write_cell(ws, row, col, value, format.as_deref(), &dates)
-            .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to write: {}", e)))
+        let is_written = write_cell(
+            ws,
+            row,
+            col,
+            value,
+            format.as_deref(),
+            &dates,
+            self.state.blank_numbers.get(),
+        )
+        .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to write: {}", e)))?;
+        if is_written {
+            self.note_no_formula(row, col);
+        }
+        Ok(())
     }
 
     /// Write an array of values as a row starting at the given column.
@@ -465,6 +560,10 @@ impl RuscWorksheet {
                 format!("Failed to write string: {}", e),
             )
         })?;
+        // An empty string leaves the cell alone.
+        if !value.is_empty() {
+            self.note_no_formula(row, col);
+        }
         Ok(())
     }
 
@@ -486,6 +585,9 @@ impl RuscWorksheet {
                 format!("Failed to write number: {}", e),
             )
         })?;
+        if !self.state.blank_numbers.get().contains(value) {
+            self.note_no_formula(row, col);
+        }
         Ok(())
     }
 
@@ -507,6 +609,7 @@ impl RuscWorksheet {
                 format!("Failed to write boolean: {}", e),
             )
         })?;
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -528,6 +631,7 @@ impl RuscWorksheet {
                 format!("Failed to write blank cell: {}", e),
             )
         })?;
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -598,7 +702,7 @@ impl RuscWorksheet {
                 format!("Failed to write datetime: {}", e),
             )
         })?;
-
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -636,7 +740,7 @@ impl RuscWorksheet {
                 format!("Failed to write datetime: {}", e),
             )
         })?;
-
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -679,7 +783,7 @@ impl RuscWorksheet {
                 format!("Failed to write datetime: {}", e),
             )
         })?;
-
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -720,7 +824,7 @@ impl RuscWorksheet {
                 format!("Failed to write datetime: {}", e),
             )
         })?;
-
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -1076,7 +1180,9 @@ impl RuscWorksheet {
         self.with_worksheet(|ws| {
             ws.clear_cell(row, col);
             Ok(())
-        })
+        })?;
+        self.note_no_formula(row, col);
+        Ok(())
     }
 
     /// Remove the format of a cell, keeping its data
@@ -1246,7 +1352,7 @@ impl RuscWorksheet {
                 format!("Failed to merge range: {}", e),
             )
         })?;
-
+        self.note_no_formulas((first_row, first_col, last_row, last_col));
         Ok(())
     }
 
@@ -1355,7 +1461,7 @@ impl RuscWorksheet {
                 format!("Failed to write formula: {}", e),
             )
         })?;
-
+        self.note_formula(row, col);
         Ok(())
     }
 
@@ -1390,7 +1496,7 @@ impl RuscWorksheet {
                 format!("Failed to write dynamic formula: {}", e),
             )
         })?;
-
+        self.note_formula(row, col);
         Ok(())
     }
 
@@ -1430,7 +1536,7 @@ impl RuscWorksheet {
                 format!("Failed to write array formula: {}", e),
             )
         })?;
-
+        self.note_array_formula((first_row, first_col, last_row, last_col));
         Ok(())
     }
 
@@ -1462,7 +1568,9 @@ impl RuscWorksheet {
                     .write_dynamic_array_formula(first_row, first_col, last_row, last_col, formula),
             }
             .or_js_error("write dynamic array formula")
-        })
+        })?;
+        self.note_array_formula((first_row, first_col, last_row, last_col));
+        Ok(())
     }
 
     /// Set the result of a formula that is already written, for applications
@@ -1479,25 +1587,17 @@ impl RuscWorksheet {
             ));
         }
 
-        let stored = Cell::new(false);
-        self.with_worksheet(|ws| {
-            ws.set_formula_result(
-                row,
-                col,
-                FormulaResult {
-                    result,
-                    stored: &stored,
-                },
-            );
-            Ok(())
-        })?;
-        if !stored.get() {
+        // `rust_xlsxwriter` only prints a warning.
+        if !self.state.formula_cells.borrow().contains(&(row, col)) {
             return Err(Error::new(
                 Status::InvalidArg,
                 format!("The cell at row {row}, col {col} doesn't contain a formula"),
             ));
         }
-        Ok(())
+        self.with_worksheet(|ws| {
+            ws.set_formula_result(row, col, result);
+            Ok(())
+        })
     }
 
     /// Set the result of formulas that are written afterwards without one; it is
@@ -1510,31 +1610,51 @@ impl RuscWorksheet {
         })
     }
 
-    /// Set the string that is written for NaN; it is "NAN" by default
+    /// Set the string that is written for NaN; it is the error #NUM! by default
     #[napi]
     pub fn set_nan_value(&self, value: String) -> Result<()> {
+        let nan = value.is_empty();
         self.with_worksheet(|ws| {
             ws.set_nan_value(value);
             Ok(())
-        })
+        })?;
+        let numbers = self.state.blank_numbers.get();
+        self.state
+            .blank_numbers
+            .set(BlankNumbers { nan, ..numbers });
+        Ok(())
     }
 
-    /// Set the string that is written for Infinity; it is "INF" by default
+    /// Set the string that is written for Infinity; it is the error #DIV/0! by default
     #[napi]
     pub fn set_infinity_value(&self, value: String) -> Result<()> {
+        let infinity = value.is_empty();
         self.with_worksheet(|ws| {
             ws.set_infinity_value(value);
             Ok(())
-        })
+        })?;
+        let numbers = self.state.blank_numbers.get();
+        self.state.blank_numbers.set(BlankNumbers {
+            infinity,
+            ..numbers
+        });
+        Ok(())
     }
 
-    /// Set the string that is written for -Infinity; it is "-INF" by default
+    /// Set the string that is written for -Infinity; it is the error #DIV/0! by default
     #[napi]
     pub fn set_neg_infinity_value(&self, value: String) -> Result<()> {
+        let neg_infinity = value.is_empty();
         self.with_worksheet(|ws| {
             ws.set_neg_infinity_value(value);
             Ok(())
-        })
+        })?;
+        let numbers = self.state.blank_numbers.get();
+        self.state.blank_numbers.set(BlankNumbers {
+            neg_infinity,
+            ..numbers
+        });
+        Ok(())
     }
 
     /// Insert a checkbox, a boolean that Excel 365 shows as a checkbox
@@ -1555,7 +1675,9 @@ impl RuscWorksheet {
                 None => ws.insert_checkbox(row, col, checked),
             }
             .or_js_error("insert checkbox")
-        })
+        })?;
+        self.note_no_formula(row, col);
+        Ok(())
     }
 
     /// Add data validation to a cell or range
@@ -2946,25 +3068,17 @@ impl RuscWorksheet {
         format: Option<&RuscFormat>,
     ) -> Result<()> {
         let (row, col) = cell(row, col)?;
-        // `rust_xlsxwriter` writes the fragment of a cell link apart from the
-        // URL, but for an embedded image also leaves it in the URL.
-        if image.has_link_fragment() {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "The link of an embedded image can't have a '#' part, except for an 'internal:' link",
-            ));
-        }
         self.with_worksheet(|ws| {
-            self.workbook.embed_image(image, || {
-                match format {
-                    Some(format) => {
-                        ws.embed_image_with_format(row, col, image.get_image(), &format.to_format())
-                    }
-                    None => ws.embed_image(row, col, image.get_image()),
+            match format {
+                Some(format) => {
+                    ws.embed_image_with_format(row, col, image.get_image(), &format.to_format())
                 }
-                .or_js_error("embed image")
-            })
-        })
+                None => ws.embed_image(row, col, image.get_image()),
+            }
+            .or_js_error("embed image")
+        })?;
+        self.note_no_formula(row, col);
+        Ok(())
     }
 
     /// Set an image as the background of the worksheet
@@ -3003,7 +3117,7 @@ impl RuscWorksheet {
                     format!("Failed to add table: {}", e),
                 )
             })?;
-
+        self.note_table((first_row, first_col, last_row, last_col), table);
         Ok(())
     }
 
@@ -3216,7 +3330,9 @@ impl RuscWorksheet {
                 None => ws.write_url(row, col, url),
             }
             .or_js_error("write URL")
-        })
+        })?;
+        self.note_no_formula(row, col);
+        Ok(())
     }
 
     /// Fails if a save has hidden rows for the filters of this worksheet.
@@ -3247,7 +3363,8 @@ impl RuscWorksheet {
             )
         })?;
 
-        let segments = rich_string_segments(rich_text);
+        let default_format = self.workbook.default_format();
+        let segments = rich_string_segments(rich_text, &default_format);
         let cell_format = cell_format.map(RuscFormat::to_format);
 
         if segments.is_empty() {
@@ -3258,6 +3375,7 @@ impl RuscWorksheet {
                         format!("Failed to write blank cell: {}", e),
                     )
                 })?;
+                self.note_no_formula(row, col);
             }
             return Ok(());
         }
@@ -3276,7 +3394,7 @@ impl RuscWorksheet {
                 format!("Failed to write rich string: {}", e),
             )
         })?;
-
+        self.note_no_formula(row, col);
         Ok(())
     }
 
@@ -3322,17 +3440,30 @@ impl RuscWorksheet {
             None => None,
         };
 
-        self.with_worksheet(|ws| {
-            // `u16::MAX` is past Excel's column limit too, so a column that
-            // doesn't fit is rejected like any other after the last one.
-            let col = u16::try_from(column).unwrap_or(u16::MAX);
-            write_cell(ws, row, col, value, format, dates).map_err(|error| {
+        // `u16::MAX` is past Excel's column limit too, so a column that doesn't
+        // fit is rejected like any other after the last one.
+        let col = u16::try_from(column).unwrap_or(u16::MAX);
+        let is_written = self.with_worksheet(|ws| {
+            write_cell(
+                ws,
+                row,
+                col,
+                value,
+                format,
+                dates,
+                self.state.blank_numbers.get(),
+            )
+            .map_err(|error| {
                 Error::new(
                     Status::GenericFailure,
                     format!("Failed to write at row {row}, col {column}: {error}"),
                 )
             })
-        })
+        })?;
+        if is_written {
+            self.note_no_formula(row, col);
+        }
+        Ok(())
     }
 
     /// Runs `f` on this worksheet while holding the workbook lock.

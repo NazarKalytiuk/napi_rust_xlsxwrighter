@@ -51,13 +51,6 @@ pub(crate) fn to_url(data: RuscUrlData) -> Result<Url> {
     Ok(url)
 }
 
-/// Whether a link to a website or a file has a `#` part, which
-/// `rust_xlsxwriter` stores apart from the rest. It doesn't for an `internal:`
-/// link.
-pub(crate) fn has_external_fragment(url: &str) -> bool {
-    !url.starts_with("internal:") && url.contains("://") && url.contains('#')
-}
-
 /// The link of an image or a shape, which has no text. `object` names it in
 /// errors, e.g. `"an image"`.
 pub(crate) fn to_object_url(object: &str, data: RuscUrlData) -> Result<Url> {

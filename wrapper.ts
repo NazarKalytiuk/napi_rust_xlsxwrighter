@@ -1399,7 +1399,8 @@ export type FilterCriteria =
  *
  * It is either a list of the values to show, or one or two custom filters such as
  * "greater than 4000". Excel has no mix of both, so adding one to the other throws. Upper and
- * lower case are the same, and so are the number 5 and the text `'5'`.
+ * lower case are the same. It makes no difference whether a filter has the number 5 or the
+ * text `'5'`.
  *
  * @example
  * // Cells with one of the values, and blank cells
@@ -1426,7 +1427,8 @@ export class FilterCondition {
   /**
    * Show the cells with a value, besides those of earlier calls
    * @param value - Text or number. Excel compares it with the text that a cell displays, so
-   *   use custom filters for numbers with a number format such as `$#,##0`.
+   *   use custom filters for numbers with a number format such as `$#,##0`. Numbers between
+   *   -0.01 and 0.01 are written as `5E-3`, which cells don't display: pass the text `'0.005'`.
    * @throws If the text is blank, the number isn't finite or there is a custom filter
    */
   addListFilter(value: string | number): this {
@@ -1451,9 +1453,8 @@ export class FilterCondition {
    * characters and `?` for one; `~` before them makes them plain. To show all cells that
    * aren't blank, use `'notEqual'` with one space, `' '`.
    *
-   * {@link Worksheet.filterColumn} can't hide rows automatically for `notEqual`, the `not*`
-   * criteria, wildcards, and spaces around the text that a cell begins with, ends with or
-   * contains.
+   * {@link Worksheet.filterColumn} can't hide rows automatically for wildcards, and for spaces
+   * around the text of the criteria from `beginsWith` on.
    * @param criteria - Comparison
    * @param value - Text or number to compare with
    * @throws If there are two custom filters already or a list filter, or the value is blank
@@ -4042,10 +4043,10 @@ export class Worksheet extends Sheet {
   }
 
   /**
-   * Set the string that is written for `NaN`, which Excel has no number for. It
-   * applies to numbers that are written after the call. An empty string leaves the
-   * cell empty, or writes a blank cell when a format is given.
-   * @param value - String to write (default: `NAN`)
+   * Set a string to write for `NaN`, which Excel has no number for. Without one the cell
+   * gets the error `#NUM!`. The string applies to numbers that are written after the call.
+   * An empty string leaves the cell alone, or writes a blank cell when a format is given.
+   * @param value - String to write
    * @example
    * worksheet.setNanValue('n/a').write(0, 0, NaN);
    */
@@ -4055,10 +4056,10 @@ export class Worksheet extends Sheet {
   }
 
   /**
-   * Set the string that is written for `Infinity`, which Excel has no number for. It
-   * applies to numbers that are written after the call. An empty string leaves the
-   * cell empty, or writes a blank cell when a format is given.
-   * @param value - String to write (default: `INF`)
+   * Set a string to write for `Infinity`, which Excel has no number for. Without one the
+   * cell gets the error `#DIV/0!`. The string applies to numbers that are written after the
+   * call. An empty string leaves the cell alone, or writes a blank cell when a format is given.
+   * @param value - String to write
    * @example
    * worksheet.setInfinityValue('∞').write(0, 0, Infinity);
    */
@@ -4068,10 +4069,10 @@ export class Worksheet extends Sheet {
   }
 
   /**
-   * Set the string that is written for `-Infinity`, which Excel has no number for. It
-   * applies to numbers that are written after the call. An empty string leaves the
-   * cell empty, or writes a blank cell when a format is given.
-   * @param value - String to write (default: `-INF`)
+   * Set a string to write for `-Infinity`, which Excel has no number for. Without one the
+   * cell gets the error `#DIV/0!`. The string applies to numbers that are written after the
+   * call. An empty string leaves the cell alone, or writes a blank cell when a format is given.
+   * @param value - String to write
    * @example
    * worksheet.setNegInfinityValue('-∞').write(0, 0, -Infinity);
    */
@@ -4174,20 +4175,23 @@ export class Worksheet extends Sheet {
    *
    * An Excel file stores the condition and, separately, which rows are hidden: Excel applies
    * the filter itself only when the user does. Saving therefore hides the rows that don't
-   * match, by comparing the strings and numbers in the column:
-   * - **Other cells never match.** A row with a boolean, a `Date` or a formula in the column is
-   *   hidden by every condition.
-   * - **Text is compared with a number as text**, so a cell with `'n/a'` is shown for "greater
-   *   than 5", while Excel compares only numbers with a number.
-   * - Conditions that would hide the wrong rows throw: `notEqual`, the `not*` criteria,
-   *   wildcards, and spaces around a text that cells begin with, end with or contain.
+   * match, by comparing the values in the column:
+   * - **A formula has the result that was set for it**, or 0 without one: nothing calculates it
+   *   before Excel opens the file. Set results with {@link Formula.setResult}.
+   * - A custom filter with a number compares only numbers, which `Date`s are too: a cell with
+   *   the text `'n/a'` or `'5'` isn't "greater than 4". A list filter for 5 also shows the text
+   *   `'5'`.
+   * - Booleans match a list filter with the text `'TRUE'` or `'FALSE'`. Booleans and errors
+   *   match no custom filter, except for `notEqual` and the other `not*` criteria.
+   * - Conditions that would hide the wrong rows throw: wildcards, and spaces around a text that
+   *   cells begin with, end with or contain, or don't.
    * - In constant and low memory mode the rows are already on disk, so every condition throws.
    * - Rows hidden by a save stay hidden. After it `filterColumn()`, `autofilter()` and
    *   `filterAutomaticOff()` throw. If you write a matching value to a hidden row, show the row
    *   with {@link Worksheet.setRowUnhidden}.
    *
-   * In the first four cases call {@link Worksheet.filterAutomaticOff} first and hide the rows
-   * yourself.
+   * If a condition throws or a formula has no result, call {@link Worksheet.filterAutomaticOff}
+   * first and hide the rows yourself.
    * @param col - Column number (0-indexed) in the autofilter range
    * @param condition - Values to show or comparisons; the worksheet keeps a copy
    * @throws If there is no autofilter, the column is outside its range, the condition is empty
@@ -4908,19 +4912,16 @@ export class Worksheet extends Sheet {
    * size of the cell and moves with it, so its own size, scale and object movement are
    * not used. Excel versions before 365 show `#VALUE!` instead.
    *
-   * A file embedded several times is stored once, together with its alt text and
-   * decorative setting, so these must be the same for every copy in the workbook.
+   * A file embedded several times is stored once; each copy has its own alt text and
+   * decorative setting.
    * In constant and low memory mode, the image belongs to a row like any other cell
    * value: it is lost if a later row has already been written.
    *
-   * A link set with {@link Image.setUrl} becomes the link of the cell. It can't have a
-   * `#` part, as in `https://example.com/#top`, unless it is an `internal:` link.
+   * A link set with {@link Image.setUrl} becomes the link of the cell.
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param image - Image instance
    * @param format - Optional format to apply to the cell
-   * @throws If the same file is already embedded with another alt text or decorative
-   *   setting, or if the link of the image has a `#` part
    * @example
    * worksheet
    *   .setRowHeight(1, 60)
@@ -5408,7 +5409,7 @@ export class Chart {
    * Categories with several levels are a range of several columns, such as `Sheet1!$A$2:$B$7`.
    * Each row of it must have a cell in the worksheet when the workbook is saved, or the save
    * fails and the workbook can't be used any more. If a row is empty, write any cell in it, in
-   * any column. In low memory mode also write a cell below the range before saving.
+   * any column. In constant and low memory mode also write a cell below the range before saving.
    * @see https://github.com/jmcnamara/rust_xlsxwriter/issues/267
    * @param options - Series configuration options
    * @example
@@ -7007,9 +7008,8 @@ export class ChartTrendline {
 
   /**
    * Set the fill and border of the label. The trendline keeps a copy of `format`.
-   * @param format - Chart format, or one line or fill. It needs {@link displayEquation}:
-   *   `rust_xlsxwriter` can't format a label with only the R-squared value, so a series doesn't
-   *   take such a trendline.
+   * @param format - Chart format, or one line or fill. A series only takes it if the trendline
+   *   has a label, see {@link displayEquation} and {@link displayRSquared}.
    */
   setLabelFormat(format: ChartFormatLike): this {
     this._native.setLabelFormat(format._native);
@@ -7018,7 +7018,8 @@ export class ChartTrendline {
 
   /**
    * Set the font of the label. The trendline keeps a copy of `font`.
-   * @param font - Chart font. It needs {@link displayEquation}, see {@link setLabelFormat}.
+   * @param font - Chart font. A series only takes it if the trendline has a label, see
+   *   {@link displayEquation} and {@link displayRSquared}.
    */
   setLabelFont(font: ChartFont): this {
     this._native.setLabelFont(font._native);
@@ -7362,7 +7363,7 @@ export class ChartDataLabel {
 
   /**
    * Set the font. The label keeps a copy of `font`.
-   * @param font - Chart font. In a custom label with a value or number format but without a
+   * @param font - Chart font. In a custom label with a number format but without a value or a
    *   format, it needs a color.
    */
   setFont(font: ChartFont): this {
@@ -9491,8 +9492,7 @@ export class Shape {
    * Add a link to the shape
    * @param url - URL string, or a {@link Url} with a tip; a `Url` with a text throws,
    *   because shapes have none
-   * @throws If the URL is invalid, or is one of a website or a file with a `#` part, which can't be
-   *   written. Links to a place in the workbook, such as `'internal:Sheet1!A1'`, work.
+   * @throws If the URL is invalid
    * @example
    * shape.setUrl(new Url('https://example.com').setTip('Open the website'));
    */
@@ -9705,7 +9705,8 @@ export class Workbook {
    * Must be called before adding worksheets.
    * @param format - Default cell format
    * @param rowHeight - Default row height in whole pixels, from 1
-   * @param columnWidth - Supported default column width in pixels: 56, 64, 72, 80, 96, 104, or 120
+   * @param columnWidth - Supported default column width in pixels: 56, 64, 72, 80, 88, 96, 104,
+   *   120, 128 or 136
    */
   setDefaultFormat(format: Format, rowHeight: number, columnWidth: number): void {
     return this._native.setDefaultFormat(format._native, rowHeight, columnWidth);

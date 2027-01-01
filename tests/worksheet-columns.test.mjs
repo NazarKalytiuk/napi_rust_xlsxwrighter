@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { Format, Formula, Workbook } from '../wrapper.ts';
+import { Format, Formula, Image, RichText, Table, TableColumn, Workbook } from '../wrapper.ts';
 import { readCellStyle, readXlsxPart } from './test-helpers.mjs';
 
 const modes = [
@@ -37,6 +37,7 @@ function readCells(xlsx) {
       case 'b':
         return text === '1';
       case 'inlineStr':
+      case 'e':
         return text;
       default:
         return text === undefined ? null : Number(text);
@@ -158,6 +159,15 @@ describe('writeColumnMatrix', () => {
   });
 });
 
+test.each(modes)('writes every digit of large and small numbers in %s mode', (_mode, add) => {
+  const numbers = [0.01, 0.001, 1.1e-7, 0.1 + 0.2, 1e15, 1e16, -1.5e300, 5e-324, Number.MAX_VALUE];
+  const xlsx = save(add, (worksheet) => worksheet.writeColumn(0, 0, numbers));
+  expect(Object.values(readCells(xlsx))).toEqual(numbers);
+  const sheet = readXlsxPart(xlsx, 'xl/worksheets/sheet1.xml');
+  expect(sheet).toContain('<c r="A2"><v>1E-3</v></c>');
+  expect(sheet).toContain('<c r="A6"><v>1E+16</v></c>');
+});
+
 describe('NaN and infinite numbers', () => {
   const numbers = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
   const bold = new Format().setBold();
@@ -188,8 +198,12 @@ describe('NaN and infinite numbers', () => {
   ];
 
   describe.each(modes)('in %s mode', (_mode, add) => {
-    test.each(writers)('%s writes the default strings', (_writer, write) => {
-      expect(readCells(save(add, write))).toEqual({ A1: 'NAN', A2: 'INF', A3: '-INF' });
+    test.each(writers)('%s writes errors by default', (_writer, write) => {
+      const xlsx = save(add, write);
+      expect(readCells(xlsx)).toEqual({ A1: '#NUM!', A2: '#DIV/0!', A3: '#DIV/0!' });
+      const sheet = readXlsxPart(xlsx, 'xl/worksheets/sheet1.xml');
+      expect(sheet.match(/ t="e"><v>#/g)).toHaveLength(3);
+      expect(xlsx.includes('xl/sharedStrings.xml')).toBe(false);
     });
 
     test.each(writers)('%s writes the strings that were set', (_writer, write) => {
@@ -212,9 +226,9 @@ describe('NaN and infinite numbers', () => {
       .writeRow(1, 0, numbers);
 
     expect(readCells(workbook.saveToBuffer())).toEqual({
-      A1: 'NAN',
-      B1: 'INF',
-      C1: '-INF',
+      A1: '#NUM!',
+      B1: '#DIV/0!',
+      C1: '#DIV/0!',
       A2: 'n/a',
       B2: 'max',
       C2: 'min',
@@ -231,6 +245,30 @@ describe('NaN and infinite numbers', () => {
     expect(readCells(xlsx)).toEqual({ B1: null });
   });
 });
+
+/** A table with a total row, whose columns are set up by `columns`. */
+const tableWithTotals = (columns) =>
+  new Table().setColumns(columns.map((set) => set(new TableColumn()))).setTotalRow(true);
+
+/**
+ * Sets the result of each formula in A1:D5 to the name of its cell. Returns the
+ * cells that took it, with the result.
+ */
+function setFormulaResults(worksheet) {
+  const accepted = [];
+  for (let row = 0; row < 5; row++) {
+    for (const [col, letter] of ['A', 'B', 'C', 'D'].entries()) {
+      const cell = `${letter}${row + 1}`;
+      try {
+        worksheet.setFormulaResult(row, col, cell);
+        accepted.push([cell, cell]);
+      } catch (error) {
+        if (!error.message.includes("doesn't contain a formula")) throw error;
+      }
+    }
+  }
+  return accepted;
+}
 
 describe('Formulas', () => {
   test.each(modes)('writeDynamicArrayFormula fills its range in %s mode', (_mode, add) => {
@@ -292,6 +330,167 @@ describe('Formulas', () => {
         message: "The cell at row 2, col 1 doesn't contain a formula",
       }),
     );
+  });
+
+  describe('setFormulaResult takes the cells that have a formula in the file', () => {
+    const bold = new Format().setBold();
+    const date = [2026, 1, 2];
+    const writers = {
+      'write a number': (ws) => ws.write(2, 1, 5),
+      'write a text': (ws) => ws.write(2, 1, 'text'),
+      'write an empty text': (ws) => ws.write(2, 1, ''),
+      'write an empty text with a format': (ws) => ws.write(2, 1, '', bold),
+      'write null': (ws) => ws.write(2, 1, null),
+      'write null with a format': (ws) => ws.write(2, 1, null, bold),
+      'write NaN': (ws) => ws.write(2, 1, Number.NaN),
+      'write NaN as an empty text': (ws) => ws.setNanValue('').write(2, 1, Number.NaN),
+      'write Infinity as an empty text with a format': (ws) =>
+        ws.setInfinityValue('').write(2, 1, Number.POSITIVE_INFINITY, bold),
+      'write a date': (ws) => ws.write(2, 1, new Date(0)),
+      writeWithFormat: (ws) => ws.writeWithFormat(2, 1, 5, bold),
+      writeRow: (ws) => ws.writeRow(2, 0, [1, 2]),
+      'writeRow without a value': (ws) => ws.writeRow(2, 0, [1, null]),
+      writeRows: (ws) =>
+        ws.writeRows(1, 1, [
+          [1, 2],
+          ['', 3],
+        ]),
+      writeColumn: (ws) => ws.writeColumn(0, 1, [1, 2, true]),
+      writeColumnMatrix: (ws) => ws.writeColumnMatrix(2, 0, [[1], [2]]),
+      writeString: (ws) => ws.writeString(2, 1, 'text'),
+      'writeString without a text': (ws) => ws.writeString(2, 1, ''),
+      writeNumber: (ws) => ws.writeNumber(2, 1, 5),
+      'writeNumber with NaN': (ws) => ws.writeNumber(2, 1, Number.NaN),
+      'writeNumber with NaN as an empty text': (ws) =>
+        ws.setNanValue('').writeNumber(2, 1, Number.NaN),
+      writeBoolean: (ws) => ws.writeBoolean(2, 1, true),
+      writeBlank: (ws) => ws.writeBlank(2, 1, bold),
+      writeDatetimeFromTimestamp: (ws) => ws.writeDatetimeFromTimestamp(2, 1, 0),
+      writeDatetimeFromYmd: (ws) => ws.writeDatetimeFromYmd(2, 1, ...date),
+      writeDatetimeFromYmdHms: (ws) => ws.writeDatetimeFromYmdHms(2, 1, ...date, 3, 4, 5),
+      writeDatetimeFromString: (ws) => ws.writeDatetimeFromString(2, 1, '2026-01-02'),
+      writeRichString: (ws) =>
+        ws.writeRichString(2, 1, new RichText().addSegment('a').addSegment('b', bold)),
+      'writeRichString without a text': (ws) => ws.writeRichString(2, 1, new RichText()),
+      'writeRichStringWithFormat without a text': (ws) =>
+        ws.writeRichStringWithFormat(2, 1, new RichText(), bold),
+      writeUrl: (ws) => ws.writeUrl(2, 1, 'https://example.com'),
+      writeUrlWithText: (ws) => ws.writeUrlWithText(2, 1, 'https://example.com', 'text'),
+      insertCheckbox: (ws) => ws.insertCheckbox(2, 1, true),
+      embedImage: (ws) => ws.embedImage(2, 1, new Image('tests/test-image.png')),
+      mergeRange: (ws) => ws.mergeRange(1, 0, 3, 2, 'text'),
+      'mergeRange beginning with the cell': (ws) => ws.mergeRange(2, 1, 3, 2, 'text'),
+      writeFormula: (ws) => ws.writeFormula(2, 1, '=B9'),
+      writeDynamicFormula: (ws) => ws.writeDynamicFormula(2, 1, '=SORT(A1:A2)'),
+      writeArrayFormula: (ws) => ws.writeArrayFormula(1, 0, 3, 2, '=A7:C9'),
+      'writeArrayFormula beginning with the cell': (ws) =>
+        ws.writeArrayFormula(2, 1, 3, 2, '=A7:B8'),
+      writeDynamicArrayFormula: (ws) => ws.writeDynamicArrayFormula(1, 0, 3, 2, '=A7:C9'),
+      clearCell: (ws) => ws.clearCell(2, 1),
+      clearCellFormat: (ws) => ws.clearCellFormat(2, 1),
+      setCellFormat: (ws) => ws.setCellFormat(2, 1, bold),
+      setRangeFormat: (ws) => ws.setRangeFormat(0, 0, 4, 4, bold),
+      insertImage: (ws) => ws.insertImage(2, 1, new Image('tests/test-image.png')),
+      'addTable with its header in the row': (ws) => ws.addTable(2, 0, 4, 2, new Table()),
+      'addTable with data in the row': (ws) => ws.addTable(1, 0, 4, 2, new Table()),
+      'addTable without a header': (ws) => ws.addTable(2, 0, 4, 2, new Table().setHeaderRow(false)),
+      'addTable with column formulas': (ws) =>
+        ws.addTable(
+          1,
+          0,
+          4,
+          2,
+          tableWithTotals([
+            (column) => column,
+            (column) => column.setFormula('=1+1'),
+            (column) => column,
+          ]),
+        ),
+      'addTable with a total': (ws) =>
+        ws.addTable(
+          0,
+          0,
+          2,
+          2,
+          tableWithTotals([
+            (column) => column.setFormula('=1+1'),
+            (column) => column.setTotalFunction('sum'),
+            (column) => column.setFormula('=2+2').setTotalLabel('Total'),
+          ]),
+        ),
+      'addTable with a total label': (ws) =>
+        ws.addTable(
+          0,
+          0,
+          2,
+          1,
+          tableWithTotals([
+            (column) => column,
+            (column) => column.setTotalLabel('Total').setTotalFunction('sum'),
+          ]),
+        ),
+      'addTable with an empty total label': (ws) =>
+        ws.addTable(
+          0,
+          0,
+          2,
+          1,
+          tableWithTotals([(column) => column, (column) => column.setTotalLabel('')]),
+        ),
+      'addTable without a total function': (ws) =>
+        ws.addTable(
+          0,
+          0,
+          2,
+          1,
+          tableWithTotals([
+            (column) => column.setTotalLabel('Total'),
+            (column) => column.setTotalFunction('none'),
+          ]),
+        ),
+    };
+
+    describe.each([
+      ['empty cells', (worksheet) => worksheet],
+      [
+        'formulas',
+        (worksheet) => {
+          for (let row = 0; row < 5; row++) {
+            for (let col = 0; col < 4; col++) worksheet.writeFormula(row, col, '=Z1');
+          }
+          return worksheet;
+        },
+      ],
+    ])('after %s', (_case, prepare) => {
+      test.each(Object.entries(writers))('%s', (_writer, write) => {
+        const workbook = new Workbook();
+        const worksheet = prepare(workbook.addWorksheet());
+        write(worksheet);
+
+        const accepted = setFormulaResults(worksheet);
+        const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+        const formulas = sheet.matchAll(/<c r="(\w+)"[^>]*><f[ >][^<]*<\/f><v>([^<]*)<\/v>/g);
+        expect(accepted).toEqual([...formulas].map(([, cell, result]) => [cell, result]));
+      });
+    });
+  });
+
+  test.each(['NaN', 'inf', '-Infinity'])('writes the result %s as a text', (result) => {
+    for (const [, add] of modes) {
+      const sheet = sheetXml(add, (worksheet) =>
+        worksheet.writeFormula(0, 0, new Formula('=B1').setResult(result)),
+      );
+      expect(sheet).toContain(`<c r="A1" t="str"><f>B1</f><v>${result}</v></c>`);
+    }
+  });
+
+  test.each(['#NUM!', '#DIV/0!'])('writes the result %s as an error', (result) => {
+    for (const [, add] of modes) {
+      const sheet = sheetXml(add, (worksheet) =>
+        worksheet.writeFormula(0, 0, new Formula('=B1').setResult(result)),
+      );
+      expect(sheet).toContain(`<c r="A1" t="e"><f>B1</f><v>${result}</v></c>`);
+    }
   });
 
   test.each(memoryModes)('setFormulaResult throws and changes nothing in %s mode', (_mode, add) => {

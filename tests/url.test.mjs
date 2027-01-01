@@ -174,16 +174,13 @@ describe('Image.setUrl with a Url', () => {
     ]);
   });
 
-  test.each(['https://example.com/#top', 'file:///C:\\Book.xlsx#Sheet1!A1'])(
-    'an embedded image rejects the link %s, whose # part would be written twice',
-    (link) => {
-      const worksheet = new Workbook().addWorksheet();
-      const linked = image().setUrl(new Url(link).setTip('Tip'));
-      expect(() => worksheet.embedImage(0, 0, linked)).toThrow(invalidArg("can't have a '#' part"));
-      linked.setUrl(new Url('internal:Sheet1!A1'));
-      expect(worksheet.embedImage(0, 0, linked)).toBe(worksheet);
-    },
-  );
+  test('writes the # part and the tip of the link of an embedded image', () => {
+    const url = new Url('https://example.com/a#top').setTip('Website');
+    const xlsx = save((worksheet) => worksheet.embedImage(0, 0, image().setUrl(url)));
+    expect(hyperlinks(xlsx)).toEqual([
+      '<hyperlink ref="A1" r:id="rId1" location="top" display="https://example.com/a - top" tooltip="Website"/>',
+    ]);
+  });
 
   test('rejects a text and keeps the earlier link', () => {
     const linked = image().setUrl(new Url('https://example.com/kept'));

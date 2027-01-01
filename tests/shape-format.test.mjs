@@ -553,6 +553,8 @@ describe('Shape links', () => {
     ['https://example.com/?a=1&b=2', 'https://example.com/?a=1&amp;b=2'],
     ['internal:Sheet1!A5', '#Sheet1!A5'],
     ['mailto:info@example.com', 'mailto:info@example.com'],
+    ['https://example.com/#top', 'https://example.com/#top'],
+    ['file:///C:\\Book.xlsx#Sheet1!A1', 'file:///C:\\Book.xlsx#Sheet1!A1'],
   ])('writes the link %s', (url, target) => {
     const workbook = new Workbook();
     workbook.addWorksheet().insertShape(0, 0, Shape.textbox().setUrl(url));
@@ -565,9 +567,6 @@ describe('Shape links', () => {
   });
 
   test('rejects links that cannot be written', () => {
-    for (const url of ['https://example.com/#top', 'file:///C:\\Book.xlsx#Sheet1!A1']) {
-      expect(() => Shape.textbox().setUrl(url)).toThrow(invalidArg("can't have a '#' part"));
-    }
     expect(() => Shape.textbox().setUrl('example')).toThrow(invalidArg('example'));
     expect(() => Shape.textbox().setUrl(new Url('https://example.com').setText('Text'))).toThrow(
       invalidArg('The link of a shape has no text'),

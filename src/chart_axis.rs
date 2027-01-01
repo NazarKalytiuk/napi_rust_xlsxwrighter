@@ -320,7 +320,7 @@ impl ChartAxes {
     }
 
     /// Checks that the settings of each axis go together. The secondary axes are
-    /// only in the file if a series uses them. `rust_xlsxwriter` 0.107.0 writes
+    /// only in the file if a series uses them. `rust_xlsxwriter` 0.109.0 writes
     /// them as those of a chart of `secondary_type`, but with the defaults of
     /// `chart_type`, which differs in a combined chart.
     pub(crate) fn check(
@@ -414,7 +414,7 @@ impl AxisMut<'_> {
         match Group::of(self.chart_type) {
             // It takes the X axis for the one with the categories.
             _ if is_horizontal_bar(self.chart_type) => {
-                Some("rust_xlsxwriter 0.107.0 can't write the date axis of a bar chart")
+                Some("rust_xlsxwriter 0.109.0 can't write the date axis of a bar chart")
             }
             Group::Radar => Some("Radar charts have no date axis"),
             _ => None,
@@ -655,7 +655,7 @@ impl RuscChart {
     pub fn set_automatic_axis(&mut self, axis: String, enable: bool) -> Result<()> {
         let axis = self.axis(&axis)?;
         axis.check_has_categories("have an automatic type")?;
-        // rust_xlsxwriter 0.107.0 does the opposite for other category axes.
+        // rust_xlsxwriter 0.109.0 does the opposite for other category axes.
         if !axis.is_date() {
             return Err(invalid_arg(format!(
                 "The {} isn't a date axis: call setTextAxis(false) to make it automatic",

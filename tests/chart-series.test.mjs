@@ -767,16 +767,23 @@ describe('Chart data labels', () => {
     expect(
       customLabelElements(new ChartDataLabel().showValue().setNumFormat('0.0').setFont(colored)),
     ).toEqual(['dLbl', 'idx', 'numFmt', 'txPr', 'showVal']);
+    const bold = new ChartFont().setBold();
+    const reference = new ChartDataLabel().setValue('=Data!$B$1').setFont(bold);
+    expect(customLabelElements(reference).join(' ')).toBe('dLbl idx layout tx spPr txPr showVal');
+    expect(customLabelElements(reference.setNumFormat('0.0')).join(' ')).toBe(
+      'dLbl idx layout tx numFmt spPr txPr showVal',
+    );
+    // The font of a text is inside the text.
+    const text = customLabelXml(new ChartDataLabel().setValue('Text').setFont(bold));
+    expect(text).toContain('<a:r><a:rPr lang="en-US" b="1"/><a:t>Text</a:t></a:r>');
+    expect(text).not.toContain('<c:spPr>');
   });
 
   test('rejects custom labels that would be wrong in the file', () => {
     const bold = new ChartFont().setBold();
     const needsColor = invalidArg(
-      'The font of a custom data label with a value or number format needs a color',
+      'The font of a custom data label with a number format but without a value needs a color',
     );
-    expect(() =>
-      newSeries().setCustomDataLabels([new ChartDataLabel().setValue('Text').setFont(bold)]),
-    ).toThrow(needsColor);
     expect(() =>
       newSeries().setCustomDataLabels([
         new ChartDataLabel().showValue().setNumFormat('0').setFont(bold),

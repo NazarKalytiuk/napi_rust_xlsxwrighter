@@ -116,7 +116,7 @@ impl CombinedChart {
             return Ok(());
         }
         let (first, second) = (Plot::of(first_type), Plot::of(self.chart_type));
-        // rust_xlsxwriter 0.107.0 writes the secondary axes for the second chart,
+        // rust_xlsxwriter 0.109.0 writes the secondary axes for the second chart,
         // also if only the first one uses them.
         if second == Plot::Scatter {
             return Err(invalid_arg(
@@ -159,7 +159,7 @@ impl RuscChart {
                 "The second of two combined charts needs a series: add it before calling combine()",
             ));
         }
-        // rust_xlsxwriter 0.107.0 only looks for them in the first chart.
+        // rust_xlsxwriter 0.109.0 only looks for them in the first chart.
         if chart
             .series
             .iter()
@@ -174,7 +174,7 @@ impl RuscChart {
             first.check_shares_axes(second, "primary")?;
         } else if chart.chart_type == ChartType::Stock && chart.has_high_low_lines {
             return Err(invalid_arg(
-                "rust_xlsxwriter 0.107.0 can't write the high-low lines of a stock chart with all series on the secondary axis",
+                "rust_xlsxwriter 0.109.0 can't write the high-low lines of a stock chart with all series on the secondary axis",
             ));
         }
         self.chart.combine(&chart.chart);
