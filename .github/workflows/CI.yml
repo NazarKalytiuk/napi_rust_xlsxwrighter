@@ -18,8 +18,8 @@ env:
   APP_NAME: rusc_xlsx
   DEBUG: napi:*
   MACOSX_DEPLOYMENT_TARGET: '10.13'
-  NODE_VERSION: '26.13.1'
-  RUST_VERSION: '1.100.0'
+  NODE_VERSION: '26.14.0'
+  RUST_VERSION: '1.100.1'
   RUST_MSRV: '1.95.0'
 
 jobs:

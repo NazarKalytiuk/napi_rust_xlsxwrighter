@@ -325,3 +325,32 @@ describe('Format XLSX output', () => {
     expect(xf).toContain('<protection hidden="1"/>');
   });
 });
+
+describe('Format changed after it was used', () => {
+  test('applies the change to later writes only', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const format = new Format().setBold();
+    worksheet.write(0, 0, 'bold', format);
+    format.setItalic();
+    worksheet.write(1, 0, 'bold italic', format);
+
+    const xlsx = workbook.saveToBuffer();
+    expect(readCellStyle(xlsx, 'A1').font).not.toContain('<i/>');
+    expect(readCellStyle(xlsx, 'A2').font).toContain('<b/><i/>');
+  });
+
+  test('uses a number format set after a date was written', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const format = new Format().setBold();
+    const date = new Date('2024-01-15');
+    worksheet.write(0, 0, date, format);
+    format.setNumFormat('yyyy');
+    worksheet.write(1, 0, date, format);
+
+    const xlsx = workbook.saveToBuffer();
+    expect(readCellStyle(xlsx, 'A1').xf).toContain('numFmtId="14"');
+    expect(readCellStyle(xlsx, 'A2').xf).toContain('numFmtId="164"');
+  });
+});

@@ -570,8 +570,156 @@ describe('Sparkline ranges in XLSX output', () => {
     ['A1', "Invalid cell range. Use 'A1:E1' format"],
     ['Sheet1!A1:B1:C1', "Invalid cell range. Use 'A1:E1' format"],
     ['A!B!A1:B1', "Invalid range format. Use 'Sheet!A1:B10' or 'A1:B10'"],
-    ['a1:b1', 'Invalid cell reference'],
+    ['A0:A3', 'Invalid cell reference: A0'],
+    ['1:3', 'Invalid cell reference: 1'],
+    ['A:C', 'Invalid cell reference: A'],
+    ['A1B2:C3', 'Invalid cell reference: A1B2'],
+    ['A+1:A3', 'Invalid cell reference: A+1'],
+    ['é1:é3', 'Invalid cell reference: é1'],
+    ['XFE1:XFE3', 'Invalid cell reference: XFE1'],
+    // 65,537 columns, which wrapped around to column A
+    ['CRXQ1:CRXQ3', 'Invalid cell reference: CRXQ1'],
+    ['A1:A1048577', 'Invalid cell reference: A1048577'],
+    ['A1:A99999999999', 'Invalid cell reference: A99999999999'],
   ])('rejects the range %s', (range, message) => {
     expect(() => new Sparkline().setRange(range)).toThrow(message);
+  });
+
+  it.each([
+    ['a1:e1', 'Report!A1:E1'],
+    ['$A$1:$E$1', 'Report!A1:E1'],
+    ['Source!$b2:F$2', 'Source!B2:F2'],
+    ['XFD1:XFD1048576', 'Report!XFD1:XFD1048576'],
+  ])('reads the range %s as %s', (range, expected) => {
+    const workbook = new Workbook();
+    workbook.addWorksheet('Report').addSparkline(0, 0, new Sparkline().setRange(range));
+
+    expect(sparklineRanges(workbook, 1)).toEqual({ A1: expected });
+  });
+});
+
+describe('Sparkline color values', () => {
+  const colorSetters = [
+    ['setSparklineColor', 'colorSeries'],
+    ['setHighPointColor', 'colorHigh'],
+    ['setLowPointColor', 'colorLow'],
+    ['setFirstPointColor', 'colorFirst'],
+    ['setLastPointColor', 'colorLast'],
+    ['setNegativePointsColor', 'colorNegative'],
+    ['setMarkersColor', 'colorMarkers'],
+  ];
+
+  it.each(colorSetters)('%s takes hex, named and theme colors', (setter, element) => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    for (const [row, color] of ['#12ab3F', 'red', 'theme:4:0'].entries()) {
+      worksheet.addSparkline(row, 0, new Sparkline().setRange('B1:F1')[setter](color));
+    }
+
+    const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+    const colors = [...sheet.matchAll(new RegExp(`<x14:${element} ([^>]*)/>`, 'g'))];
+    expect(colors.map(([, attributes]) => attributes).toSorted()).toEqual([
+      'rgb="FF12AB3F"',
+      'rgb="FFFF0000"',
+      'theme="4"',
+    ]);
+  });
+
+  // '#aééa' has the seven bytes of '#RRGGBB', but not on character boundaries:
+  // it used to abort the process.
+  it.each(['#aééa', '#+1+1+1', '#FFF', 'FF0000', 'unknown', ''])('rejects %j', (color) => {
+    for (const [setter] of colorSetters) {
+      expect(() => new Sparkline()[setter](color)).toThrow(`Invalid color: ${color}`);
+    }
+  });
+});
+
+const invalidArg = (message) =>
+  expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining(message) });
+
+/** The sparkline groups of a worksheet named Data, to which `add` adds them. */
+function sparklineXml(add) {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Data');
+  add(worksheet);
+  const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+  return /<x14:sparklineGroups.*<\/x14:sparklineGroups>/.exec(sheet)[0];
+}
+
+const ofOne = (sparkline) => sparklineXml((worksheet) => worksheet.addSparkline(0, 0, sparkline));
+
+/** The cells of a sparkline group in B10:D10 with the ranges that they show. */
+const ranges = (sparkline) =>
+  [
+    ...sparklineXml((worksheet) => worksheet.addSparklineGroup(9, 1, 9, 3, sparkline)).matchAll(
+      /<xm:f>([^<]*)<\/xm:f><xm:sqref>([^<]*)</g,
+    ),
+  ].map(([, range, cell]) => [cell, range]);
+
+describe('Sparkline ranges XLSX output', () => {
+  it('takes the position of a range', () => {
+    expect(ofOne(new Sparkline().setRange('Data', 0, 1, 0, 5))).toContain(
+      '<xm:f>Data!B1:F1</xm:f>',
+    );
+    expect(ofOne(new Sparkline().setRange("It's", 2, 0, 6, 0))).toContain(
+      "<xm:f>'It''s'!A3:A7</xm:f>",
+    );
+    // The last call counts, in both forms.
+    expect(ofOne(new Sparkline().setRange('B1:F1').setRange('Other', 0, 0, 0, 3))).toContain(
+      '<xm:f>Other!A1:D1</xm:f>',
+    );
+    expect(ofOne(new Sparkline().setRange('Other', 0, 0, 0, 3).setRange('B1:F1'))).toContain(
+      '<xm:f>Data!B1:F1</xm:f>',
+    );
+  });
+
+  it.each([
+    [['A2:E2'], 'Data!A2:E2'],
+    [['$A$2:$E$2'], 'Data!A2:E2'],
+    [["'My dates'!A2:A6"], "'My dates'!A2:A6"],
+    [['My dates', 1, 0, 1, 4], "'My dates'!A2:E2"],
+  ])('writes the date range %j', (range, written) => {
+    const xml = ofOne(new Sparkline().setRange('A1:E1').setDateRange(...range));
+    expect(xml).toContain('<x14:sparklineGroup dateAxis="1"');
+    expect(xml).toContain(`<xm:f>${written}</xm:f><x14:sparklines>`);
+  });
+
+  it('writes no date axis by default', () => {
+    expect(ofOne(new Sparkline().setRange('A1:E1'))).not.toContain('dateAxis');
+  });
+
+  it.each([
+    [['A1:B2'], 'must be one row or one column'],
+    [['Data', 0, 0, 1, 1], 'must be one row or one column'],
+    [['nonsense'], 'Invalid sparkline date range: nonsense'],
+    [[''], 'Invalid sparkline date range'],
+    [['Data', -1, 0, 0, 4], ''],
+    [['Data', 0, 0, 0, 16_384], ''],
+    [['Data', 0, 0, 0, 1.5], ''],
+    [['Data', 0, 4, 0, 0], ''],
+    [['a/b', 0, 0, 0, 4], 'a/b'],
+  ])('rejects the date range %j', (range, message) => {
+    expect(() => new Sparkline().setDateRange(...range)).toThrow(invalidArg(message));
+  });
+
+  it.each([[['Data', 0, 0, 1_048_576, 0]], [['Data', 0, 0, 0, Number.NaN]], [['', 0, 0, 0, 4]]])(
+    'rejects the range %j',
+    (range) => {
+      expect(() => new Sparkline().setRange(...range)).toThrow(invalidArg(''));
+    },
+  );
+
+  it('gives a group the rows or the columns of the range', () => {
+    expect(ranges(new Sparkline().setRange('B2:D9').setColumnOrder(true))).toEqual([
+      ['B10', 'Data!B2:B9'],
+      ['C10', 'Data!C2:C9'],
+      ['D10', 'Data!D2:D9'],
+    ]);
+    const rows = new Sparkline().setRange('B2:F4').setColumnOrder(true).setColumnOrder(false);
+    expect(ranges(rows)).toEqual([
+      ['B10', 'Data!B2:F2'],
+      ['C10', 'Data!B3:F3'],
+      ['D10', 'Data!B4:F4'],
+    ]);
   });
 });

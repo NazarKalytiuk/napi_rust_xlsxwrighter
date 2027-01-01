@@ -34,6 +34,22 @@ export function readXlsxPart(xlsx, part) {
 }
 
 /**
+ * List the child elements of an XML element, without those inside of them.
+ * @param {string} xml - The element, with its start and end tag
+ * @returns {string[]} The names of the children without their prefixes
+ */
+export function childElements(xml) {
+  const children = [];
+  let depth = 0;
+  for (const [, end, name, empty] of xml.matchAll(/<(\/?)\w+:(\w+)[^>]*?(\/?)>/g)) {
+    if (!end && depth === 1) children.push(name);
+    if (end) depth -= 1;
+    else if (!empty) depth += 1;
+  }
+  return children;
+}
+
+/**
  * Resolve the style parts applied to one cell of the first worksheet.
  * @param {string | Buffer} xlsx - Path to an .xlsx file or its contents
  * @param {string} cell - A1-style reference of the cell

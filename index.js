@@ -14,6 +14,13 @@ let __napiLoadedBindingTarget = 'native'
 // this loader loaded from one that code outside it put in its place.
 let __napiRequiredNativeBinding = null
 const loadErrors = []
+const __napiStripBuildMetadata = (version) => {
+  if (typeof version !== 'string') {
+    return version
+  }
+  const plusIndex = version.indexOf('+')
+  return plusIndex > 0 ? version.slice(0, plusIndex) : version
+}
 
 const isMusl = () => {
   let musl = false
@@ -93,9 +100,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-android-arm64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-android-arm64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-android-arm64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -109,9 +118,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-android-arm-eabi')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-android-arm-eabi/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-android-arm-eabi/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -130,9 +141,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-win32-x64-gnu')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-x64-gnu/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-x64-gnu/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -146,9 +159,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-win32-x64-msvc')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-x64-msvc/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-x64-msvc/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -163,9 +178,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-win32-ia32-msvc')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-ia32-msvc/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-ia32-msvc/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -179,9 +196,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-win32-arm64-msvc')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-arm64-msvc/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-win32-arm64-msvc/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -198,9 +217,11 @@ function requireNative() {
     }
     try {
       const binding = require('@nazarkalytiuk/rusc-xlsx-darwin-universal')
-      const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-universal/package.json').version
-      if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-        throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+      if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-universal/package.json').version
+        if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        }
       }
       return binding
     } catch (e) {
@@ -214,9 +235,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-darwin-x64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-x64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-x64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -230,9 +253,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-darwin-arm64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-arm64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-darwin-arm64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -250,9 +275,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-freebsd-x64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-x64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-x64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -266,9 +293,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-freebsd-arm64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-arm64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-arm64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -282,9 +311,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-freebsd-ppc64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-ppc64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-freebsd-ppc64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -303,9 +334,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-x64-musl')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-x64-musl/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-x64-musl/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -319,9 +352,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-x64-gnu')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-x64-gnu/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-x64-gnu/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -337,9 +372,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-musl')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-musl/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-musl/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -353,9 +390,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-gnu')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-gnu/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm64-gnu/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -371,9 +410,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-arm-musleabihf')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm-musleabihf/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm-musleabihf/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -387,9 +428,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-arm-gnueabihf')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm-gnueabihf/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-arm-gnueabihf/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -405,9 +448,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-musl')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-musl/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-musl/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -421,9 +466,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-gnu')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-gnu/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-loong64-gnu/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -439,9 +486,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-musl')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-musl/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-musl/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -455,9 +504,11 @@ function requireNative() {
         }
         try {
           const binding = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-gnu')
-          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-gnu/package.json').version
-          if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+            const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-riscv64-gnu/package.json').version
+            if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+              throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+            }
           }
           return binding
         } catch (e) {
@@ -472,9 +523,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-linux-ppc64-gnu')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-ppc64-gnu/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-ppc64-gnu/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -488,9 +541,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-linux-s390x-gnu')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-s390x-gnu/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-linux-s390x-gnu/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -508,9 +563,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -524,9 +581,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-openharmony-x64')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-x64/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-x64/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -540,9 +599,11 @@ function requireNative() {
       }
       try {
         const binding = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm')
-        const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm/package.json').version
-        if (bindingPackageVersion !== '2.7.0' && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
-          throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+        if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
+          const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-openharmony-arm/package.json').version
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
+            throw new Error(`Native binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
+          }
         }
         return binding
       } catch (e) {
@@ -683,7 +744,7 @@ if (!nativeBinding || forceWasi) {
       if (!candidateFailed) {
         if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== '0') {
           const bindingPackageVersion = require('@nazarkalytiuk/rusc-xlsx-wasm32-wasip1/package.json').version
-          if (bindingPackageVersion !== '2.7.0') {
+          if (__napiStripBuildMetadata(bindingPackageVersion) !== '2.7.0') {
             throw new Error(`WASI binding package version mismatch, expected 2.7.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`)
           }
         }
@@ -837,17 +898,51 @@ module.exports.__napiBindingTarget = __napiStampBindingTarget(nativeBinding, __n
 module.exports = nativeBinding
 module.exports.RuscButton = nativeBinding.RuscButton
 module.exports.RuscChart = nativeBinding.RuscChart
+module.exports.RuscChartDataLabel = nativeBinding.RuscChartDataLabel
+module.exports.RuscChartDataTable = nativeBinding.RuscChartDataTable
+module.exports.RuscChartErrorBars = nativeBinding.RuscChartErrorBars
+module.exports.RuscChartFont = nativeBinding.RuscChartFont
+module.exports.RuscChartFormat = nativeBinding.RuscChartFormat
+module.exports.RuscChartGradientFill = nativeBinding.RuscChartGradientFill
+module.exports.RuscChartGradientStop = nativeBinding.RuscChartGradientStop
+module.exports.RuscChartLayout = nativeBinding.RuscChartLayout
+module.exports.RuscChartLine = nativeBinding.RuscChartLine
+module.exports.RuscChartMarker = nativeBinding.RuscChartMarker
+module.exports.RuscChartPatternFill = nativeBinding.RuscChartPatternFill
+module.exports.RuscChartPoint = nativeBinding.RuscChartPoint
+module.exports.RuscChartSeries = nativeBinding.RuscChartSeries
+module.exports.RuscChartSolidFill = nativeBinding.RuscChartSolidFill
+module.exports.RuscChartTrendline = nativeBinding.RuscChartTrendline
+module.exports.RuscConditionalFormat2ColorScale = nativeBinding.RuscConditionalFormat2ColorScale
+module.exports.RuscConditionalFormat3ColorScale = nativeBinding.RuscConditionalFormat3ColorScale
+module.exports.RuscConditionalFormatAverage = nativeBinding.RuscConditionalFormatAverage
+module.exports.RuscConditionalFormatBlank = nativeBinding.RuscConditionalFormatBlank
+module.exports.RuscConditionalFormatCell = nativeBinding.RuscConditionalFormatCell
+module.exports.RuscConditionalFormatCustomIcon = nativeBinding.RuscConditionalFormatCustomIcon
+module.exports.RuscConditionalFormatDataBar = nativeBinding.RuscConditionalFormatDataBar
+module.exports.RuscConditionalFormatDate = nativeBinding.RuscConditionalFormatDate
+module.exports.RuscConditionalFormatDuplicate = nativeBinding.RuscConditionalFormatDuplicate
+module.exports.RuscConditionalFormatError = nativeBinding.RuscConditionalFormatError
+module.exports.RuscConditionalFormatFormula = nativeBinding.RuscConditionalFormatFormula
+module.exports.RuscConditionalFormatIconSet = nativeBinding.RuscConditionalFormatIconSet
+module.exports.RuscConditionalFormatText = nativeBinding.RuscConditionalFormatText
+module.exports.RuscConditionalFormatTop = nativeBinding.RuscConditionalFormatTop
 module.exports.RuscDataValidation = nativeBinding.RuscDataValidation
 module.exports.RuscDocProperties = nativeBinding.RuscDocProperties
+module.exports.RuscFilterCondition = nativeBinding.RuscFilterCondition
 module.exports.RuscFormat = nativeBinding.RuscFormat
 module.exports.RuscFormula = nativeBinding.RuscFormula
 module.exports.RuscImage = nativeBinding.RuscImage
 module.exports.RuscNote = nativeBinding.RuscNote
+module.exports.RuscPivotTable = nativeBinding.RuscPivotTable
+module.exports.RuscPivotTableValueField = nativeBinding.RuscPivotTableValueField
 module.exports.RuscProtectionOptions = nativeBinding.RuscProtectionOptions
 module.exports.RuscRichText = nativeBinding.RuscRichText
 module.exports.RuscShape = nativeBinding.RuscShape
 module.exports.RuscShapeFont = nativeBinding.RuscShapeFont
 module.exports.RuscShapeFormat = nativeBinding.RuscShapeFormat
+module.exports.RuscShapeGradientFill = nativeBinding.RuscShapeGradientFill
+module.exports.RuscShapeGradientStop = nativeBinding.RuscShapeGradientStop
 module.exports.RuscShapeLine = nativeBinding.RuscShapeLine
 module.exports.RuscShapePatternFill = nativeBinding.RuscShapePatternFill
 module.exports.RuscShapeSolidFill = nativeBinding.RuscShapeSolidFill
@@ -857,5 +952,17 @@ module.exports.RuscTable = nativeBinding.RuscTable
 module.exports.RuscTableColumn = nativeBinding.RuscTableColumn
 module.exports.RuscWorkbook = nativeBinding.RuscWorkbook
 module.exports.RuscWorksheet = nativeBinding.RuscWorksheet
+module.exports.cellAutofitWidth = nativeBinding.cellAutofitWidth
+module.exports.cellRange = nativeBinding.cellRange
+module.exports.cellRangeAbsolute = nativeBinding.cellRangeAbsolute
+module.exports.checkName = nativeBinding.checkName
+module.exports.checkSheetName = nativeBinding.checkSheetName
+module.exports.columnNameToNumber = nativeBinding.columnNameToNumber
+module.exports.columnNumberToName = nativeBinding.columnNumberToName
+module.exports.quoteSheetName = nativeBinding.quoteSheetName
+module.exports.rowColToCell = nativeBinding.rowColToCell
+module.exports.rowColToCellAbsolute = nativeBinding.rowColToCellAbsolute
 module.exports.rustMemoryResetPeak = nativeBinding.rustMemoryResetPeak
 module.exports.rustMemoryStats = nativeBinding.rustMemoryStats
+module.exports.worksheetRange = nativeBinding.worksheetRange
+module.exports.worksheetRangeAbsolute = nativeBinding.worksheetRangeAbsolute

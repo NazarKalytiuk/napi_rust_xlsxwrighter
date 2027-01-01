@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Workbook, DocProperties, Button, Shape } from '../wrapper.ts';
+import { Workbook, DocProperties, Button, Image, Shape } from '../wrapper.ts';
 import {
   cleanupTestOutput,
   createTestOutputDir,
@@ -411,9 +411,14 @@ describe('VBA, Buttons, Shapes, and Metadata Features', () => {
     test.each([
       [Button, () => new Button()],
       [Shape, () => Shape.textbox()],
+      [Image, () => new Image(path.join(import.meta.dirname, 'test-image.png'))],
     ])('%o rejects unknown object movement', (_type, create) => {
       expect(() => create().setObjectMovement('sideways')).toThrow(
-        'Invalid object movement option: sideways',
+        expect.objectContaining({
+          code: 'InvalidArg',
+          message:
+            "Invalid object movement option: sideways. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'",
+        }),
       );
     });
   });

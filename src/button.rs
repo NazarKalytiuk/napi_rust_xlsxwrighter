@@ -3,6 +3,8 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::Button;
 
+use crate::utils::{object_height, object_width, parse_object_movement};
+
 #[napi]
 pub struct RuscButton {
     pub(crate) button: Button,
@@ -40,16 +42,18 @@ impl RuscButton {
 
     /// Set the button width in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> &Self {
+    pub fn set_width(&mut self, width: f64) -> Result<&Self> {
+        let width = object_width("The width of a button", width, 1.0)?;
         self.button = self.button.clone().set_width(width);
-        self
+        Ok(self)
     }
 
     /// Set the button height in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> &Self {
+    pub fn set_height(&mut self, height: f64) -> Result<&Self> {
+        let height = object_height("The height of a button", height, 1.0)?;
         self.button = self.button.clone().set_height(height);
-        self
+        Ok(self)
     }
 
     /// Set the button alt text for accessibility
@@ -62,24 +66,7 @@ impl RuscButton {
     /// Set how the button moves and sizes with cells
     #[napi]
     pub fn set_object_movement(&mut self, option: String) -> Result<&Self> {
-        use rust_xlsxwriter::ObjectMovement;
-
-        let movement = match option.as_str() {
-            "moveAndSize" => ObjectMovement::MoveAndSizeWithCells,
-            "moveOnly" => ObjectMovement::MoveButDontSizeWithCells,
-            "none" => ObjectMovement::DontMoveOrSizeWithCells,
-            "moveAndSizeAfter" => ObjectMovement::MoveAndSizeWithCellsAfter,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid object movement option: {}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'",
-                        option
-                    ),
-                ));
-            }
-        };
-
+        let movement = parse_object_movement(&option)?;
         self.button = self.button.clone().set_object_movement(movement);
         Ok(self)
     }

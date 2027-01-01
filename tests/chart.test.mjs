@@ -153,12 +153,12 @@ describe('Chart', () => {
 
     it('should throw error for style < 1', () => {
       const chart = new Chart('column');
-      expect(() => chart.setStyle(0)).toThrow('Chart style must be between 1 and 48');
+      expect(() => chart.setStyle(0)).toThrow('Chart style must be a whole number from 1 to 48');
     });
 
     it('should throw error for style > 48', () => {
       const chart = new Chart('column');
-      expect(() => chart.setStyle(49)).toThrow('Chart style must be between 1 and 48');
+      expect(() => chart.setStyle(49)).toThrow('Chart style must be a whole number from 1 to 48');
     });
   });
 

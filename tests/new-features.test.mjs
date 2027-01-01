@@ -100,11 +100,11 @@ describe('New Features v0.8.0', () => {
     });
 
     it('should throw error for zoom < 10', () => {
-      expect(() => worksheet.setZoom(5)).toThrow('Zoom must be between 10 and 400');
+      expect(() => worksheet.setZoom(5)).toThrow('Zoom must be a whole number from 10 to 400');
     });
 
     it('should throw error for zoom > 400', () => {
-      expect(() => worksheet.setZoom(500)).toThrow('Zoom must be between 10 and 400');
+      expect(() => worksheet.setZoom(500)).toThrow('Zoom must be a whole number from 10 to 400');
     });
   });
 

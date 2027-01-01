@@ -10,6 +10,7 @@ import {
   Format,
   Formula,
   RichText,
+  Url,
   Workbook,
   rustMemoryResetPeak,
   rustMemoryStats,
@@ -352,13 +353,24 @@ describe('Row metadata in constant and low memory mode', () => {
     },
   );
 
-  test.each(streamingModes)('rejects row groups in %s mode', (_mode, add) => {
-    const worksheet = add(new Workbook());
-    const message =
-      "Failed to group rows: row groups aren't supported in constant or low memory mode, where rust_xlsxwriter 0.104.0 writes rows without their outline level";
+  test.each(streamingModes)('writes row groups in %s mode', (_mode, add) => {
+    const workbook = new Workbook();
+    const worksheet = add(workbook);
+    worksheet.groupRows(1, 4);
+    worksheet.groupRowsCollapsed(2, 3);
+    for (let row = 0; row < 6; row++) {
+      worksheet.write(row, 0, row);
+    }
 
-    expect(() => worksheet.groupRows(1, 2)).toThrow(message);
-    expect(() => worksheet.groupRowsCollapsed(1, 2)).toThrow(message);
+    const rows = [...sheetDataXml(workbook).matchAll(/<row [^>]*>/g)].map(([tag]) => tag);
+    expect(rows).toEqual([
+      '<row r="1">',
+      '<row r="2" outlineLevel="1">',
+      '<row r="3" hidden="1" outlineLevel="2">',
+      '<row r="4" hidden="1" outlineLevel="2">',
+      '<row r="5" outlineLevel="1" collapsed="1">',
+      '<row r="6">',
+    ]);
   });
 
   test.each(streamingModes)('still groups columns in %s mode', (_mode, add) => {
@@ -391,6 +403,14 @@ describe('Values created per row', () => {
       },
     ],
     ['Formula', (worksheet, row) => worksheet.writeFormula(row, 0, new Formula(`=B${row + 1}*2`))],
+    [
+      'Url',
+      // One cell: `rust_xlsxwriter` keeps the links of all cells in memory in every mode.
+      (worksheet, row) => {
+        const url = new Url('https://example.com').setText(`Row ${row}`).setTip('Tip');
+        worksheet.writeUrl(0, 0, url);
+      },
+    ],
   ])('a %s per row retains no Rust memory in a synchronous loop', (_name, writeRow) => {
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheetWithConstantMemory('Data');

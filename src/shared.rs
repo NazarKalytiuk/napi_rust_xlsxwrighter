@@ -1,0 +1,178 @@
+//! The `rust_xlsxwriter` workbook that a `RuscWorkbook`, its worksheets and
+//! its background saves share.
+
+use std::any::Any;
+use std::collections::HashSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use napi::bindgen_prelude::*;
+use parking_lot::{Mutex, MutexGuard};
+use rust_xlsxwriter::{Format, Workbook};
+
+pub(crate) struct SharedWorkbook {
+    workbook: Mutex<Workbook>,
+    /// Whether a `PendingSave` exists.
+    saving: AtomicBool,
+    /// Set while `rust_xlsxwriter` saves the workbook, and left set if it
+    /// panics; see `run_save`.
+    incomplete: AtomicBool,
+    /// How many saves were started.
+    save_count: AtomicU32,
+    /// The indices of the worksheets in constant and low memory mode.
+    disk_worksheets: Mutex<HashSet<usize>>,
+    /// The format of cells without one of their own. `Workbook` has no getter
+    /// for it.
+    default_format: Mutex<Arc<Format>>,
+    /// The largest column width in pixels, which depends on the default format.
+    max_column_width: AtomicU32,
+}
+
+impl SharedWorkbook {
+    pub(crate) fn new() -> Self {
+        Self {
+            workbook: Mutex::new(Workbook::new()),
+            saving: AtomicBool::new(false),
+            incomplete: AtomicBool::new(false),
+            save_count: AtomicU32::new(0),
+            disk_worksheets: Mutex::new(HashSet::new()),
+            default_format: Mutex::default(),
+            max_column_width: AtomicU32::new(1790),
+        }
+    }
+
+    /// Locks the workbook for a call from JavaScript. Fails during a background
+    /// save: waiting for the lock would block the event loop until it is done.
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, Workbook>> {
+        if self.saving.load(Ordering::Acquire) {
+            return Err(saving_error());
+        }
+        self.check_complete()?;
+        Ok(self.workbook.lock())
+    }
+
+    /// Fails after a save that panicked.
+    fn check_complete(&self) -> Result<()> {
+        if self.incomplete.load(Ordering::Acquire) {
+            return Err(Error::new(
+                Status::GenericFailure,
+                "The workbook can't be used any more: rust_xlsxwriter failed unexpectedly while saving it and may have lost some of its content. Create the workbook again",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Saves the workbook on the calling thread.
+    pub(crate) fn save<T>(&self, save: impl FnOnce(&mut Workbook) -> Result<T>) -> Result<T> {
+        let mut workbook = self.lock()?;
+        self.save_count.fetch_add(1, Ordering::Relaxed);
+        self.run_save(&mut workbook, save)
+    }
+
+    /// Runs the saving code of `rust_xlsxwriter` and turns a panic in it into an
+    /// error: a panic that reaches Node.js ends the process.
+    ///
+    /// The workbook can't be used after a panic. `rust_xlsxwriter` takes the
+    /// cells out of a worksheet while it writes them, so a later save could
+    /// silently write a file without them, and its own locks may be poisoned,
+    /// so that other calls would panic too.
+    ///
+    /// WebAssembly can't catch panics: there a panic traps and leaves the
+    /// workbook locked. `incomplete` is therefore set before the save, so that
+    /// later calls fail instead of waiting for the lock.
+    fn run_save<T>(
+        &self,
+        workbook: &mut Workbook,
+        save: impl FnOnce(&mut Workbook) -> Result<T>,
+    ) -> Result<T> {
+        self.incomplete.store(true, Ordering::Release);
+        let result = catch_unwind(AssertUnwindSafe(|| save(workbook)))
+            .map_err(|panic| panic_error(&*panic))?;
+        self.incomplete.store(false, Ordering::Release);
+        result
+    }
+
+    /// How many saves of the workbook were started, whether or not they succeeded.
+    pub(crate) fn save_count(&self) -> u32 {
+        self.save_count.load(Ordering::Relaxed)
+    }
+
+    /// Reserves the workbook for a background save, until the returned value is
+    /// dropped. Called when the save is requested rather than when its thread
+    /// starts, so that whether a later call fails doesn't depend on timing.
+    pub(crate) fn begin_save(self: &Arc<Self>) -> Result<PendingSave> {
+        if self.saving.swap(true, Ordering::AcqRel) {
+            return Err(saving_error());
+        }
+        let pending = PendingSave(Arc::clone(self));
+        self.check_complete()?;
+        self.save_count.fetch_add(1, Ordering::Relaxed);
+        Ok(pending)
+    }
+
+    /// Takes note of a worksheet that writes its rows to disk as they are
+    /// completed.
+    pub(crate) fn note_disk_worksheet(&self, index: usize) {
+        self.disk_worksheets.lock().insert(index);
+    }
+
+    pub(crate) fn is_disk_worksheet(&self, index: usize) -> bool {
+        self.disk_worksheets.lock().contains(&index)
+    }
+
+    /// The largest column width in pixels. `rust_xlsxwriter` reduces a larger one.
+    pub(crate) fn max_column_width(&self) -> u32 {
+        self.max_column_width.load(Ordering::Relaxed)
+    }
+
+    /// The format of cells without one of their own.
+    pub(crate) fn default_format(&self) -> Arc<Format> {
+        Arc::clone(&self.default_format.lock())
+    }
+
+    /// Takes note of a new default format and the largest column width for it.
+    pub(crate) fn note_default_format(&self, format: Arc<Format>, max_column_width: u32) {
+        *self.default_format.lock() = format;
+        self.max_column_width
+            .store(max_column_width, Ordering::Relaxed);
+    }
+}
+
+fn saving_error() -> Error {
+    Error::new(
+        Status::GenericFailure,
+        "The workbook is being saved: await the pending save before using the workbook",
+    )
+}
+
+/// The error for a panic in `rust_xlsxwriter`. Rust has already printed the
+/// message and the place of the panic to stderr. For a panic on one of the
+/// threads that write the worksheets, that is the only place with its message.
+fn panic_error(panic: &(dyn Any + Send)) -> Error {
+    let message = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("unknown error");
+    Error::new(
+        Status::GenericFailure,
+        format!("rust_xlsxwriter failed unexpectedly while saving the workbook: {message}"),
+    )
+}
+
+/// The exclusive use of a workbook by a background save.
+pub(crate) struct PendingSave(Arc<SharedWorkbook>);
+
+impl PendingSave {
+    /// Saves the workbook on the thread of the background save.
+    pub(crate) fn save<T>(&self, save: impl FnOnce(&mut Workbook) -> Result<T>) -> Result<T> {
+        self.0.run_save(&mut self.0.workbook.lock(), save)
+    }
+}
+
+impl Drop for PendingSave {
+    fn drop(&mut self) {
+        self.0.saving.store(false, Ordering::Release);
+    }
+}

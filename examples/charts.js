@@ -2,7 +2,19 @@
  * Charts example - demonstrates creating various chart types
  */
 
-const { Workbook, Format, Chart } = require('@nazarkalytiuk/rusc-xlsx');
+const {
+  Workbook,
+  Format,
+  Chart,
+  ChartSeries,
+  ChartTrendline,
+  ChartErrorBars,
+  ChartFont,
+  ChartFormat,
+  ChartGradientFill,
+  ChartGradientStop,
+  ChartLine,
+} = require('@nazarkalytiuk/rusc-xlsx');
 
 const workbook = new Workbook();
 
@@ -40,6 +52,30 @@ colChart.addSeries({
   values: "'Column Chart'!$C$2:$C$5",
   name: 'Expenses',
 });
+
+// Format the title and the area behind the columns
+colChart.title().setFont(new ChartFont().setSize(18).setColor('#1F497D'));
+colChart
+  .plotArea()
+  .setFormat(
+    new ChartFormat()
+      .setGradientFill(
+        new ChartGradientFill().setGradientStops([
+          new ChartGradientStop('#DCE6F1', 0),
+          new ChartGradientStop('white', 100),
+        ]),
+      )
+      .setBorder(new ChartLine().setColor('gray')),
+  );
+
+// Show the amounts in thousands, from 0 to 80,000
+colChart
+  .yAxis()
+  .setMin(0)
+  .setMax(80000)
+  .setMajorUnit(20000)
+  .setDisplayUnitType('thousands')
+  .setMajorGridlinesLine(new ChartLine().setColor('silver').setDashType('dash'));
 
 ws1.insertChart(6, 0, colChart);
 
@@ -133,12 +169,59 @@ scatterChart.setTitle('X vs Y (Quadratic)');
 scatterChart.setXAxisName('X');
 scatterChart.setYAxisName('Y');
 scatterChart.setLegendHidden();
-scatterChart.addSeries({
-  categories: "'Scatter Chart'!$A$2:$A$11",
-  values: "'Scatter Chart'!$B$2:$B$11",
-});
+scatterChart.pushSeries(
+  new ChartSeries()
+    .setCategories("'Scatter Chart'!$A$2:$A$11")
+    .setValues("'Scatter Chart'!$B$2:$B$11")
+    .setTrendline(
+      new ChartTrendline()
+        .setType('polynomial', 2)
+        .setForwardPeriod(1)
+        .setFormat(new ChartLine().setColor('red').setDashType('dash'))
+        .displayEquation(true),
+    )
+    .setYErrorBars(new ChartErrorBars().setType('percentage', 10)),
+);
 
 ws5.insertChart(12, 0, scatterChart);
 
+// --- Combined Chart ---
+const ws6 = workbook.addWorksheet('Combined Chart');
+
+ws6.writeRow(0, 0, ['Quarter', 'Revenue', 'Margin'], headerFmt);
+ws6.writeRows(1, 0, [
+  ['Q1', 1200, 0.21],
+  ['Q2', 1500, 0.24],
+  ['Q3', 1400, 0.19],
+  ['Q4', 1900, 0.28],
+]);
+
+const combinedQuarters = "'Combined Chart'!$A$2:$A$5";
+const combinedChart = new Chart('column').pushSeries(
+  new ChartSeries()
+    .setName('Revenue')
+    .setCategories(combinedQuarters)
+    .setValues("'Combined Chart'!$B$2:$B$5"),
+);
+combinedChart.combine(
+  new Chart('line').pushSeries(
+    new ChartSeries()
+      .setName('Margin')
+      .setCategories(combinedQuarters)
+      .setValues("'Combined Chart'!$C$2:$C$5")
+      .setSecondaryAxis(true),
+  ),
+);
+combinedChart.y2Axis().setNumFormat('0%');
+combinedChart.legend().setPosition('bottom');
+combinedChart.setWidth(640).setAltText('Revenue and margin by quarter');
+
+ws6.insertChart(6, 0, combinedChart);
+
+// --- Chartsheet: a sheet that only has a chart ---
+workbook.addChartsheet('Revenue and Margin').insertChart(combinedChart).setZoomToFit(true);
+
 workbook.save('charts.xlsx');
-console.log('Created charts.xlsx with 5 chart types: column, line, pie, bar, scatter');
+console.log(
+  'Created charts.xlsx with column, line, pie, bar, scatter and combined charts and a chartsheet',
+);

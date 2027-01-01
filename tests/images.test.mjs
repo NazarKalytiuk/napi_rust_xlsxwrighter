@@ -269,3 +269,18 @@ describe('Image object movement in XLSX output', () => {
     expect(drawing).toContain(`${anchor}<xdr:from>`);
   });
 });
+
+describe('Image after a rejected URL', () => {
+  it('keeps its data and earlier settings', () => {
+    const workbook = new Workbook();
+    const image = new Image(path.join(import.meta.dirname, 'test-image.png')).setAltText('Logo');
+    expect(() => image.setUrl(`https://example.com/${'a'.repeat(3000)}`)).toThrow(
+      'Failed to set URL',
+    );
+    workbook.addWorksheet().insertImage(0, 0, image.setWidth(50));
+
+    const drawing = readXlsxPart(workbook.saveToBuffer(), 'xl/drawings/drawing1.xml');
+    expect(drawing).toContain('descr="Logo"');
+    expect(drawing).not.toContain('hlinkClick');
+  });
+});

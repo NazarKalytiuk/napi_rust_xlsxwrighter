@@ -84,7 +84,7 @@ describe('Advanced Styling', () => {
       const format = new Format();
       expect(() => {
         format.setIndent(20);
-      }).toThrow('Indent level must be between 0 and 15');
+      }).toThrow('Indent level must be a whole number from 0 to 15, got');
     });
 
     test('should set rotation - positive degrees', () => {
@@ -112,7 +112,7 @@ describe('Advanced Styling', () => {
       const format = new Format();
       expect(() => {
         format.setRotation(100);
-      }).toThrow('Rotation must be between -90 and 90, or 270 for vertical text');
+      }).toThrow('Rotation must be a whole number from -90 to 90, or 270 for vertical text');
     });
 
     test('should set shrink', () => {

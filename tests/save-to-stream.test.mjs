@@ -60,11 +60,46 @@ describe('Workbook.saveToStream', () => {
     expectTemporaryDirectoryEmpty();
   });
 
+  test('rejects use of the workbook only until the temporary file is written', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet('Data');
+    worksheet.write(0, 0, 'streamed value');
+    const chunks = [];
+    const writable = new Writable({
+      write(chunk, _encoding, callback) {
+        // The file is complete once it is read, so the workbook is free again.
+        worksheet.write(2, 0, 'while streaming');
+        chunks.push(Buffer.from(chunk));
+        callback();
+      },
+    });
+
+    const completion = workbook.saveToStream(writable);
+    expect(() => worksheet.write(1, 0, 'too early')).toThrow('The workbook is being saved');
+    await completion;
+
+    const strings = new AdmZip(Buffer.concat(chunks)).readAsText('xl/sharedStrings.xml');
+    expect(strings).toContain('streamed value');
+    expect(strings).not.toContain('while streaming');
+    expect(workbook.saveToBuffer().length).toBeGreaterThan(0);
+    expectTemporaryDirectoryEmpty();
+  });
+
+  test('rejects while another save is pending', async () => {
+    const workbook = createWorkbook();
+    const saving = workbook.saveToBufferAsync();
+    await expect(workbook.saveToStream(createSink())).rejects.toThrow(
+      'The workbook is being saved',
+    );
+    await saving;
+    expectTemporaryDirectoryEmpty();
+  });
+
   test('propagates native save errors and removes partial files', async () => {
     const saveError = new Error('native save failed');
     const workbook = Object.create(Workbook.prototype);
     workbook._native = {
-      save(filename) {
+      async saveAsync(filename) {
         fs.writeFileSync(filename, 'partial workbook');
         throw saveError;
       },
@@ -81,7 +116,7 @@ describe('Workbook.saveToStream', () => {
     const readError = new Error('read stream failed');
     const workbook = Object.create(Workbook.prototype);
     workbook._native = {
-      save(filename) {
+      async saveAsync(filename) {
         fs.writeFileSync(filename, 'workbook');
       },
     };
@@ -113,7 +148,7 @@ describe('Workbook.saveToStream', () => {
     const saveError = new Error('native save failed before writing');
     const workbook = Object.create(Workbook.prototype);
     workbook._native = {
-      save() {
+      async saveAsync() {
         throw saveError;
       },
     };
@@ -134,7 +169,7 @@ describe('Workbook.saveToStream', () => {
     const cleanupError = new Error('cleanup failed without an errno code');
     const workbook = Object.create(Workbook.prototype);
     workbook._native = {
-      save(filename) {
+      async saveAsync(filename) {
         fs.writeFileSync(filename, 'partial workbook');
         throw saveError;
       },

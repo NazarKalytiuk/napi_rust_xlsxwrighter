@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Workbook, DataValidation } from '../wrapper.ts';
+import { DataValidation, Formula, Workbook } from '../wrapper.ts';
 import { cleanupTestOutput, createTestOutputDir, readXlsxPart } from './test-helpers.mjs';
 
 describe('Data Validation', () => {
@@ -394,7 +394,7 @@ function validationXml(validation) {
   const workbook = new Workbook();
   workbook.addWorksheet().addDataValidation(0, 0, 0, 0, validation);
   const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
-  return /<dataValidation [\s\S]*?<\/dataValidation>/.exec(sheet)?.[0];
+  return /<dataValidation [^>]*(?:\/>|>[\s\S]*?<\/dataValidation>)/.exec(sheet)?.[0];
 }
 
 describe('Data validation XLSX output', () => {
@@ -453,17 +453,17 @@ describe('Data validation XLSX output', () => {
     'rejects the text length %s',
     (length) => {
       expect(() => new DataValidation().allowTextLength('equal', length)).toThrow(
-        'Text length must be a non-negative integer',
+        'Text length must be a whole number from 0 to 4294967295',
       );
     },
   );
 
   test('rejects a negative or fractional text length range', () => {
     expect(() => new DataValidation().allowTextLengthBetween(-1, 5)).toThrow(
-      'Minimum text length must be a non-negative integer, got -1',
+      'Minimum text length must be a whole number from 0 to 4294967295, got -1',
     );
     expect(() => new DataValidation().allowTextLengthBetween(1, 5.5)).toThrow(
-      'Maximum text length must be a non-negative integer, got 5.5',
+      'Maximum text length must be a whole number from 0 to 4294967295, got 5.5',
     );
   });
 
@@ -473,6 +473,339 @@ describe('Data validation XLSX output', () => {
     );
     expect(() => new DataValidation().allowTextLengthFormula('between', '=$B$1')).toThrow(
       'Invalid validation rule: between',
+    );
+  });
+});
+
+const setOptions = (validation) =>
+  validation
+    .ignoreBlank(false)
+    .showDropdown(false)
+    .showInputMessage(false)
+    .showErrorMessage(false)
+    .setInputTitle('Input title')
+    .setInputMessage('Input message')
+    .setErrorTitle('Error title')
+    .setErrorMessage('Error message')
+    .setErrorStyle('warning');
+
+describe('DataValidation options and the allow methods', () => {
+  test.each([
+    ['allowWholeNumber', ['equal', 1]],
+    ['allowWholeNumberBetween', [1, 5]],
+    ['allowDecimalNumber', ['equal', 1.5]],
+    ['allowDecimalNumberBetween', [1.5, 2.5]],
+    ['allowTextLength', ['equal', 3]],
+    ['allowTextLengthBetween', [1, 5]],
+    ['allowTextLengthFormula', ['equal', '=$B$1']],
+    ['allowListStrings', [['a', 'b']]],
+    ['allowListFormula', ['=$B$1:$B$3']],
+    ['allowCustom', ['=A1>1']],
+    ['allowAnyValue', []],
+  ])('%s keeps the options set before it', (method, args) => {
+    const before = setOptions(new DataValidation())[method](...args);
+    const after = setOptions(new DataValidation()[method](...args));
+
+    expect(validationXml(before)).toContain('errorTitle="Error title"');
+    expect(validationXml(before)).toBe(validationXml(after));
+  });
+
+  test('the last allow method replaces the rule of an earlier one', () => {
+    const replaced = new DataValidation().allowWholeNumberBetween(1, 5).allowListStrings(['a']);
+    const list = new DataValidation().allowListStrings(['a']);
+
+    expect(validationXml(replaced)).toBe(validationXml(list));
+  });
+});
+
+/** The rules with one value; `between` and `notBetween` have methods of their own. */
+const ONE_VALUE_RULES = [
+  'equal',
+  'notEqual',
+  'greaterThan',
+  'lessThan',
+  'greaterThanOrEqual',
+  'lessThanOrEqual',
+];
+
+const invalidArg = (message) =>
+  expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining(message) });
+
+/** The type, operator and formulas of a data validation. */
+function validationRule(validation) {
+  const xml = validationXml(validation);
+  return {
+    type: / type="(\w+)"/.exec(xml)?.[1],
+    // Between is Excel's default operator, so it isn't written.
+    operator: / operator="(\w+)"/.exec(xml)?.[1] ?? 'between',
+    formulas: [...xml.matchAll(/<formula\d>([^<]*)<\/formula\d>/g)].map(([, text]) => text),
+  };
+}
+
+describe('Values that are not between two others', () => {
+  test.each([
+    ['whole', (validation) => validation.allowWholeNumberNotBetween(-5, 10), ['-5', '10']],
+    ['decimal', (validation) => validation.allowDecimalNumberNotBetween(0.5, 1.5), ['0.5', '1.5']],
+    ['textLength', (validation) => validation.allowTextLengthNotBetween(3, 9), ['3', '9']],
+  ])('writes the rule for the type %s', (type, allow, formulas) => {
+    expect(validationRule(allow(new DataValidation()))).toEqual({
+      type,
+      operator: 'notBetween',
+      formulas,
+    });
+  });
+
+  test.each([1.5, Number.NaN, 2 ** 31, -(2 ** 31) - 1])('rejects the whole number %d', (value) => {
+    const validation = new DataValidation();
+    expect(() => validation.allowWholeNumberNotBetween(value, 1)).toThrow(
+      invalidArg('The minimum must be a whole number from -2147483648 to 2147483647'),
+    );
+    expect(() => validation.allowWholeNumberNotBetween(1, value)).toThrow(
+      invalidArg('The maximum must be a whole number'),
+    );
+  });
+
+  test.each([Number.NaN, Number.NEGATIVE_INFINITY])('rejects the decimal number %d', (value) => {
+    const validation = new DataValidation();
+    expect(() => validation.allowDecimalNumberNotBetween(value, 1)).toThrow(
+      invalidArg('The minimum must be a finite number'),
+    );
+    expect(() => validation.allowDecimalNumberNotBetween(1, value)).toThrow(
+      invalidArg('The maximum must be a finite number'),
+    );
+  });
+
+  test('rejects a text length that is not a length', () => {
+    expect(() => new DataValidation().allowTextLengthNotBetween(-1, 5)).toThrow(
+      invalidArg('Minimum text length must be a whole number from 0 to 4294967295'),
+    );
+  });
+});
+
+describe('Dates', () => {
+  // 2026-01-25 is day 46047 in Excel.
+  test.each([
+    ['a Date, read as UTC', new Date('2026-01-25T12:00:00Z'), '46047.5'],
+    ['a Unix timestamp', Date.UTC(2026, 0, 25) / 1000, '46047'],
+    ['an ISO date', '2026-01-25', '46047'],
+    ['an ISO date and time', '2026-01-25T12:00', '46047.5'],
+    ['a date and time with a space', '2026-01-25 18:00:00', '46047.75'],
+    ['an ISO date and time in UTC', '2026-01-25T06:00:00.000Z', '46047.25'],
+    ['parts', { year: 2026, month: 1, day: 25 }, '46047'],
+    ['parts with an hour', { year: 2026, month: 1, day: 25, hour: 6 }, '46047.25'],
+  ])('allowDate takes %s', (_form, date, serial) => {
+    expect(validationRule(new DataValidation().allowDate('equal', date))).toEqual({
+      type: 'date',
+      operator: 'equal',
+      formulas: [serial],
+    });
+  });
+
+  test.each(ONE_VALUE_RULES)('allowDate writes the rule %s', (rule) => {
+    const { operator } = validationRule(new DataValidation().allowDate(rule, '2026-01-25'));
+    expect(operator).toBe(rule);
+  });
+
+  test('allowDateBetween and allowDateNotBetween write two dates', () => {
+    const last = { year: 2026, month: 2, day: 28 };
+    const formulas = ['46047', '46081'];
+    expect(validationRule(new DataValidation().allowDateBetween('2026-01-25', last))).toEqual({
+      type: 'date',
+      operator: 'between',
+      formulas,
+    });
+    expect(validationRule(new DataValidation().allowDateNotBetween('2026-01-25', last))).toEqual({
+      type: 'date',
+      operator: 'notBetween',
+      formulas,
+    });
+  });
+
+  test.each([
+    ['2026-02-30', 'Invalid validation date'],
+    ['2026-13-01', 'The month of a validation date must be a whole number from 1 to 12'],
+    ['1899-12-31', 'The year of a validation date must be a whole number from 1900 to 9999'],
+    ['25.01.2026', "Use 'YYYY-MM-DD'"],
+    ['2026-01-25T12', "Use 'YYYY-MM-DD'"],
+    ['2026-01-25T12:xx', "Use 'YYYY-MM-DD'"],
+    ['2026-01-25T12:00+02:00', "Use 'YYYY-MM-DD'"],
+    ['2026-01-25T24:00', 'The hour of a validation date must be a whole number from 0 to 23'],
+    ['', "Use 'YYYY-MM-DD'"],
+    [{ year: 2026, month: 1, day: 1.5 }, 'The day of a validation date must be a whole number'],
+    [{ year: 2026, month: 1, day: 1, sec: 60 }, 'The second of a validation date'],
+    [new Date(Number.NaN), 'Invalid Date'],
+    [new Date('1800-01-01'), 'Invalid validation date'],
+    [Number.NaN, 'Invalid validation date'],
+    [Number.POSITIVE_INFINITY, 'Invalid validation date'],
+    [true, 'Unsupported validation date'],
+    [null, 'Unsupported validation date'],
+    [[2026, 1, 1], 'Unsupported validation date'],
+  ])('rejects the date %j', (date, message) => {
+    const validation = new DataValidation();
+    expect(() => validation.allowDate('equal', date)).toThrow(invalidArg(message));
+    expect(() => validation.allowDateBetween('2026-01-01', date)).toThrow(
+      expect.objectContaining({ code: 'InvalidArg' }),
+    );
+  });
+
+  test('rejects parts without a month', () => {
+    expect(() => new DataValidation().allowDate('equal', { year: 2026 })).toThrow('month');
+  });
+});
+
+describe('Times', () => {
+  test.each([
+    ['00:00', '0'],
+    ['06:00', '0.25'],
+    ['6:00', '0.25'],
+    ['18:00:00', '0.75'],
+    ['00:00:43.200', '0.0005'],
+    [{ hour: 6 }, '0.25'],
+    [{ hour: 7, min: 12 }, '0.3'],
+    [{ hour: 0, min: 0, sec: 43.2 }, '0.0005'],
+  ])('allowTime takes %j', (time, serial) => {
+    expect(validationRule(new DataValidation().allowTime('lessThan', time))).toEqual({
+      type: 'time',
+      operator: 'lessThan',
+      formulas: [serial],
+    });
+  });
+
+  test.each(ONE_VALUE_RULES)('allowTime writes the rule %s', (rule) => {
+    const { operator } = validationRule(new DataValidation().allowTime(rule, '12:00'));
+    expect(operator).toBe(rule);
+  });
+
+  test('allowTimeBetween and allowTimeNotBetween write two times', () => {
+    const formulas = ['0.25', '0.75'];
+    expect(validationRule(new DataValidation().allowTimeBetween('06:00', { hour: 18 }))).toEqual({
+      type: 'time',
+      operator: 'between',
+      formulas,
+    });
+    expect(validationRule(new DataValidation().allowTimeNotBetween('06:00', { hour: 18 }))).toEqual(
+      { type: 'time', operator: 'notBetween', formulas },
+    );
+  });
+
+  test.each([
+    ['24:00', 'The hour of a validation time must be a whole number from 0 to 23'],
+    ['12:60', 'The minute of a validation time must be a whole number from 0 to 59'],
+    ['12:00:60', 'The second of a validation time must be from 0 to 59.999'],
+    ['12', "Use 'HH:MM'"],
+    ['12:00 PM', "Use 'HH:MM'"],
+    ['-1:00', "Use 'HH:MM'"],
+    ['', "Use 'HH:MM'"],
+    [{ hour: 1.5 }, 'The hour of a validation time must be a whole number'],
+    [{ hour: 1, sec: -1 }, 'The second of a validation time'],
+    [{ hour: 1, sec: Number.NaN }, 'The second of a validation time'],
+    [0.5, 'Unsupported validation time'],
+    [new Date(0), 'Unsupported validation time'],
+    [null, 'Unsupported validation time'],
+  ])('rejects the time %j', (time, message) => {
+    expect(() => new DataValidation().allowTime('equal', time)).toThrow(invalidArg(message));
+    expect(() => new DataValidation().allowTimeNotBetween(time, '23:00')).toThrow(
+      invalidArg(message),
+    );
+  });
+});
+
+describe('Rules with formulas', () => {
+  const formula = new Formula('=$B$1');
+  const types = [
+    [
+      'whole',
+      (validation, rule) => validation.allowWholeNumberFormula(rule, formula),
+      (validation, min, max) => validation.allowWholeNumberFormulaBetween(min, max),
+      (validation, min, max) => validation.allowWholeNumberFormulaNotBetween(min, max),
+    ],
+    [
+      'decimal',
+      (validation, rule) => validation.allowDecimalNumberFormula(rule, formula),
+      (validation, min, max) => validation.allowDecimalNumberFormulaBetween(min, max),
+      (validation, min, max) => validation.allowDecimalNumberFormulaNotBetween(min, max),
+    ],
+    [
+      'date',
+      (validation, rule) => validation.allowDateFormula(rule, formula),
+      (validation, min, max) => validation.allowDateFormulaBetween(min, max),
+      (validation, min, max) => validation.allowDateFormulaNotBetween(min, max),
+    ],
+    [
+      'time',
+      (validation, rule) => validation.allowTimeFormula(rule, formula),
+      (validation, min, max) => validation.allowTimeFormulaBetween(min, max),
+      (validation, min, max) => validation.allowTimeFormulaNotBetween(min, max),
+    ],
+    [
+      'textLength',
+      (validation, rule) => validation.allowTextLengthFormula(rule, formula),
+      (validation, min, max) => validation.allowTextLengthFormulaBetween(min, max),
+      (validation, min, max) => validation.allowTextLengthFormulaNotBetween(min, max),
+    ],
+  ];
+
+  test.each(types)('writes every rule for the type %s', (type, one, between, notBetween) => {
+    for (const rule of ONE_VALUE_RULES) {
+      expect(validationRule(one(new DataValidation(), rule))).toEqual({
+        type,
+        operator: rule,
+        formulas: ['$B$1'],
+      });
+    }
+    const formulas = ['$B$1', 'MAX(C1:C9)'];
+    expect(validationRule(between(new DataValidation(), formula, '=MAX(C1:C9)'))).toEqual({
+      type,
+      operator: 'between',
+      formulas,
+    });
+    expect(validationRule(notBetween(new DataValidation(), '=$B$1', 'MAX(C1:C9)'))).toEqual({
+      type,
+      operator: 'notBetween',
+      formulas,
+    });
+  });
+
+  test.each(types)('rejects invalid rules for the type %s', (_type, one, between, notBetween) => {
+    const validation = new DataValidation();
+    for (const rule of ['between', 'notBetween', 'like']) {
+      expect(() => one(validation, rule)).toThrow(invalidArg(`Invalid validation rule: ${rule}`));
+    }
+    const message = invalidArg('The formula of a data validation must not be empty');
+    expect(() => between(validation, '=A1', '')).toThrow(message);
+    expect(() => notBetween(validation, '=', '=A1')).toThrow(message);
+  });
+
+  test.each(['', '=', '{=}'])('rejects the empty formula %j', (empty) => {
+    const message = invalidArg('must not be empty');
+    const validation = new DataValidation();
+    expect(() => validation.allowWholeNumberFormula('equal', empty)).toThrow(message);
+    expect(() => validation.allowDecimalNumberFormula('equal', empty)).toThrow(message);
+    expect(() => validation.allowDateFormula('equal', empty)).toThrow(message);
+    expect(() => validation.allowTimeFormula('equal', empty)).toThrow(message);
+  });
+
+  test('lists and custom rules also take a Formula', () => {
+    const list = new DataValidation().allowListFormula(new Formula('=$E$4:$G$4'));
+    expect(validationRule(list).formulas).toEqual(['$E$4:$G$4']);
+    const custom = new DataValidation().allowCustom(new Formula('=ISTEXT(A1)'));
+    expect(validationRule(custom).formulas).toEqual(['ISTEXT(A1)']);
+  });
+});
+
+const list = () => new DataValidation().allowListStrings(['a', 'b']);
+
+describe('DataValidation.setMultiRange', () => {
+  test.each(['B3:D6 I3:K6 B9', '$B$3:$D$6,$I$3:$K$6,$B$9'])(
+    '%s replaces the range of the worksheet',
+    (range) => {
+      expect(validationXml(list().setMultiRange(range))).toContain('sqref="B3:D6 I3:K6 B9"');
+    },
+  );
+
+  test.each(['', 'B3:', 'Sheet1!A1', 'XFE1', 'A0'])('rejects the range %j', (range) => {
+    expect(() => list().setMultiRange(range)).toThrow(
+      expect.objectContaining({ code: 'InvalidArg' }),
     );
   });
 });

@@ -1,11 +1,27 @@
 // Table module for Excel tables
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{Table, TableColumn, TableFunction, TableStyle};
+use rust_xlsxwriter::{Formula, Table, TableColumn, TableFunction, TableStyle};
+
+use crate::format::RuscFormat;
+use crate::formula::RuscFormulaData;
+use crate::utils::{check_formula, invalid_arg, whole_number};
 
 #[napi]
 pub struct RuscTable {
     pub(crate) table: Table,
+    column_cells: Vec<ColumnCells>,
+}
+
+/// What a table writes into the cells of a column, besides the header.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ColumnCells {
+    /// Whether the data rows get a formula.
+    pub(crate) has_formula: bool,
+    /// Whether the total row gets a label, which replaces the formula.
+    pub(crate) has_total_label: bool,
+    /// Whether the total row gets a formula.
+    pub(crate) has_total_formula: bool,
 }
 
 impl Default for RuscTable {
@@ -21,6 +37,7 @@ impl RuscTable {
     pub fn new() -> Self {
         RuscTable {
             table: Table::new(),
+            column_cells: vec![],
         }
     }
 
@@ -29,6 +46,18 @@ impl RuscTable {
     pub fn set_header_row(&mut self, show: bool) -> &Self {
         self.table = self.table.clone().set_header_row(show);
         self
+    }
+
+    /// Set whether the header row has an autofilter (on by default)
+    #[napi]
+    pub fn set_autofilter(&mut self, enable: bool) -> Result<&Self> {
+        if enable && !self.table.has_header_row() {
+            return Err(invalid_arg(
+                "The autofilter of a table needs the header row: call setHeaderRow(true) first",
+            ));
+        }
+        self.table = self.table.clone().set_autofilter(enable);
+        Ok(self)
     }
 
     /// Set whether the table has a total row
@@ -72,6 +101,7 @@ impl RuscTable {
         self.table = self.table.clone().set_name(&name);
         self
     }
+
     /// Set alternative text for screen readers.
     #[napi]
     pub fn set_alt_text(&mut self, alt_text: String) -> &Self {
@@ -89,8 +119,8 @@ impl RuscTable {
     /// Set the style of the table: 0 for no style, 1-21 for light styles,
     /// 22-49 for medium styles and 50-60 for dark styles
     #[napi]
-    pub fn set_style(&mut self, style_id: u8) -> Result<&Self> {
-        let style = match style_id {
+    pub fn set_style(&mut self, style_id: f64) -> Result<&Self> {
+        let style = match whole_number("The table style", style_id, 0.0, 60.0)? as u8 {
             0 => TableStyle::None,
             1 => TableStyle::Light1,
             2 => TableStyle::Light2,
@@ -151,13 +181,8 @@ impl RuscTable {
             57 => TableStyle::Dark8,
             58 => TableStyle::Dark9,
             59 => TableStyle::Dark10,
-            60 => TableStyle::Dark11,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!("Invalid table style: {style_id}. Use 0 (none) or 1-60"),
-                ));
-            }
+            // 60, the largest number.
+            _ => TableStyle::Dark11,
         };
         self.table = self.table.clone().set_style(style);
         Ok(self)
@@ -168,6 +193,7 @@ impl RuscTable {
     pub fn set_columns(&mut self, columns: Vec<&RuscTableColumn>) -> &Self {
         let table_columns: Vec<TableColumn> = columns.iter().map(|c| c.column.clone()).collect();
         self.table = self.table.clone().set_columns(&table_columns);
+        self.column_cells = columns.iter().map(|c| c.cells).collect();
         self
     }
 
@@ -175,11 +201,16 @@ impl RuscTable {
     pub(crate) fn get_table(&self) -> &Table {
         &self.table
     }
+
+    pub(crate) fn column_cells(&self) -> &[ColumnCells] {
+        &self.column_cells
+    }
 }
 
 #[napi]
 pub struct RuscTableColumn {
     pub(crate) column: TableColumn,
+    cells: ColumnCells,
 }
 
 impl Default for RuscTableColumn {
@@ -195,6 +226,7 @@ impl RuscTableColumn {
     pub fn new() -> Self {
         RuscTableColumn {
             column: TableColumn::new(),
+            cells: ColumnCells::default(),
         }
     }
 
@@ -205,28 +237,17 @@ impl RuscTableColumn {
         self
     }
 
-    /// Set the total function for the column
+    /// Set the total function for the column: a function name or a formula
     #[napi]
-    pub fn set_total_function(&mut self, func: String) -> Result<&Self> {
-        let table_func = match func.as_str() {
-            "average" => TableFunction::Average,
-            "count" => TableFunction::Count,
-            "countNumbers" | "countNums" => TableFunction::CountNumbers,
-            "max" | "maximum" => TableFunction::Max,
-            "min" | "minimum" => TableFunction::Min,
-            "stdDev" | "standardDeviation" => TableFunction::StdDev,
-            "sum" => TableFunction::Sum,
-            "var" | "variance" => TableFunction::Var,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid table function: {}. Use 'average', 'count', 'countNumbers', 'max', 'min', 'stdDev', 'sum', or 'var'",
-                        func
-                    ),
-                ));
-            }
+    pub fn set_total_function(&mut self, func: Either<String, RuscFormulaData>) -> Result<&Self> {
+        let table_func = match func {
+            Either::A(name) => parse_total_function(&name)?,
+            Either::B(formula) => TableFunction::Custom(Formula::from(RuscFormulaData {
+                formula: check_formula("a table total", formula.formula)?,
+                result: formula.result,
+            })),
         };
+        self.cells.has_total_formula = table_func != TableFunction::None;
         self.column = self.column.clone().set_total_function(table_func);
         Ok(self)
     }
@@ -235,14 +256,53 @@ impl RuscTableColumn {
     #[napi]
     pub fn set_total_label(&mut self, label: String) -> &Self {
         self.column = self.column.clone().set_total_label(&label);
+        self.cells.has_total_label = !label.is_empty();
         self
     }
 
     /// Set a custom formula for the column
     #[napi]
-    pub fn set_formula(&mut self, formula: String) -> &Self {
-        use rust_xlsxwriter::Formula;
-        self.column = self.column.clone().set_formula(Formula::new(&formula));
+    pub fn set_formula(&mut self, formula: Either<String, RuscFormulaData>) -> &Self {
+        let formula = match formula {
+            Either::A(formula) => Formula::new(formula),
+            Either::B(data) => data.into(),
+        };
+        self.column = self.column.clone().set_formula(formula);
+        self.cells.has_formula = true;
         self
     }
+
+    /// Set the format of the cells of the column. The column keeps a copy.
+    #[napi]
+    pub fn set_format(&mut self, format: &RuscFormat) -> &Self {
+        self.column = self.column.clone().set_format(&*format.to_format());
+        self
+    }
+
+    /// Set the format of the header of the column. The column keeps a copy.
+    #[napi]
+    pub fn set_header_format(&mut self, format: &RuscFormat) -> &Self {
+        self.column = self.column.clone().set_header_format(&*format.to_format());
+        self
+    }
+}
+
+/// Parses the name of a total function.
+fn parse_total_function(name: &str) -> Result<TableFunction> {
+    Ok(match name {
+        "none" => TableFunction::None,
+        "average" => TableFunction::Average,
+        "count" => TableFunction::Count,
+        "countNumbers" | "countNums" => TableFunction::CountNumbers,
+        "max" | "maximum" => TableFunction::Max,
+        "min" | "minimum" => TableFunction::Min,
+        "stdDev" | "standardDeviation" => TableFunction::StdDev,
+        "sum" => TableFunction::Sum,
+        "var" | "variance" => TableFunction::Var,
+        _ => {
+            return Err(invalid_arg(format!(
+                "Invalid table function: {name}. Use 'average', 'count', 'countNumbers', 'max', 'min', 'stdDev', 'sum', 'var' or 'none', or a Formula"
+            )));
+        }
+    })
 }

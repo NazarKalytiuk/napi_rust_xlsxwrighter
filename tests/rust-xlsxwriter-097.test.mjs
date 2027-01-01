@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
-import { Format, Image, Table, Workbook } from '../wrapper.ts';
+import { Format, Image, RichText, Table, TableColumn, Workbook } from '../wrapper.ts';
+import { readCellStyle } from './test-helpers.mjs';
 
 function workbookPart(buffer, part) {
   return new AdmZip(buffer).readAsText(part);
@@ -70,6 +71,68 @@ describe('rust_xlsxwriter 0.97 API', () => {
     const lateWorkbook = new Workbook();
     lateWorkbook.addWorksheet('Too late');
     expect(() => lateWorkbook.setDefaultFormat(format, 20, 72)).toThrow('before adding worksheets');
+  });
+
+  test.each([
+    [88, 2557],
+    [128, 3580],
+    [136, 3830],
+  ])('takes %i pixels as the default column width', (width, maxWidth) => {
+    const workbook = new Workbook();
+    workbook.setDefaultFormat(new Format().setFontName('Arial').setFontSize(18), 31, width);
+    const worksheet = workbook.addWorksheet();
+    worksheet.setColumnWidthPixels(0, maxWidth);
+    expect(() => worksheet.setColumnWidthPixels(0, maxWidth + 1)).toThrow(`${maxWidth}`);
+    const sheet = workbookPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+    expect(sheet).toMatch(/<col min="1" max="1" width="255(\.\d+)?"/);
+  });
+
+  const arial = new Format().setFontName('Arial').setFontSize(11).setFontScheme('none');
+  test.each([
+    ['a custom default format', (workbook) => workbook.setDefaultFormat(arial, 20, 72), 'Arial'],
+    ['the 2023 theme', (workbook) => workbook.useExcel2023Theme(), 'Aptos Narrow'],
+  ])('rich strings use the font of %s', (_case, prepare, font) => {
+    const workbook = new Workbook();
+    prepare(workbook);
+    const bold = new Format().setBold();
+    workbook
+      .addWorksheet()
+      .writeRichString(0, 0, new RichText().addSegment('a').addSegment('b', bold))
+      .writeRichString(1, 0, new RichText().addSegment('b', bold).addSegment('a'))
+      .mergeRange(2, 0, 2, 1, '')
+      .writeRichString(2, 0, new RichText().addSegment('c').addSegment('d', bold));
+    const strings = workbookPart(workbook.saveToBuffer(), 'xl/sharedStrings.xml').match(
+      /<si>.*?<\/si>/g,
+    );
+    // The first part has the font of the cell, which needs no properties.
+    expect(strings[0]).toMatch(/^<si><r><t>a<\/t><\/r><r><rPr><b\/>/);
+    const last = /<r><rPr>((?!<b\/>).*)<\/rPr><t>a<\/t><\/r><\/si>$/.exec(strings[1])[1];
+    expect(last).toContain(`<rFont val="${font}"/>`);
+    expect(strings.at(-1)).toMatch(/^<si><r><t>c<\/t><\/r>/);
+  });
+
+  test('the cells that a table writes have the default format', () => {
+    const workbook = new Workbook();
+    workbook.setDefaultFormat(arial, 20, 72);
+    workbook
+      .addWorksheet()
+      .insertCheckbox(0, 3, true)
+      .addTable(
+        0,
+        0,
+        2,
+        1,
+        new Table()
+          .setTotalRow(true)
+          .setColumns([
+            new TableColumn().setTotalLabel('Total'),
+            new TableColumn().setFormula('=1+1').setTotalFunction('sum'),
+          ]),
+      );
+    const buffer = workbook.saveToBuffer();
+    for (const cell of ['A1', 'B2', 'A3', 'B3', 'D1']) {
+      expect(readCellStyle(buffer, cell).font).toContain('val="Arial"');
+    }
   });
 
   test('loads a custom XML theme and preserves it in the workbook', () => {

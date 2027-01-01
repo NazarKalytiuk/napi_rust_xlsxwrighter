@@ -4,13 +4,19 @@
 
 import { describe, expect, test } from 'vitest';
 import {
+  Chart,
+  ChartSeries,
+  Image,
   Shape,
   ShapeFont,
   ShapeFormat,
+  ShapeGradientFill,
+  ShapeGradientStop,
   ShapeLine,
   ShapePatternFill,
   ShapeSolidFill,
   ShapeText,
+  Url,
   Workbook,
 } from '../wrapper.ts';
 import { readXlsxPart } from './test-helpers.mjs';
@@ -384,9 +390,9 @@ describe('Shape formatting validation', () => {
     );
   });
 
-  test.each([0.5, 8.25, 4000.5, Number.NaN])('rejects a font size of %s', (size) => {
+  test.each([0.99, 4000.01, Number.NaN])('rejects a font size of %s', (size) => {
     expect(() => new ShapeFont().setSize(size)).toThrow(
-      `Shape font size must be between 1 and 4000 points in steps of 0.5, got ${size}`,
+      `Shape font size must be between 1 and 4000 points, got ${size}`,
     );
   });
 
@@ -406,5 +412,235 @@ describe('Shape formatting validation', () => {
     expect(() => new ShapeText().setDirection('rotate180')).toThrow(
       "Invalid shape text direction: rotate180. Use 'horizontal', 'rotate90', 'rotate270', 'stacked' or 'rotate90EastAsian'",
     );
+  });
+});
+
+describe('Shape font properties fixed in rust_xlsxwriter 0.105.0', () => {
+  test('writes strikethrough text', () => {
+    const drawing = drawingXml(
+      Shape.textbox().setText('Old').setFont(new ShapeFont().setStrikethrough()),
+    );
+    expect(drawing).toMatch(/<a:rPr [^>]*strike="sngStrike"/);
+  });
+
+  // 1.09 * 100 is 109.00000000000001 in floating point.
+  test.each([
+    [1.09, '109'],
+    [8.15, '815'],
+    [8.25, '825'],
+  ])('writes the font size %s as whole hundredths of a point', (size, sz) => {
+    const drawing = drawingXml(
+      Shape.textbox().setText('Size').setFont(new ShapeFont().setSize(size)),
+    );
+    expect(drawing).toContain(` sz="${sz}"`);
+  });
+});
+
+const invalidArg = (message) =>
+  expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining(message) });
+
+const redToBlue = () =>
+  new ShapeGradientFill().setGradientStops([
+    new ShapeGradientStop('red', 0),
+    new ShapeGradientStop('theme:4:0', 100),
+  ]);
+
+const fillXml = (fill) =>
+  /<a:gradFill.*?<\/a:gradFill>/.exec(
+    shapeProperties(drawingXml(Shape.textbox().setFormat(new ShapeFormat().setGradientFill(fill)))),
+  )?.[0];
+
+const runXml = (font) =>
+  /<a:rPr.*?<\/a:rPr>|<a:rPr[^>]*\/>/.exec(
+    drawingXml(Shape.textbox().setText('Text').setFont(font)),
+  )[0];
+
+const chart = () => new Chart('column').pushSeries(new ChartSeries().setValues('Sheet1!$A$1:$A$3'));
+
+/** The link targets by relationship id, and the ids in the order of the shapes. */
+function links(workbook) {
+  const xlsx = workbook.saveToBuffer();
+  const rels = readXlsxPart(xlsx, 'xl/drawings/_rels/drawing1.xml.rels');
+  const drawing = readXlsxPart(xlsx, 'xl/drawings/drawing1.xml');
+  const targets = new Map(
+    [...rels.matchAll(/Id="([^"]*)"[^>]*?Target="([^"]*)"/g)].map(([, id, target]) => [id, target]),
+  );
+  return [...drawing.matchAll(/<a:hlinkClick[^>]*r:id="([^"]*)"/g)].map(([, id]) =>
+    targets.get(id),
+  );
+}
+
+describe('Shape gradient fills', () => {
+  const stops =
+    '<a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs>' +
+    '<a:gs pos="100000"><a:schemeClr val="accent1"/></a:gs></a:gsLst>';
+
+  test.each([
+    ['linear', '<a:lin ang="5400000" scaled="0"/>'],
+    ['radial', '<a:path path="circle"><a:fillToRect l="100000" t="100000"/></a:path>'],
+    ['rectangular', '<a:path path="rect"><a:fillToRect l="100000" t="100000"/></a:path>'],
+    [
+      'path',
+      '<a:path path="shape"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>',
+    ],
+  ])('writes a %s gradient', (type, element) => {
+    expect(fillXml(redToBlue().setType(type))).toContain(stops + element);
+  });
+
+  test.each([
+    [0, '0'],
+    [45, '2700000'],
+    [359, '21540000'],
+  ])('writes an angle of %s degrees', (angle, units) => {
+    expect(fillXml(redToBlue().setAngle(angle))).toContain(`<a:lin ang="${units}" scaled="0"/>`);
+  });
+
+  test('a solid fill and no fill come before a gradient', () => {
+    const format = new ShapeFormat().setGradientFill(redToBlue());
+    const fillOf = () => shapeProperties(drawingXml(Shape.textbox().setFormat(format)));
+    expect(fillOf()).toContain('<a:gradFill>');
+    format.setSolidFill(new ShapeSolidFill().setColor('yellow')).setGradientFill(redToBlue());
+    expect(fillOf()).toContain('<a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill>');
+    expect(fillOf()).not.toContain('gradFill');
+    format.setNoFill();
+    expect(fillOf()).toContain('<a:noFill/>');
+  });
+
+  test('rejects invalid gradients', () => {
+    expect(() => new ShapeFormat().setGradientFill(new ShapeGradientFill())).toThrow(
+      invalidArg('A shape gradient fill needs stops: call setGradientStops()'),
+    );
+    expect(() => new ShapeGradientFill().setType('conical')).toThrow(invalidArg('conical'));
+    for (const count of [0, 1, 11]) {
+      const many = Array.from({ length: count }, (_, index) => new ShapeGradientStop('red', index));
+      expect(() => new ShapeGradientFill().setGradientStops(many)).toThrow(
+        invalidArg(`A gradient fill must have 2 to 10 stops, got ${count}`),
+      );
+    }
+    for (const position of [-1, 101, 33.3, Number.NaN]) {
+      expect(() => new ShapeGradientStop('red', position)).toThrow(invalidArg('gradient stop'));
+    }
+    for (const angle of [-1, 360, 45.5, Number.NaN]) {
+      expect(() => new ShapeGradientFill().setAngle(angle)).toThrow(invalidArg('angle'));
+    }
+    expect(() => new ShapeGradientStop('nocolor', 0)).toThrow(invalidArg('nocolor'));
+  });
+});
+
+describe('Shape fonts', () => {
+  test('unsets bold', () => {
+    expect(runXml(new ShapeFont().setBold())).toContain('b="1"');
+    expect(runXml(new ShapeFont().setBold().unsetBold())).not.toContain('b="1"');
+  });
+
+  test('writes the pitch family and the character set', () => {
+    expect(
+      runXml(new ShapeFont().setName('Arial').setPitchFamily(34).setCharacterSet(2)),
+    ).toContain('<a:latin typeface="Arial" pitchFamily="34" charset="2"/>');
+  });
+
+  test.each([-1, 256, 1.5, Number.NaN])('rejects the pitch family %s', (family) => {
+    expect(() => new ShapeFont().setPitchFamily(family)).toThrow(invalidArg(''));
+  });
+
+  test.each([-1, 128, 256, 1.5, Number.NaN])('rejects the character set %s', (characterSet) => {
+    expect(() => new ShapeFont().setCharacterSet(characterSet)).toThrow(invalidArg(''));
+  });
+});
+
+describe('Shape links', () => {
+  test.each([
+    ['https://example.com/?a=1&b=2', 'https://example.com/?a=1&amp;b=2'],
+    ['internal:Sheet1!A5', '#Sheet1!A5'],
+    ['mailto:info@example.com', 'mailto:info@example.com'],
+    ['https://example.com/#top', 'https://example.com/#top'],
+    ['file:///C:\\Book.xlsx#Sheet1!A1', 'file:///C:\\Book.xlsx#Sheet1!A1'],
+  ])('writes the link %s', (url, target) => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().insertShape(0, 0, Shape.textbox().setUrl(url));
+    expect(links(workbook)).toEqual([target]);
+  });
+
+  test('writes the tip of a link', () => {
+    const url = new Url('https://example.com').setTip('Open "it"');
+    expect(drawingXml(Shape.textbox().setUrl(url))).toContain('tooltip="Open &quot;it&quot;"');
+  });
+
+  test('rejects links that cannot be written', () => {
+    expect(() => Shape.textbox().setUrl('example')).toThrow(invalidArg('example'));
+    expect(() => Shape.textbox().setUrl(new Url('https://example.com').setText('Text'))).toThrow(
+      invalidArg('The link of a shape has no text'),
+    );
+  });
+
+  test('links several shapes next to images and one chart', () => {
+    const workbook = new Workbook();
+    const image = new Image('tests/test-image.png').setUrl('https://example.com/image');
+    workbook
+      .addWorksheet()
+      .insertImage(0, 0, image)
+      .insertChart(0, 5, chart())
+      // The same position: the chart is replaced and there still is only one.
+      .insertChart(0, 5, chart())
+      .insertShape(20, 0, Shape.textbox().setUrl('https://example.com/a'))
+      .insertShape(30, 0, Shape.textbox().setUrl('https://example.com/b'))
+      .insertShape(40, 0, Shape.textbox().setUrl('https://example.com/a'));
+    expect(links(workbook)).toEqual([
+      'https://example.com/image',
+      'https://example.com/a',
+      'https://example.com/b',
+      'https://example.com/a',
+    ]);
+  });
+
+  test('rejects a link next to several charts, in any order', () => {
+    const message = 'A worksheet that has a shape with a URL can only have one chart';
+    const linked = Shape.textbox().setUrl('https://example.com');
+    const workbook = new Workbook();
+
+    const chartsFirst = workbook.addWorksheet();
+    chartsFirst.insertChart(0, 0, chart()).insertChartWithOffset(0, 0, chart(), 5, 0);
+    expect(() => chartsFirst.insertShape(20, 0, linked)).toThrow(invalidArg(message));
+    chartsFirst.insertShape(20, 0, Shape.textbox());
+
+    const shapeFirst = workbook.addWorksheet();
+    shapeFirst.insertShapeWithOffset(20, 0, linked, 3, 3).insertChart(0, 0, chart());
+    expect(() => shapeFirst.insertChart(20, 5, chart())).toThrow(invalidArg(message));
+    // Without the linked shape there can be more charts again.
+    shapeFirst.insertShapeWithOffset(20, 0, Shape.textbox(), 3, 3).insertChart(20, 5, chart());
+
+    const drawings = workbook.saveToBuffer();
+    expect(readXlsxPart(drawings, 'xl/drawings/drawing1.xml').match(/<c:chart /g)).toHaveLength(2);
+    expect(readXlsxPart(drawings, 'xl/drawings/drawing2.xml').match(/<c:chart /g)).toHaveLength(2);
+  });
+
+  test('a failed insert counts for nothing', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const linked = Shape.textbox().setUrl('https://example.com');
+    const saving = workbook.saveToBufferAsync();
+    expect(() => worksheet.insertShape(40, 0, linked)).toThrow('The workbook is being saved');
+    expect(() => worksheet.insertChart(40, 5, chart())).toThrow('The workbook is being saved');
+    await saving;
+    worksheet.insertChart(0, 0, chart()).insertChart(20, 0, chart());
+  });
+});
+
+describe('Shape text links', () => {
+  test.each([
+    ['=Sheet1!$A$1', 'Sheet1!$A$1'],
+    ['Sheet1!a1', 'Sheet1!$A$1'],
+    ["='My data'!B2", "'My data'!$B$2"],
+    ['=A1', '$A$1'],
+    ['=Total_Sales', 'Total_Sales'],
+  ])('writes %s', (cell, written) => {
+    const drawing = drawingXml(Shape.textbox().setText('1,250').setTextLink(cell));
+    expect(drawing).toContain(`<xdr:sp macro="" textlink="${written}">`);
+    expect(drawing).toContain('type="TxLink"');
+    expect(drawing).toContain('<a:t>1,250</a:t>');
+  });
+
+  test.each(['', '=', '=Sheet1!A1:B2', '=A1+1', '=Sheet1!XFE1', '=!A1'])('rejects %j', (cell) => {
+    expect(() => Shape.textbox().setTextLink(cell)).toThrow(invalidArg('Invalid text link'));
   });
 });

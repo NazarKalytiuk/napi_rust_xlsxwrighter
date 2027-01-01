@@ -2,16 +2,24 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
-    Shape, ShapeFont, ShapeFormat, ShapeLine, ShapeLineDashType, ShapePatternFill,
-    ShapePatternFillType, ShapeSolidFill, ShapeText, ShapeTextDirection,
-    ShapeTextHorizontalAlignment, ShapeTextVerticalAlignment,
+    Shape, ShapeFont, ShapeFormat, ShapeGradientFill, ShapeGradientStop, ShapeLine,
+    ShapePatternFill, ShapeSolidFill, ShapeText, ShapeTextDirection, ShapeTextHorizontalAlignment,
+    ShapeTextVerticalAlignment,
 };
 
-use crate::utils::parse_color;
+use crate::drawing::{
+    check_font_size, check_gradient_stops, check_line_width, parse_character_set, parse_dash_type,
+    parse_gradient_angle, parse_gradient_stop, parse_gradient_type, parse_pattern,
+    parse_pitch_family, parse_transparency,
+};
+use crate::sheet_range::parse_cell_link;
+use crate::url::{RuscUrlData, to_object_url};
+use crate::utils::{invalid_arg, object_height, object_width, parse_color, parse_object_movement};
 
 #[napi]
 pub struct RuscShape {
     pub(crate) shape: Shape,
+    has_url: bool,
 }
 
 #[napi]
@@ -21,6 +29,7 @@ impl RuscShape {
     pub fn textbox() -> Self {
         RuscShape {
             shape: Shape::textbox(),
+            has_url: false,
         }
     }
 
@@ -31,18 +40,42 @@ impl RuscShape {
         self
     }
 
+    /// Show the text of a cell, such as `=Sheet1!$A$1`, in the textbox
+    #[napi]
+    pub fn set_text_link(&mut self, cell: String) -> Result<&Self> {
+        let cell = parse_cell_link(&cell)
+            .map_err(|reason| invalid_arg(format!("Invalid text link: {cell}. {reason}")))?;
+        self.shape = self.shape.clone().set_text_link(cell.as_str());
+        Ok(self)
+    }
+
+    /// Add a link to the shape, with an optional tip but without a text
+    #[napi]
+    pub fn set_url(&mut self, url: Either<String, RuscUrlData>) -> Result<&Self> {
+        let url = to_object_url("a shape", url.into())?;
+        self.shape = self
+            .shape
+            .clone()
+            .set_url(url)
+            .map_err(|e| invalid_arg(format!("Failed to set URL: {e}")))?;
+        self.has_url = true;
+        Ok(self)
+    }
+
     /// Set the width in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> &Self {
+    pub fn set_width(&mut self, width: f64) -> Result<&Self> {
+        let width = object_width("The width of a shape", width, 5.0)?;
         self.shape = self.shape.clone().set_width(width);
-        self
+        Ok(self)
     }
 
     /// Set the height in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> &Self {
+    pub fn set_height(&mut self, height: f64) -> Result<&Self> {
+        let height = object_height("The height of a shape", height, 5.0)?;
         self.shape = self.shape.clone().set_height(height);
-        self
+        Ok(self)
     }
 
     /// Set the alt text for accessibility
@@ -55,24 +88,7 @@ impl RuscShape {
     /// Set how the shape moves and sizes with cells
     #[napi]
     pub fn set_object_movement(&mut self, option: String) -> Result<&Self> {
-        use rust_xlsxwriter::ObjectMovement;
-
-        let movement = match option.as_str() {
-            "moveAndSize" => ObjectMovement::MoveAndSizeWithCells,
-            "moveOnly" => ObjectMovement::MoveButDontSizeWithCells,
-            "none" => ObjectMovement::DontMoveOrSizeWithCells,
-            "moveAndSizeAfter" => ObjectMovement::MoveAndSizeWithCellsAfter,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid object movement option: {}. Use 'moveAndSize', 'moveOnly', 'none', or 'moveAndSizeAfter'",
-                        option
-                    ),
-                ));
-            }
-        };
-
+        let movement = parse_object_movement(&option)?;
         self.shape = self.shape.clone().set_object_movement(movement);
         Ok(self)
     }
@@ -103,6 +119,10 @@ impl RuscShape {
     /// Get the internal shape reference
     pub(crate) fn get_shape(&self) -> &Shape {
         &self.shape
+    }
+
+    pub(crate) fn has_url(&self) -> bool {
+        self.has_url
     }
 }
 
@@ -140,6 +160,13 @@ impl RuscShapeFormat {
     pub fn set_pattern_fill(&mut self, fill: &RuscShapePatternFill) -> &Self {
         self.format = self.format.clone().set_pattern_fill(&fill.fill);
         self
+    }
+
+    /// Fill the shape with a gradient. The format keeps a copy.
+    #[napi]
+    pub fn set_gradient_fill(&mut self, fill: &RuscShapeGradientFill) -> Result<&Self> {
+        self.format = self.format.clone().set_gradient_fill(fill.checked()?);
+        Ok(self)
     }
 
     /// Give the shape no fill, so the cells behind it show through
@@ -197,12 +224,7 @@ impl RuscShapeLine {
     /// nearest quarter point.
     #[napi]
     pub fn set_width(&mut self, width: f64) -> Result<&Self> {
-        if !(0.0..=1584.0).contains(&width) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Shape line width must be between 0 and 1584 points, got {width}"),
-            ));
-        }
+        let width = check_line_width("Shape line width", width)?;
         self.line = self.line.clone().set_width(width);
         Ok(self)
     }
@@ -213,7 +235,7 @@ impl RuscShapeLine {
         self.line = self
             .line
             .clone()
-            .set_dash_type(parse_dash_type(&dash_type)?);
+            .set_dash_type(parse_dash_type("shape line dash type", &dash_type)?);
         Ok(self)
     }
 
@@ -300,7 +322,8 @@ impl RuscShapePatternFill {
     /// Set the pattern
     #[napi]
     pub fn set_pattern(&mut self, pattern: String) -> Result<&Self> {
-        self.fill = self.fill.clone().set_pattern(parse_pattern(&pattern)?);
+        let pattern = parse_pattern("shape pattern fill type", &pattern)?;
+        self.fill = self.fill.clone().set_pattern(pattern);
         Ok(self)
     }
 
@@ -317,6 +340,89 @@ impl RuscShapePatternFill {
     #[napi]
     pub fn set_background_color(&mut self, color: String) -> Result<&Self> {
         self.fill = self.fill.clone().set_background_color(parse_color(&color)?);
+        Ok(self)
+    }
+}
+
+/// A color at one position of a shape gradient.
+#[napi]
+pub struct RuscShapeGradientStop {
+    stop: ShapeGradientStop,
+}
+
+#[napi]
+impl RuscShapeGradientStop {
+    /// Create a gradient stop from a color (a color name, `#RRGGBB` or
+    /// `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+    #[napi(constructor)]
+    pub fn new(color: String, position: f64) -> Result<Self> {
+        let (color, position) = parse_gradient_stop(&color, position)?;
+        Ok(RuscShapeGradientStop {
+            stop: ShapeGradientStop::new(color, position),
+        })
+    }
+}
+
+/// A gradient fill of a shape.
+#[napi]
+pub struct RuscShapeGradientFill {
+    fill: ShapeGradientFill,
+    has_stops: bool,
+}
+
+impl RuscShapeGradientFill {
+    /// The fill, if it has stops: DrawingML has no gradient without them, but
+    /// `rust_xlsxwriter` would write one.
+    fn checked(&self) -> Result<&ShapeGradientFill> {
+        if !self.has_stops {
+            return Err(invalid_arg(
+                "A shape gradient fill needs stops: call setGradientStops()",
+            ));
+        }
+        Ok(&self.fill)
+    }
+}
+
+impl Default for RuscShapeGradientFill {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[napi]
+impl RuscShapeGradientFill {
+    /// Create a linear gradient fill at 90 degrees, from top to bottom
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        RuscShapeGradientFill {
+            fill: ShapeGradientFill::new(),
+            has_stops: false,
+        }
+    }
+
+    /// Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+    /// 'path'
+    #[napi]
+    pub fn set_type(&mut self, gradient_type: String) -> Result<&Self> {
+        let gradient_type = parse_gradient_type("shape gradient fill type", &gradient_type)?;
+        self.fill = self.fill.clone().set_type(gradient_type);
+        Ok(self)
+    }
+
+    /// Set the 2 to 10 colors of the gradient. The fill keeps a copy.
+    #[napi]
+    pub fn set_gradient_stops(&mut self, stops: Vec<&RuscShapeGradientStop>) -> Result<&Self> {
+        check_gradient_stops(stops.len())?;
+        let stops: Vec<_> = stops.iter().map(|stop| stop.stop.clone()).collect();
+        self.fill = self.fill.clone().set_gradient_stops(&stops);
+        self.has_stops = true;
+        Ok(self)
+    }
+
+    /// Set the angle of a linear gradient in degrees, from 0 to 359
+    #[napi]
+    pub fn set_angle(&mut self, angle: f64) -> Result<&Self> {
+        self.fill = self.fill.clone().set_angle(parse_gradient_angle(angle)?);
         Ok(self)
     }
 }
@@ -350,21 +456,10 @@ impl RuscShapeFont {
         self
     }
 
-    /// Set the font size in points, from 1 to 4000 in steps of 0.5
+    /// Set the font size in points, from 1 to 4000
     #[napi]
     pub fn set_size(&mut self, size: f64) -> Result<&Self> {
-        // DrawingML stores the size as a whole number of hundredths of a
-        // point (100 to 400000) and rust_xlsxwriter writes `size * 100`. Half
-        // points, the steps of Excel's font size box, give whole numbers
-        // there, while other fractions like 8.15 may not (815.0000000000001).
-        if !(1.0..=4000.0).contains(&size) || (size * 2.0).fract() != 0.0 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Shape font size must be between 1 and 4000 points in steps of 0.5, got {size}"
-                ),
-            ));
-        }
+        let size = check_font_size("Shape font size", size)?;
         self.font = self.font.clone().set_size(size);
         Ok(self)
     }
@@ -373,6 +468,13 @@ impl RuscShapeFont {
     #[napi]
     pub fn set_bold(&mut self) -> &Self {
         self.font = self.font.clone().set_bold();
+        self
+    }
+
+    /// Make the text not bold
+    #[napi]
+    pub fn unset_bold(&mut self) -> &Self {
+        self.font = self.font.clone().unset_bold();
         self
     }
 
@@ -390,10 +492,34 @@ impl RuscShapeFont {
         self
     }
 
+    /// Strike through the text with a single line
+    #[napi]
+    pub fn set_strikethrough(&mut self) -> &Self {
+        self.font = self.font.clone().set_strikethrough();
+        self
+    }
+
     /// Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>`
     #[napi]
     pub fn set_color(&mut self, color: String) -> Result<&Self> {
         self.font = self.font.clone().set_color(parse_color(&color)?);
+        Ok(self)
+    }
+
+    /// Set the pitch and family of the font, for programs that don't have it:
+    /// the pitch (0 to 2) plus the family (0 to 5) times 16
+    #[napi]
+    pub fn set_pitch_family(&mut self, family: f64) -> Result<&Self> {
+        let family = parse_pitch_family("Shape font pitch family", family)?;
+        self.font = self.font.clone().set_pitch_family(family);
+        Ok(self)
+    }
+
+    /// Set the character set of the font, from 0 to 127
+    #[napi]
+    pub fn set_character_set(&mut self, character_set: f64) -> Result<&Self> {
+        let character_set = parse_character_set("Shape font character set", character_set)?;
+        self.font = self.font.clone().set_character_set(character_set);
         Ok(self)
     }
 }
@@ -485,97 +611,4 @@ impl RuscShapeText {
         self.text = self.text.clone().set_direction(direction);
         Ok(self)
     }
-}
-
-/// Checks a transparency percentage, which rust_xlsxwriter would otherwise
-/// ignore silently when it is over 100.
-fn parse_transparency(transparency: f64) -> Result<u8> {
-    if transparency.fract() != 0.0 || !(0.0..=100.0).contains(&transparency) {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!("Transparency must be an integer from 0 to 100, got {transparency}"),
-        ));
-    }
-    Ok(transparency as u8)
-}
-
-fn parse_dash_type(dash_type: &str) -> Result<ShapeLineDashType> {
-    Ok(match dash_type {
-        "solid" => ShapeLineDashType::Solid,
-        "roundDot" => ShapeLineDashType::RoundDot,
-        "squareDot" => ShapeLineDashType::SquareDot,
-        "dash" => ShapeLineDashType::Dash,
-        "dashDot" => ShapeLineDashType::DashDot,
-        "longDash" => ShapeLineDashType::LongDash,
-        "longDashDot" => ShapeLineDashType::LongDashDot,
-        "longDashDotDot" => ShapeLineDashType::LongDashDotDot,
-        _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Invalid shape line dash type: {dash_type}. Use 'solid', 'roundDot', 'squareDot', 'dash', 'dashDot', 'longDash', 'longDashDot' or 'longDashDotDot'"
-                ),
-            ));
-        }
-    })
-}
-
-fn parse_pattern(pattern: &str) -> Result<ShapePatternFillType> {
-    use ShapePatternFillType as P;
-    Ok(match pattern {
-        "dotted5Percent" => P::Dotted5Percent,
-        "dotted10Percent" => P::Dotted10Percent,
-        "dotted20Percent" => P::Dotted20Percent,
-        "dotted25Percent" => P::Dotted25Percent,
-        "dotted30Percent" => P::Dotted30Percent,
-        "dotted40Percent" => P::Dotted40Percent,
-        "dotted50Percent" => P::Dotted50Percent,
-        "dotted60Percent" => P::Dotted60Percent,
-        "dotted70Percent" => P::Dotted70Percent,
-        "dotted75Percent" => P::Dotted75Percent,
-        "dotted80Percent" => P::Dotted80Percent,
-        "dotted90Percent" => P::Dotted90Percent,
-        "diagonalStripesLightDownwards" => P::DiagonalStripesLightDownwards,
-        "diagonalStripesLightUpwards" => P::DiagonalStripesLightUpwards,
-        "diagonalStripesDarkDownwards" => P::DiagonalStripesDarkDownwards,
-        "diagonalStripesDarkUpwards" => P::DiagonalStripesDarkUpwards,
-        "diagonalStripesWideDownwards" => P::DiagonalStripesWideDownwards,
-        "diagonalStripesWideUpwards" => P::DiagonalStripesWideUpwards,
-        "verticalStripesLight" => P::VerticalStripesLight,
-        "horizontalStripesLight" => P::HorizontalStripesLight,
-        "verticalStripesNarrow" => P::VerticalStripesNarrow,
-        "horizontalStripesNarrow" => P::HorizontalStripesNarrow,
-        "verticalStripesDark" => P::VerticalStripesDark,
-        "horizontalStripesDark" => P::HorizontalStripesDark,
-        "stripesBackslashes" => P::StripesBackslashes,
-        "stripesForwardSlashes" => P::StripesForwardSlashes,
-        "horizontalStripesAlternating" => P::HorizontalStripesAlternating,
-        "verticalStripesAlternating" => P::VerticalStripesAlternating,
-        "smallConfetti" => P::SmallConfetti,
-        "largeConfetti" => P::LargeConfetti,
-        "zigzag" => P::Zigzag,
-        "wave" => P::Wave,
-        "diagonalBrick" => P::DiagonalBrick,
-        "horizontalBrick" => P::HorizontalBrick,
-        "weave" => P::Weave,
-        "plaid" => P::Plaid,
-        "divot" => P::Divot,
-        "dottedGrid" => P::DottedGrid,
-        "dottedDiamond" => P::DottedDiamond,
-        "shingle" => P::Shingle,
-        "trellis" => P::Trellis,
-        "sphere" => P::Sphere,
-        "smallGrid" => P::SmallGrid,
-        "largeGrid" => P::LargeGrid,
-        "smallCheckerboard" => P::SmallCheckerboard,
-        "largeCheckerboard" => P::LargeCheckerboard,
-        "outlinedDiamondGrid" => P::OutlinedDiamondGrid,
-        "solidDiamondGrid" => P::SolidDiamondGrid,
-        _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid shape pattern fill type: {pattern}"),
-            ));
-        }
-    })
 }

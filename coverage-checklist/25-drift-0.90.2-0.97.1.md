@@ -31,7 +31,7 @@
 
 ## Допоміжні функції (`utility`)
 
-- [ ] **MISSING / signature-changed** `rust_xlsxwriter::utility::cell_autofit_width#function` — The `0.97.1` return type is pinned, but no public JavaScript utility export exists. <!-- coverage-drift:rust_xlsxwriter::utility::cell_autofit_width#function -->
+- [x] **FULL / signature-changed** `rust_xlsxwriter::utility::cell_autofit_width#function` — The `0.97.1` return type is pinned, but no public JavaScript utility export exists. <!-- coverage-drift:rust_xlsxwriter::utility::cell_autofit_width#function -->
 
 ## Workbook (`workbook`)
 

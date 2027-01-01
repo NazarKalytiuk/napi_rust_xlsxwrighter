@@ -2,7 +2,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::Note;
 
-use crate::utils::parse_rgb_color;
+use crate::utils::{object_height, object_width, parse_rgb_color, positive_number};
 
 #[napi]
 pub struct RuscNote {
@@ -24,7 +24,7 @@ impl RuscNote {
     pub fn set_author(&mut self, name: String) -> Result<()> {
         if name.chars().count() > 52 {
             return Err(Error::new(
-                Status::GenericFailure,
+                Status::InvalidArg,
                 "Author name must be less than 52 characters".to_string(),
             ));
         }
@@ -32,16 +32,32 @@ impl RuscNote {
         Ok(())
     }
 
+    /// Start the text of the note with the author name, or not (on by default)
+    #[napi]
+    pub fn add_author_prefix(&mut self, enable: bool) -> Result<()> {
+        self.note = self.note.clone().add_author_prefix(enable);
+        Ok(())
+    }
+
+    /// Replace the text of the note
+    #[napi]
+    pub fn reset_text(&mut self, text: String) -> Result<()> {
+        self.note.reset_text(text);
+        Ok(())
+    }
+
     /// Set the width of the note in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> Result<()> {
+    pub fn set_width(&mut self, width: f64) -> Result<()> {
+        let width = object_width("The width of a note", width, 1.0)?;
         self.note = self.note.clone().set_width(width);
         Ok(())
     }
 
     /// Set the height of the note in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> Result<()> {
+    pub fn set_height(&mut self, height: f64) -> Result<()> {
+        let height = object_height("The height of a note", height, 1.0)?;
         self.note = self.note.clone().set_height(height);
         Ok(())
     }
@@ -66,6 +82,7 @@ impl RuscNote {
     /// Set the font size of the note text in points (8 by default)
     #[napi]
     pub fn set_font_size(&mut self, font_size: f64) -> Result<()> {
+        let font_size = positive_number("The font size of a note", font_size)?;
         self.note = self.note.clone().set_font_size(font_size);
         Ok(())
     }

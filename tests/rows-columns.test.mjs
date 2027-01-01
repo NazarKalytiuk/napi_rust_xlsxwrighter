@@ -93,9 +93,9 @@ describe('Column width, format and visibility', () => {
     const worksheet = new Workbook().addWorksheet();
 
     expect(() => worksheet.setColumnRangeWidth(3, 1, 10)).toThrow(
-      /^Failed to set column range width: /,
+      'The first row and column of a range must not be after the last ones',
     );
-    expect(() => worksheet.setColumnRangeHidden(3, 1)).toThrow(/^Failed to hide column range: /);
+    expect(() => worksheet.setColumnRangeHidden(3, 1)).toThrow('must not be after the last ones');
   });
 });
 

@@ -32,6 +32,11 @@ export declare class RuscChart {
   constructor(chartType: string)
   /** Add a data series to the chart */
   addSeries(categories: string | undefined | null, values: string, name?: string | undefined | null): void
+  /**
+   * Add a copy of a series. Fails if it has settings that charts of this type
+   * don't have and that would make the file invalid.
+   */
+  pushSeries(series: RuscChartSeries): void
   /** Set the chart title */
   setTitle(title: string): void
   /** Set the X-axis label */
@@ -40,8 +45,973 @@ export declare class RuscChart {
   setYAxisName(name: string): void
   /** Set the chart style (1-48) */
   setStyle(style: number): void
+  /**
+   * Check what is otherwise checked when the chart is inserted: that it has
+   * series, and that its settings go together
+   */
+  validate(): void
+  /** Set the width of the chart in pixels. It is 480 by default. */
+  setWidth(width: number): void
+  /** Set the height of the chart in pixels. It is 288 by default. */
+  setHeight(height: number): void
+  /** Scale the width of the chart by a factor above 0, e.g. 1.5 */
+  setScaleWidth(scale: number): void
+  /** Scale the height of the chart by a factor above 0, e.g. 1.5 */
+  setScaleHeight(scale: number): void
+  /** Set the name of the chart. An empty string goes back to "Chart 1" etc. */
+  setName(name: string): void
+  /** Set the alt text of the chart, with at most 255 characters */
+  setAltText(altText: string): void
+  /** Mark the chart as decorative, so that it needs no alt text, or not */
+  setDecorative(enable: boolean): void
+  /**
+   * Set how the chart moves and sizes with cells: 'moveAndSize', 'moveOnly',
+   * 'none' or 'moveAndSizeAfter'
+   */
+  setObjectMovement(option: string): void
+  /** Set the angle of the first slice of a pie or doughnut chart, from 0 to 360 */
+  setRotation(rotation: number): void
+  /** Set the size of the hole of a doughnut chart in percent, from 1 to 90 */
+  setHoleSize(holeSize: number): void
+  /**
+   * Show bars between the first and last series of a line or stock chart, or
+   * not
+   */
+  setUpDownBars(enable: boolean): void
+  /**
+   * Show up-down bars, with a fill and border for those that go up. The chart
+   * keeps a copy.
+   */
+  setUpBarFormat(format: RuscChartFormatLike): void
+  /**
+   * Show up-down bars, with a fill and border for those that go down. The
+   * chart keeps a copy.
+   */
+  setDownBarFormat(format: RuscChartFormatLike): void
+  /**
+   * Show lines between the highest and lowest values of a line or stock chart,
+   * or not
+   */
+  setHighLowLines(enable: boolean): void
+  /** Show high-low lines with a line format. The chart keeps a copy. */
+  setHighLowLinesFormat(format: RuscChartFormatLike): void
+  /**
+   * Show lines from the points of an area, line or stock chart to the category
+   * axis, or not
+   */
+  setDropLines(enable: boolean): void
+  /** Show drop lines with a line format. The chart keeps a copy. */
+  setDropLinesFormat(format: RuscChartFormatLike): void
+  /** Set how the chart shows empty cells: as 'gaps', as 'zero' or 'connected' */
+  showEmptyCellsAs(option: string): void
+  /** Show #N/A errors as empty cells */
+  showNaAsEmptyCell(): void
+  /** Show the data of hidden rows and columns */
+  showHiddenData(): void
+  /**
+   * Set the title to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setTitleName(name: string): void
+  /** Hide the title, also the one that Excel adds to a chart with one series */
+  setTitleHidden(): void
+  /** Set the fill and border of the title. The chart keeps a copy. */
+  setTitleFormat(format: RuscChartFormatLike): void
+  /** Set the font of the title. The chart keeps a copy. */
+  setTitleFont(font: RuscChartFont): void
+  /**
+   * Set the position of the title, with a layout that has no dimensions. The
+   * chart keeps a copy.
+   */
+  setTitleLayout(layout: RuscChartLayout): void
+  /** Let the title overlap the plot area, or not */
+  setTitleOverlay(enable: boolean): void
+  /** Set the fill and border of the chart area. The chart keeps a copy. */
+  setChartAreaFormat(format: RuscChartFormatLike): void
+  /** Set the fill and border of the plot area. The chart keeps a copy. */
+  setPlotAreaFormat(format: RuscChartFormatLike): void
+  /** Set the position and size of the plot area. The chart keeps a copy. */
+  setPlotAreaLayout(layout: RuscChartLayout): void
+  /**
+   * Set the title of an axis to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setAxisName(axis: string, name: string): void
+  /** Set the font of the title of an axis. The chart keeps a copy. */
+  setAxisNameFont(axis: string, font: RuscChartFont): void
+  /** Set the fill and border of the title of an axis. The chart keeps a copy. */
+  setAxisNameFormat(axis: string, format: RuscChartFormatLike): void
+  /**
+   * Set the position of the title of an axis, with a layout that has no
+   * dimensions. The chart keeps a copy.
+   */
+  setAxisLabelLayout(axis: string, layout: RuscChartLayout): void
+  /** Set the font of the labels of an axis. The chart keeps a copy. */
+  setAxisFont(axis: string, font: RuscChartFont): void
+  /** Set the line of an axis and the fill of its labels. The chart keeps a copy. */
+  setAxisFormat(axis: string, format: RuscChartFormatLike): void
+  /**
+   * Set the number format of the labels of an axis, e.g. "0.00". An empty
+   * string goes back to the one of the cells.
+   */
+  setAxisNumFormat(axis: string, numFormat: string): void
+  /** Make a category axis a date axis, or a text axis */
+  setDateAxis(axis: string, enable: boolean): void
+  /** Make a category axis a text axis, or let Excel choose */
+  setTextAxis(axis: string, enable: boolean): void
+  /** Let Excel choose whether a date axis has dates or texts, or not */
+  setAutomaticAxis(axis: string, enable: boolean): void
+  /**
+   * Set where the other axis crosses this one: 'automatic', 'min', 'max',
+   * 'categoryNumber' with a number from 1, or 'axisValue' with a number or Date
+   */
+  setAxisCrossing(axis: string, crossing: string, value?: number | Date): void
+  /** Reverse the direction of an axis */
+  setAxisReverse(axis: string): void
+  /** Set the largest value of a value or date axis */
+  setAxisMax(axis: string, max: number): void
+  /** Set the smallest value of a value or date axis */
+  setAxisMin(axis: string, min: number): void
+  /**
+   * Set the last date of a date axis, or of a value axis with dates: a `Date`
+   * read as UTC, a Unix timestamp in seconds, an ISO 8601 string or the parts
+   * of a date
+   */
+  setAxisMaxDate(axis: string, date: Date | number | string | RuscDatetimeParts): void
+  /** Set the first date of a date axis, in the forms of `setAxisMaxDate()` */
+  setAxisMinDate(axis: string, date: Date | number | string | RuscDatetimeParts): void
+  /** Set the distance between the major units of a value or date axis */
+  setAxisMajorUnit(axis: string, unit: number): void
+  /** Set the distance between the minor units of a value or date axis */
+  setAxisMinorUnit(axis: string, unit: number): void
+  /**
+   * Set whether the major unit of a date axis is in 'days', 'months' or
+   * 'years'
+   */
+  setAxisMajorUnitDateType(axis: string, unitType: string): void
+  /**
+   * Set whether the minor unit of a date axis is in 'days', 'months' or
+   * 'years'
+   */
+  setAxisMinorUnitDateType(axis: string, unitType: string): void
+  /**
+   * Show the numbers of a value axis in a unit such as 'millions', with a
+   * label that names it
+   */
+  setAxisDisplayUnitType(axis: string, unitType: string): void
+  /**
+   * Show or hide the label with the display units, after
+   * `setAxisDisplayUnitType()`
+   */
+  setAxisDisplayUnitsVisible(axis: string, enable: boolean): void
+  /** Show or hide the major gridlines of an axis */
+  setAxisMajorGridlines(axis: string, enable: boolean): void
+  /** Show or hide the minor gridlines of an axis */
+  setAxisMinorGridlines(axis: string, enable: boolean): void
+  /** Show the major gridlines of an axis with a line. The chart keeps a copy. */
+  setAxisMajorGridlinesLine(axis: string, line: RuscChartLine): void
+  /** Show the minor gridlines of an axis with a line. The chart keeps a copy. */
+  setAxisMinorGridlinesLine(axis: string, line: RuscChartLine): void
+  /** Set where the labels of an axis are: 'nextTo', 'high', 'low' or 'none' */
+  setAxisLabelPosition(axis: string, position: string): void
+  /**
+   * Set the alignment of the labels of a text axis: 'center', 'left' or
+   * 'right'
+   */
+  setAxisLabelAlignment(axis: string, alignment: string): void
+  /** Place the categories between the tick marks of a category axis, or on them */
+  setAxisPositionBetweenTicks(axis: string, enable: boolean): void
+  /** Set how many categories of a text axis have one label, from 1 to 65535 */
+  setAxisLabelInterval(axis: string, interval: number): void
+  /** Set how many categories of a text axis have one tick mark, from 1 to 65535 */
+  setAxisTickInterval(axis: string, interval: number): void
+  /**
+   * Set the major tick marks of an axis: 'none', 'inside', 'outside' or
+   * 'cross'
+   */
+  setAxisMajorTickType(axis: string, tickType: string): void
+  /**
+   * Set the minor tick marks of an axis: 'none', 'inside', 'outside' or
+   * 'cross'
+   */
+  setAxisMinorTickType(axis: string, tickType: string): void
+  /** Give a value axis a logarithmic scale with a base from 2 to 1000 */
+  setAxisLogBase(axis: string, base: number): void
+  /** Hide an axis with its labels, or show it */
+  setAxisHidden(axis: string, enable: boolean): void
+  /**
+   * Combine the chart with a copy of a second one of another type. Only the
+   * series of the second chart and the settings of its type are used; the
+   * title, legend, axes and other settings are those of this chart.
+   */
+  combine(chart: RuscChart): void
   /** Hide the chart legend */
   setLegendHidden(): void
+  /**
+   * Set the position of the legend: 'right', 'left', 'top', 'bottom' or
+   * 'topRight'
+   */
+  setLegendPosition(position: string): void
+  /** Let the legend overlap the plot area, or not */
+  setLegendOverlay(enable: boolean): void
+  /** Set the position and size of the legend. The chart keeps a copy. */
+  setLegendLayout(layout: RuscChartLayout): void
+  /** Set the fill and border of the legend. The chart keeps a copy. */
+  setLegendFormat(format: RuscChartFormatLike): void
+  /** Set the font of the legend. The chart keeps a copy. */
+  setLegendFont(font: RuscChartFont): void
+  /**
+   * Leave entries out of the legend by their numbers from 0. An empty list
+   * shows all of them again.
+   */
+  deleteLegendEntries(entries: Array<number>): void
+  /** Show a data table below the plot area. The chart keeps a copy. */
+  setDataTable(table: RuscChartDataTable): void
+}
+
+/** The data labels of a series, or the custom label of one of its points. */
+export declare class RuscChartDataLabel {
+  /**
+   * Create a data label. In a series it shows the value unless it is told to
+   * show something else.
+   */
+  constructor()
+  /** Show the value of the point */
+  showValue(): this
+  /** Show the category of the point */
+  showCategoryName(): this
+  /** Show the Y value of the point, the same as `showValue()` */
+  showYValue(): this
+  /** Show the X value of the point, the same as `showCategoryName()` */
+  showXValue(): this
+  /** Show the name of the series */
+  showSeriesName(): this
+  /** Show the legend key of the series */
+  showLegendKey(): this
+  /** Show the percentage of the whole, in a pie or doughnut chart */
+  showPercentage(): this
+  /** Show lines from the points to labels that aren't next to them */
+  showLeaderLines(): this
+  /**
+   * Set the position of the label. Which ones there are depends on the type
+   * of the chart.
+   */
+  setPosition(position: string): this
+  /** Set the fill and border of the label. The label keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /** Set the font of the label. The label keeps a copy. */
+  setFont(font: RuscChartFont): this
+  /**
+   * Set the number format of the label, e.g. "0.00". An empty string goes
+   * back to the one of the cells.
+   */
+  setNumFormat(numFormat: string): this
+  /**
+   * Set what separates the parts of the label: a comma, semicolon, period,
+   * newline or space
+   */
+  setSeparator(separator: string): this
+  /**
+   * Set the text of a custom label, or the cell to take it from. An empty
+   * string goes back to the value of the point.
+   */
+  setValue(value: string): this
+  /** Hide a custom label */
+  setHidden(): this
+  /** Copy the label */
+  toCustom(): RuscChartDataLabel
+}
+
+/** A table with the values of a chart, which is below its plot area. */
+export declare class RuscChartDataTable {
+  /** Create a data table with all borders and without legend keys */
+  constructor()
+  /** Show or hide the horizontal borders between the cells */
+  showHorizontalBorders(enable: boolean): this
+  /** Show or hide the vertical borders between the cells */
+  showVerticalBorders(enable: boolean): this
+  /** Show or hide the border around the table */
+  showOutlineBorders(enable: boolean): this
+  /** Show or hide the legend keys next to the names of the series */
+  showLegendKeys(enable: boolean): this
+  /** Set the fill and the lines of the table. The table keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /** Set the font of the table. The table keeps a copy. */
+  setFont(font: RuscChartFont): this
+}
+
+/**
+ * The error bars of a series in one direction.
+ *
+ * A `ChartErrorBars` keeps custom ranges when it gets another type, and saving
+ * reads them, so it is only built for a series.
+ */
+export declare class RuscChartErrorBars {
+  /** Create error bars with the standard error in both directions */
+  constructor()
+  /**
+   * Set the type: 'standardError', 'fixedValue', 'percentage' or
+   * 'standardDeviation' with a number, or 'custom' with the ranges of the plus
+   * and the minus values
+   */
+  setType(errorType: string, value?: number | string | undefined | null, minus?: string | undefined | null): this
+  /** Set the direction: 'both', 'minus' or 'plus' */
+  setDirection(direction: string): this
+  /** Show the caps at the ends of the error bars, or not */
+  setEndCap(enable: boolean): this
+  /** Set the line format of the error bars, which keep a copy */
+  setFormat(format: RuscChartFormatLike): this
+}
+
+/** The font of a chart element. */
+export declare class RuscChartFont {
+  /** Create a chart font with Excel's defaults for the element */
+  constructor()
+  /** Set the font name, e.g. "Arial" */
+  setName(name: string): this
+  /** Set the font size in points, from 1 to 4000 */
+  setSize(size: number): this
+  /** Make the text bold */
+  setBold(): this
+  /** Make the text not bold, for elements that are bold by default */
+  unsetBold(): this
+  /** Make the text italic */
+  setItalic(): this
+  /** Underline the text with a single line */
+  setUnderline(): this
+  /** Strike through the text with a single line */
+  setStrikethrough(): this
+  /** Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /**
+   * Set the rotation of the text in degrees, from -90 to 90, or 270 for
+   * stacked and 271 for stacked East Asian text
+   */
+  setRotation(rotation: number): this
+  /** Show the text from right to left, or from left to right */
+  setRightToLeft(enable: boolean): this
+  /**
+   * Set the pitch and family of the font, for programs that don't have it:
+   * the pitch (0 to 2) plus the family (0 to 5) times 16
+   */
+  setPitchFamily(family: number): this
+  /** Set the character set of the font, from 0 to 127 */
+  setCharacterSet(characterSet: number): this
+}
+
+/**
+ * The fill and line of a chart element.
+ *
+ * A `ChartFormat` keeps every fill it was given and writes the one that comes
+ * first in a fixed order, so the last one is kept here instead.
+ */
+export declare class RuscChartFormat {
+  /** Create a chart format with Excel's default fill and line */
+  constructor()
+  /** Fill the element with a solid color. The format keeps a copy. */
+  setSolidFill(fill: RuscChartSolidFill): this
+  /** Fill the element with a pattern. The format keeps a copy. */
+  setPatternFill(fill: RuscChartPatternFill): this
+  /**
+   * Fill the element with a gradient, which needs its stops. The format
+   * keeps a copy.
+   */
+  setGradientFill(fill: RuscChartGradientFill): this
+  /** Give the element no fill */
+  setNoFill(): this
+  /** Set the line of the element. The format keeps a copy. */
+  setLine(line: RuscChartLine): this
+  /** Set the border of the element, the same as `setLine()` */
+  setBorder(line: RuscChartLine): this
+  /** Give the element no line */
+  setNoLine(): this
+  /** Give the element no border, the same as `setNoLine()` */
+  setNoBorder(): this
+}
+
+/** A gradient fill of a chart element. */
+export declare class RuscChartGradientFill {
+  /** Create a linear gradient fill at 90 degrees, from top to bottom */
+  constructor()
+  /**
+   * Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+   * 'path'
+   */
+  setType(gradientType: string): this
+  /** Set the 2 to 10 colors of the gradient. The fill keeps a copy. */
+  setGradientStops(stops: Array<RuscChartGradientStop>): this
+  /** Set the angle of a linear gradient in degrees, from 0 to 359 */
+  setAngle(angle: number): this
+}
+
+/** A color at a position of a gradient. */
+export declare class RuscChartGradientStop {
+  /**
+   * Create a gradient stop from a color (a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+   */
+  constructor(color: string, position: number)
+}
+
+/** The position and size of a chart element, relative to the chart. */
+export declare class RuscChartLayout {
+  /** Create an empty layout, with which Excel places the element itself */
+  constructor()
+  /**
+   * Set the distance from the left and top edge of the chart, as fractions
+   * of its width and height from 0 to 1
+   */
+  setOffset(xOffset: number, yOffset: number): this
+  /**
+   * Set the width and height, as fractions of those of the chart, above 0
+   * and up to 1
+   */
+  setDimensions(width: number, height: number): this
+}
+
+/** The line or border of a chart element. */
+export declare class RuscChartLine {
+  /**
+   * Create a chart line: a solid line in the color and width that Excel
+   * gives the element
+   */
+  constructor()
+  /** Set the line color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /**
+   * Set the line width in points, from 0 to 1584. Excel rounds it to the
+   * nearest quarter point.
+   */
+  setWidth(width: number): this
+  /** Set the dash style of the line */
+  setDashType(dashType: string): this
+  /**
+   * Set the line transparency in percent, from 0 (opaque) to 100. The line
+   * needs a color as well.
+   */
+  setTransparency(transparency: number): this
+  /** Hide the line, or show it again */
+  setHidden(hidden: boolean): this
+}
+
+/**
+ * The markers of a series.
+ *
+ * A `ChartMarker` keeps its type when it is turned off or made automatic, so
+ * the last setting is kept here instead.
+ */
+export declare class RuscChartMarker {
+  /** Create a marker, which needs a type, or to be automatic or none */
+  constructor()
+  /** Let Excel choose the type, size and format of the markers */
+  setAutomatic(): this
+  /** Show no markers */
+  setNone(): this
+  /** Set the type of the markers */
+  setType(markerType: string): this
+  /** Set the size of the markers, from 2 to 72 */
+  setSize(size: number): this
+  /** Set the fill and border of the markers. The marker keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+}
+
+/** A pattern fill of a chart element. */
+export declare class RuscChartPatternFill {
+  /** Create a pattern fill: `dotted5Percent` in Excel's default colors */
+  constructor()
+  /** Set the pattern */
+  setPattern(pattern: string): this
+  /**
+   * Set the color of the pattern: a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setForegroundColor(color: string): this
+  /**
+   * Set the color behind the pattern: a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setBackgroundColor(color: string): this
+}
+
+/** The format of one point of a series. */
+export declare class RuscChartPoint {
+  /** Create a point with the format of its series */
+  constructor()
+  /** Set the fill and border of the point. The point keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+}
+
+/** A series of a chart. */
+export declare class RuscChartSeries {
+  /** Create a series, which needs values */
+  constructor()
+  /** Set the range of the values, e.g. `Sheet1!$B$2:$B$7` */
+  setValues(range: string): this
+  /** Set the range of the categories, or the X values of a scatter chart */
+  setCategories(range: string): this
+  /**
+   * Set the name to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setName(name: string): this
+  /** Set the fill and line of the series. The series keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /**
+   * Set the markers of a line, scatter, radar or stock series. The series
+   * keeps a copy.
+   */
+  setMarker(marker: RuscChartMarker): this
+  /** Add data labels to all points. The series keeps a copy. */
+  setDataLabel(dataLabel: RuscChartDataLabel): this
+  /**
+   * Set the data labels of the first points one by one. An empty label stands
+   * for the one of the series. The series keeps copies.
+   */
+  setCustomDataLabels(dataLabels: Array<RuscChartDataLabel>): this
+  /** Set the formats of the first points one by one. The series keeps copies. */
+  setPoints(points: Array<RuscChartPoint>): this
+  /**
+   * Set the fill colors of the first points: color names, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setPointColors(colors: Array<string>): this
+  /** Plot the series on the secondary axis, or on the primary one */
+  setSecondaryAxis(enable: boolean): this
+  /**
+   * Set the overlap of the bars or columns of a chart in percent, from -100
+   * to 100
+   */
+  setOverlap(overlap: number): this
+  /**
+   * Set the gap between the groups of bars or columns of a chart, in percent
+   * of their width, from 0 to 500
+   */
+  setGap(gap: number): this
+  /** Smooth the line of a line or scatter series, or not */
+  setSmooth(enable: boolean): this
+  /** Show negative values of a bar or column series in inverted colors */
+  setInvertIfNegative(): this
+  /**
+   * Show negative values of a bar or column series in a color: a color name,
+   * `#RRGGBB` or `theme:<color>:<shade>`. The series needs a solid fill.
+   */
+  setInvertIfNegativeColor(color: string): this
+  /** Add a trendline. The series keeps a copy. */
+  setTrendline(trendline: RuscChartTrendline): this
+  /**
+   * Add horizontal error bars, in a bar or scatter chart. The series keeps a
+   * copy.
+   */
+  setXErrorBars(errorBars: RuscChartErrorBars): this
+  /**
+   * Add vertical error bars, in an area, column, line, stock or scatter chart.
+   * The series keeps a copy.
+   */
+  setYErrorBars(errorBars: RuscChartErrorBars): this
+  /** Leave the series out of the legend, or show it again */
+  deleteFromLegend(enable: boolean): this
+}
+
+/** A solid fill of a chart element. */
+export declare class RuscChartSolidFill {
+  /** Create a black solid fill */
+  constructor()
+  /** Set the fill color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /** Set the fill transparency in percent, from 0 (opaque) to 100 */
+  setTransparency(transparency: number): this
+}
+
+/** The trendline of a series. */
+export declare class RuscChartTrendline {
+  /** Create a trendline, which needs a type */
+  constructor()
+  /**
+   * Set the type: 'none', 'exponential', 'linear', 'logarithmic', 'power',
+   * 'polynomial' with its order from 2 to 6, or 'movingAverage' with its
+   * period from 2 to 255
+   */
+  setType(trendType: string, value?: number | undefined | null): this
+  /** Set the line format of the trendline. The trendline keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /**
+   * Set the fill and border of the label with the equation and the R-squared
+   * value. The trendline keeps a copy.
+   */
+  setLabelFormat(format: RuscChartFormatLike): this
+  /**
+   * Set the font of the label with the equation and the R-squared value. The
+   * trendline keeps a copy.
+   */
+  setLabelFont(font: RuscChartFont): this
+  /**
+   * Set the name that the legend shows, which is always a text. An empty
+   * string goes back to the one of Excel.
+   */
+  setName(name: string): this
+  /** Set how far the trendline goes on after the data. 0 is off. */
+  setForwardPeriod(period: number): this
+  /** Set how far the trendline starts before the data. 0 is off. */
+  setBackwardPeriod(period: number): this
+  /** Show the equation of the trendline, or not */
+  displayEquation(enable: boolean): this
+  /** Show the R-squared value of the trendline, or not */
+  displayRSquared(enable: boolean): this
+  /**
+   * Set the value at which an exponential, linear or polynomial trendline
+   * crosses the Y axis
+   */
+  setIntercept(intercept: number): this
+  /** Leave the trendline out of the legend, or show it again */
+  deleteFromLegend(enable: boolean): this
+}
+
+/** A conditional format that colors cells on a scale of two colors. */
+export declare class RuscConditionalFormat2ColorScale {
+  /**
+   * Create a color scale from the lowest value in yellow to the highest in
+   * green
+   */
+  constructor()
+  /**
+   * Set where the scale starts: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set where the scale ends: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Set the color of the minimum: a color name or `#RRGGBB` */
+  setMinimumColor(color: string): this
+  /** Set the color of the maximum: a color name or `#RRGGBB` */
+  setMaximumColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format that colors cells on a scale of three colors. */
+export declare class RuscConditionalFormat3ColorScale {
+  /**
+   * Create a color scale from the lowest value in red through the 50th
+   * percentile in yellow to the highest value in green
+   */
+  constructor()
+  /**
+   * Set where the scale starts: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the middle of the scale: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMidpoint(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set where the scale ends: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Set the color of the minimum: a color name or `#RRGGBB` */
+  setMinimumColor(color: string): this
+  /** Set the color of the midpoint: a color name or `#RRGGBB` */
+  setMidpointColor(color: string): this
+  /** Set the color of the maximum: a color name or `#RRGGBB` */
+  setMaximumColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format that compares cells with the average of the range. */
+export declare class RuscConditionalFormatAverage {
+  /** Create an average rule: values above the average */
+  constructor()
+  /** Set the rule, such as 'belowAverage' or 'twoStandardDeviationsAbove' */
+  setRule(rule: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for blank cells. */
+export declare class RuscConditionalFormatBlank {
+  /** Create a rule for blank cells */
+  constructor()
+  /** Match the cells that aren't blank */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format that compares cells with a value. */
+export declare class RuscConditionalFormatCell {
+  /** Create a cell rule; it needs `setRule` */
+  constructor()
+  /**
+   * Set the comparison: 'equal', 'notEqual', 'greaterThan', 'lessThan',
+   * 'greaterThanOrEqual' or 'lessThanOrEqual' with one value, 'between' or
+   * 'notBetween' with a minimum and a maximum
+   */
+  setRule(rule: string, value: string | number | boolean | Date | RuscFormulaData, maximum?: string | number | boolean | Date | RuscFormulaData): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** The rule and the icon for one of the icons of an icon set. */
+export declare class RuscConditionalFormatCustomIcon {
+  /**
+   * Create an icon that is the same as in the icon set, for values from 0
+   * percent
+   */
+  constructor()
+  /**
+   * Set the lowest value with this icon: a 'number', 'percent', 'percentile'
+   * or 'formula' with its value
+   */
+  setRule(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Use another icon: the one at `index`, from 0, of an icon type */
+  setIconType(iconType: string, index: number): this
+  /** Show no icon */
+  setNoIcon(enable: boolean): this
+  /**
+   * Show the icon for values greater than the one of the rule, and not for
+   * the value itself
+   */
+  setGreaterThan(enable: boolean): this
+}
+
+/** A conditional format that shows a bar in each cell. */
+export declare class RuscConditionalFormatDataBar {
+  /**
+   * Create a data bar: blue, red for negative values, with a gradient fill
+   * and automatic limits
+   */
+  constructor()
+  /**
+   * Set the value of the shortest bar: 'automatic', 'lowest', or a 'number',
+   * 'percent', 'percentile' or 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the value of the longest bar: 'automatic', 'highest', or a 'number',
+   * 'percent', 'percentile' or 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the color of the bars: a color name or `#RRGGBB`. The border gets
+   * the same color unless it has its own.
+   */
+  setFillColor(color: string): this
+  /** Set the color of the border: a color name or `#RRGGBB` */
+  setBorderColor(color: string): this
+  /**
+   * Set the color of the bars of negative values: a color name or `#RRGGBB`.
+   * Their border gets the same color unless it has its own.
+   */
+  setNegativeFillColor(color: string): this
+  /**
+   * Set the color of the border of negative values: a color name or
+   * `#RRGGBB`
+   */
+  setNegativeBorderColor(color: string): this
+  /** Fill the bars with a solid color instead of a gradient */
+  setSolidFill(enable: boolean): this
+  /** Draw the bars without a border */
+  setBorderOff(enable: boolean): this
+  /** Set the direction of the bars: 'context', 'leftToRight' or 'rightToLeft' */
+  setDirection(direction: string): this
+  /** Show the bars without the values of the cells */
+  setBarOnly(enable: boolean): this
+  /** Set the position of the axis: 'automatic', 'midpoint' or 'none' */
+  setAxisPosition(position: string): this
+  /** Set the color of the axis: a color name or `#RRGGBB` */
+  setAxisColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format for dates relative to today. */
+export declare class RuscConditionalFormatDate {
+  /** Create a date rule: yesterday */
+  constructor()
+  /** Set the rule, such as 'today' or 'last7Days' */
+  setRule(rule: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for values that occur more than once. */
+export declare class RuscConditionalFormatDuplicate {
+  /** Create a rule for duplicate values */
+  constructor()
+  /** Match the values that occur once */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for cells with an error. */
+export declare class RuscConditionalFormatError {
+  /** Create a rule for cells with an error */
+  constructor()
+  /** Match the cells without an error */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for cells that a formula is true for. */
+export declare class RuscConditionalFormatFormula {
+  /** Create a formula rule; it needs `setRule` */
+  constructor()
+  /** Set the formula, written for the top left cell of the range */
+  setRule(formula: RuscFormulaData): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format that shows an icon in each cell. */
+export declare class RuscConditionalFormatIconSet {
+  /** Create an icon set; it needs `setIconType` */
+  constructor()
+  /** Set the icons, such as 'threeArrows' or 'fiveBoxes' */
+  setIconType(iconType: string): this
+  /** Reverse the order of the icons */
+  reverseIcons(enable: boolean): this
+  /** Show the icons without the values of the cells */
+  showIconsOnly(enable: boolean): this
+  /**
+   * Set a rule or another icon for each icon of the set, from the lowest to
+   * the highest values. The icon set keeps a copy.
+   */
+  setIcons(icons: Array<RuscConditionalFormatCustomIcon>): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format for cells with a text. */
+export declare class RuscConditionalFormatText {
+  /** Create a text rule; it needs `setRule` */
+  constructor()
+  /** Set the rule: 'contains', 'notContains', 'beginsWith' or 'endsWith' */
+  setRule(rule: string, text: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for the highest or lowest values. */
+export declare class RuscConditionalFormatTop {
+  /** Create a top/bottom rule: the top 10 values */
+  constructor()
+  /**
+   * Set the rule: 'top' or 'bottom' with a number of values from 1 to 1000,
+   * 'topPercent' or 'bottomPercent' with a percentage from 1 to 100
+   */
+  setRule(rule: string, value: number): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
 }
 
 export declare class RuscDataValidation {
@@ -51,16 +1021,58 @@ export declare class RuscDataValidation {
   allowWholeNumber(rule: string, value: number): void
   /** Allow whole number validation between two values */
   allowWholeNumberBetween(min: number, max: number): void
+  /** Allow whole numbers that are not between two values */
+  allowWholeNumberNotBetween(min: number, max: number): void
+  /**
+   * Allow whole numbers that match a rule against a formula. The rules 'between'
+   * and 'notBetween' have a second formula, the maximum.
+   */
+  allowWholeNumberFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow decimal number validation */
   allowDecimalNumber(rule: string, value: number): void
   /** Allow decimal number validation between two values */
   allowDecimalNumberBetween(min: number, max: number): void
+  /** Allow decimal numbers that are not between two values */
+  allowDecimalNumberNotBetween(min: number, max: number): void
+  /**
+   * Allow decimal numbers that match a rule against a formula. The rules
+   * 'between' and 'notBetween' have a second formula, the maximum.
+   */
+  allowDecimalNumberFormula(rule: string, formula: string, maximum?: string | undefined | null): void
+  /**
+   * Allow dates that match a rule: a `Date` read as UTC, a Unix timestamp in
+   * seconds, an ISO 8601 string or the parts of a date. The rules 'between' and
+   * 'notBetween' have a second date, the maximum.
+   */
+  allowDate(rule: string, date: Date | number | string | RuscDatetimeParts, maximum?: Date | number | string | RuscDatetimeParts): void
+  /**
+   * Allow dates that match a rule against a formula. The rules 'between' and
+   * 'notBetween' have a second formula, the maximum.
+   */
+  allowDateFormula(rule: string, formula: string, maximum?: string | undefined | null): void
+  /**
+   * Allow times of day that match a rule: a string such as '09:30' or the parts
+   * of a time. The rules 'between' and 'notBetween' have a second time, the
+   * maximum.
+   */
+  allowTime(rule: string, time: string | RuscTimeParts, maximum?: string | RuscTimeParts): void
+  /**
+   * Allow times that match a rule against a formula. The rules 'between' and
+   * 'notBetween' have a second formula, the maximum.
+   */
+  allowTimeFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow text whose length (number of characters) matches a rule */
   allowTextLength(rule: string, length: number): void
   /** Allow text whose length is between two lengths (inclusive) */
   allowTextLengthBetween(min: number, max: number): void
-  /** Allow text whose length matches a rule against a formula, e.g. a cell reference */
-  allowTextLengthFormula(rule: string, formula: string): void
+  /** Allow text whose length is not between two lengths */
+  allowTextLengthNotBetween(min: number, max: number): void
+  /**
+   * Allow text whose length matches a rule against a formula, e.g. a cell
+   * reference. The rules 'between' and 'notBetween' have a second formula, the
+   * maximum.
+   */
+  allowTextLengthFormula(rule: string, formula: string, maximum?: string | undefined | null): void
   /** Allow list validation with strings */
   allowListStrings(list: Array<string>): void
   /** Allow list validation from a formula/cell range */
@@ -87,6 +1099,11 @@ export declare class RuscDataValidation {
   setErrorMessage(message: string): void
   /** Set the error style */
   setErrorStyle(style: string): void
+  /**
+   * Apply the validation to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): void
 }
 
 export declare class RuscDocProperties {
@@ -112,6 +1129,37 @@ export declare class RuscDocProperties {
   setKeywords(keywords: string): this
   /** Set the document hyperlink base */
   setHyperlinkBase(base: string): this
+  /**
+   * Set the creation time of the document, instead of the time of the save:
+   * a `Date`, a Unix timestamp in seconds, an ISO 8601 string or an object
+   * with the parts, in UTC
+   */
+  setCreationDatetime(datetime: Date | number | string | RuscDatetimeParts): this
+  /**
+   * Set a custom property, or replace the one with the same name. Upper and
+   * lower case are the same in names.
+   */
+  setCustomProperty(name: string, value: string | number | boolean | Date): this
+}
+
+/**
+ * The filter condition of a column in an autofilter range: a list of values or
+ * one or two custom conditions.
+ */
+export declare class RuscFilterCondition {
+  /** Create a filter condition; it needs list values, blanks or a custom filter */
+  constructor()
+  /** Show the cells with a value, besides those added before */
+  addListFilter(value: string | number): this
+  /** Show blank cells, besides those with a value added before */
+  addListBlanksFilter(): this
+  /**
+   * Show the cells that compare to a value, such as 'greaterThan' 4000. Two
+   * conditions must both be true, unless `addCustomBooleanOr` is called.
+   */
+  addCustomFilter(criteria: string, value: string | number): this
+  /** Show the cells that one of two custom filters is true for */
+  addCustomBooleanOr(): this
 }
 
 export declare class RuscFormat {
@@ -119,8 +1167,12 @@ export declare class RuscFormat {
   constructor()
   /** Set bold text */
   setBold(): void
+  /** Turn bold text off */
+  unsetBold(): void
   /** Set italic text */
   setItalic(): void
+  /** Turn italic text off */
+  unsetItalic(): void
   /** Set font size */
   setFontSize(size: number): void
   /** Set font color */
@@ -135,26 +1187,38 @@ export declare class RuscFormat {
   setBorder(border: string): void
   /** Set number format */
   setNumFormat(numFormat: string): void
+  /** Set one of Excel's built-in number formats by its index */
+  setNumFormatIndex(index: number): void
   /** Set font name (e.g., 'Arial', 'Calibri', 'Times New Roman') */
   setFontName(fontName: string): void
   /** Set whether the font uses a body, headings, or custom font scheme. */
   setFontScheme(scheme: string): void
+  /** Set the font family number (0-14) */
+  setFontFamily(family: number): void
+  /** Set the font character set (0-255) */
+  setFontCharset(charset: number): void
   /** Set text underline style */
   setUnderline(underline: string): void
   /** Set strikethrough text */
   setStrikethrough(): void
+  /** Turn strikethrough text off */
+  unsetStrikethrough(): void
   /** Set foreground color (for patterns) */
   setForegroundColor(color: string): void
   /** Set fill pattern */
   setPattern(pattern: string): void
   /** Enable text wrapping in the cell */
   setTextWrap(): void
+  /** Turn text wrapping off */
+  unsetTextWrap(): void
   /** Set text indentation level (0-15) */
   setIndent(indent: number): void
   /** Set text rotation in degrees (-90 to 90, or 270 for vertical text) */
   setRotation(rotation: number): void
   /** Shrink text to fit cell */
   setShrink(): void
+  /** Turn shrinking of text off */
+  unsetShrink(): void
   /** Set top border style */
   setBorderTop(border: string): void
   /** Set bottom border style */
@@ -179,6 +1243,8 @@ export declare class RuscFormat {
   setLocked(): void
   /** Hide formulas in cell (for use with worksheet protection) */
   setHidden(): void
+  /** Show formulas in cell again */
+  unsetHidden(): void
   /** Set font script (superscript or subscript) */
   setFontScript(script: string): void
   /** Set diagonal border style */
@@ -191,6 +1257,21 @@ export declare class RuscFormat {
   setReadingDirection(direction: number): void
   /** Set quote prefix (force string interpretation with leading apostrophe) */
   setQuotePrefix(): void
+  /** Turn the quote prefix off */
+  unsetQuotePrefix(): void
+  /** Show the boolean value of the cell as a checkbox */
+  setCheckbox(): void
+  /** Show the boolean value of the cell as text */
+  unsetCheckbox(): void
+  /** Use the "Hyperlink" cell style, with its color and underline */
+  setHyperlink(): void
+  /** Stop using the "Hyperlink" cell style and its color, but keep the underline */
+  unsetHyperlinkStyle(): void
+  /**
+   * Create a format with the properties of this one and, where it has none,
+   * those of `other`
+   */
+  merge(other: RuscFormat): RuscFormat
 }
 
 /**
@@ -216,6 +1297,14 @@ export declare class RuscImage {
   static new(path: string): RuscImage
   /** Create an Image from a buffer (a Buffer or any Uint8Array) */
   static newFromBuffer(buffer: Uint8Array): RuscImage
+  /** The width of the image file in pixels, whatever the image is scaled to */
+  width(): number
+  /** The height of the image file in pixels, whatever the image is scaled to */
+  height(): number
+  /** The horizontal resolution of the image file in dots per inch */
+  widthDpi(): number
+  /** The vertical resolution of the image file in dots per inch */
+  heightDpi(): number
   /** Set the width of the image in pixels */
   setWidth(width: number): this
   /** Set the height of the image in pixels */
@@ -235,8 +1324,8 @@ export declare class RuscImage {
    * Options: 'moveAndSize', 'moveOnly', 'none', 'moveAndSizeAfter'
    */
   setObjectMovement(option: string): this
-  /** Add a URL link to the image */
-  setUrl(url: string): this
+  /** Add a URL link to the image, with an optional tip but without a text */
+  setUrl(url: string | RuscUrlData): this
 }
 
 export declare class RuscNote {
@@ -244,6 +1333,10 @@ export declare class RuscNote {
   constructor(text: string)
   /** Set the author name for the note */
   setAuthor(name: string): void
+  /** Start the text of the note with the author name, or not (on by default) */
+  addAuthorPrefix(enable: boolean): void
+  /** Replace the text of the note */
+  resetText(text: string): void
   /** Set the width of the note in pixels */
   setWidth(width: number): void
   /** Set the height of the note in pixels */
@@ -258,6 +1351,61 @@ export declare class RuscNote {
   setVisible(visible: boolean): void
   /** Set alt text for accessibility */
   setAltText(altText: string): void
+}
+
+/** A pivot table: its source, fields and look. */
+export declare class RuscPivotTable {
+  /** Create a pivot table, which needs a data source */
+  constructor()
+  /**
+   * Set the source to a range such as `Sheet1!A1:D9`, whose first row has the
+   * field names
+   */
+  setDataSource(range: string): this
+  /**
+   * Set the source to a range of the worksheet `sheet_name`, whose first row
+   * has the field names
+   */
+  setDataSourceRange(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Set the names in the header row of the source, which must be given if the
+   * source worksheet is in constant or low memory mode
+   */
+  setFieldNames(fieldNames: Array<string>): this
+  /** Show the values of a field as row labels */
+  addRowField(name: string): this
+  /** Show the values of a field as column labels */
+  addColumnField(name: string): this
+  /** Add a filter for a field above the pivot table */
+  addFilterField(name: string): this
+  /** Summarize the values of a field. The pivot table keeps a copy. */
+  addValueField(valueField: RuscPivotTableValueField): this
+  /** Set the layout: 'compact', 'outline' or 'tabular' */
+  setLayout(layout: string): this
+  /**
+   * Set the style: 'none', or 'light', 'medium' or 'dark' with a number from
+   * 1 to 28
+   */
+  setStyle(style: string): this
+  /** Show the grand totals of the rows, in the last column, or not */
+  setRowGrandTotals(enable: boolean): this
+  /** Show the grand totals of the columns, in the last row, or not */
+  setColumnGrandTotals(enable: boolean): this
+}
+
+/** A field whose values a pivot table summarizes. */
+export declare class RuscPivotTableValueField {
+  /** Create a value field that sums the source column with the header `field` */
+  constructor(field: string)
+  /**
+   * Set the function: 'sum', 'count', 'average', 'max', 'min', 'product',
+   * 'countNumbers', 'stdDev', 'stdDevP', 'var' or 'varP'
+   */
+  setFunction(func: string): this
+  /** Set the name to show instead of one like "Sum of Volume" */
+  setCustomName(name: string): this
+  /** Set the number format of the values */
+  setNumFormat(numFormat: string): this
 }
 
 /** Wrapper for ProtectionOptions to configure worksheet protection */
@@ -320,6 +1468,10 @@ export declare class RuscShape {
   static textbox(): RuscShape
   /** Set the text content of the textbox */
   setText(text: string): this
+  /** Show the text of a cell, such as `=Sheet1!$A$1`, in the textbox */
+  setTextLink(cell: string): this
+  /** Add a link to the shape, with an optional tip but without a text */
+  setUrl(url: string | RuscUrlData): this
   /** Set the width in pixels */
   setWidth(width: number): this
   /** Set the height in pixels */
@@ -348,16 +1500,27 @@ export declare class RuscShapeFont {
   constructor()
   /** Set the font name, e.g. "Arial" */
   setName(name: string): this
-  /** Set the font size in points, from 1 to 4000 in steps of 0.5 */
+  /** Set the font size in points, from 1 to 4000 */
   setSize(size: number): this
   /** Make the text bold */
   setBold(): this
+  /** Make the text not bold */
+  unsetBold(): this
   /** Make the text italic */
   setItalic(): this
   /** Underline the text with a single line */
   setUnderline(): this
+  /** Strike through the text with a single line */
+  setStrikethrough(): this
   /** Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
   setColor(color: string): this
+  /**
+   * Set the pitch and family of the font, for programs that don't have it:
+   * the pitch (0 to 2) plus the family (0 to 5) times 16
+   */
+  setPitchFamily(family: number): this
+  /** Set the character set of the font, from 0 to 127 */
+  setCharacterSet(characterSet: number): this
 }
 
 /** The fill and line of a shape. */
@@ -368,12 +1531,38 @@ export declare class RuscShapeFormat {
   setSolidFill(fill: RuscShapeSolidFill): this
   /** Fill the shape with a pattern. The format keeps a copy. */
   setPatternFill(fill: RuscShapePatternFill): this
+  /** Fill the shape with a gradient. The format keeps a copy. */
+  setGradientFill(fill: RuscShapeGradientFill): this
   /** Give the shape no fill, so the cells behind it show through */
   setNoFill(): this
   /** Set the border line of the shape. The format keeps a copy. */
   setLine(line: RuscShapeLine): this
   /** Give the shape no border line */
   setNoLine(): this
+}
+
+/** A gradient fill of a shape. */
+export declare class RuscShapeGradientFill {
+  /** Create a linear gradient fill at 90 degrees, from top to bottom */
+  constructor()
+  /**
+   * Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+   * 'path'
+   */
+  setType(gradientType: string): this
+  /** Set the 2 to 10 colors of the gradient. The fill keeps a copy. */
+  setGradientStops(stops: Array<RuscShapeGradientStop>): this
+  /** Set the angle of a linear gradient in degrees, from 0 to 359 */
+  setAngle(angle: number): this
+}
+
+/** A color at one position of a shape gradient. */
+export declare class RuscShapeGradientStop {
+  /**
+   * Create a gradient stop from a color (a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+   */
+  constructor(color: string, position: number)
 }
 
 /** The border line of a shape. */
@@ -443,6 +1632,23 @@ export declare class RuscSparkline {
    * for a range on the worksheet the sparkline is added to
    */
   setRange(range: string): this
+  /** Set the data range to a range of the worksheet `sheet_name` */
+  setRangeCells(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Set the range with the dates of the values, one row or one column, in
+   * the forms that the data range has
+   */
+  setDateRange(range: string): this
+  /**
+   * Set the range with the dates of the values to a range of the worksheet
+   * `sheet_name`, one row or one column
+   */
+  setDateRangeCells(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Let each sparkline of a group show a column of the data range instead of
+   * a row
+   */
+  setColumnOrder(enable: boolean): this
   /** Set the type of sparkline: 'line', 'column', or 'winLose' */
   setType(sparklineType: string): this
   /** Show markers for the highest point */
@@ -463,7 +1669,7 @@ export declare class RuscSparkline {
   showHiddenData(enable: boolean): this
   /** Display sparkline right to left */
   setRightToLeft(enable: boolean): this
-  /** Set the color of the sparkline (hex color like "#FF0000") */
+  /** Set the color of the sparkline (a `Color`, e.g. "#FF0000" or "red") */
   setSparklineColor(color: string): this
   /** Set the color of the high point marker */
   setHighPointColor(color: string): this
@@ -498,6 +1704,8 @@ export declare class RuscTable {
   static new(): RuscTable
   /** Set whether the table has a header row */
   setHeaderRow(show: boolean): this
+  /** Set whether the header row has an autofilter (on by default) */
+  setAutofilter(enable: boolean): this
   /** Set whether the table has a total row */
   setTotalRow(show: boolean): this
   /** Set whether the table has banded rows */
@@ -528,12 +1736,16 @@ export declare class RuscTableColumn {
   static new(): RuscTableColumn
   /** Set the header name for the column */
   setHeader(header: string): this
-  /** Set the total function for the column */
-  setTotalFunction(func: string): this
+  /** Set the total function for the column: a function name or a formula */
+  setTotalFunction(func: string | RuscFormulaData): this
   /** Set a custom total label for the column */
   setTotalLabel(label: string): this
   /** Set a custom formula for the column */
-  setFormula(formula: string): this
+  setFormula(formula: string | RuscFormulaData): this
+  /** Set the format of the cells of the column. The column keeps a copy. */
+  setFormat(format: RuscFormat): this
+  /** Set the format of the header of the column. The column keeps a copy. */
+  setHeaderFormat(format: RuscFormat): this
 }
 
 /** Workbook wrapper for Excel file creation */
@@ -546,6 +1758,21 @@ export declare class RuscWorkbook {
   addWorksheetWithConstantMemory(name?: string | undefined | null): RuscWorksheet
   /** Add a new worksheet with low memory mode to the workbook */
   addWorksheetWithLowMemory(name?: string | undefined | null): RuscWorksheet
+  /**
+   * Add a new chartsheet to the workbook: a sheet that only has a chart,
+   * which `insertChart()` sets
+   */
+  addChartsheet(name?: string | undefined | null): RuscWorksheet
+  /** The worksheets and chartsheets, in the order of their tabs */
+  worksheets(): Array<RuscWorksheet>
+  /** Get a worksheet by its position, from 0 */
+  worksheetFromIndex(index: number): RuscWorksheet
+  /** Get a worksheet by its name */
+  worksheetFromName(name: string): RuscWorksheet
+  /** Get a chartsheet by its position among all sheets, from 0 */
+  chartsheetFromIndex(index: number): RuscWorksheet
+  /** Get a chartsheet by its name */
+  chartsheetFromName(name: string): RuscWorksheet
   /** Set a custom temporary directory for constant memory mode */
   setTempdir(dir: string): void
   /**
@@ -585,6 +1812,16 @@ export declare class RuscWorkbook {
   /** Save the workbook to a buffer */
   saveToBuffer(): Buffer
   /**
+   * Save the workbook to a file on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveAsync(filename: string): Promise<void>
+  /**
+   * Save the workbook to a buffer on a worker thread. Until the promise
+   * settles, other calls on the workbook and its worksheets fail.
+   */
+  saveToBufferAsync(): Promise<Buffer>
+  /**
    * Define a named range or formula
    *
    * # Arguments
@@ -604,6 +1841,25 @@ export declare class RuscWorkbook {
    */
   addVbaProject(path: string): void
   /**
+   * Add a signed VBA project to the workbook
+   *
+   * # Arguments
+   *
+   * * `project` - Path to the vbaProject.bin file
+   * * `signature` - Path to the vbaProjectSignature.bin file
+   */
+  addVbaProjectWithSignature(project: string, signature: string): void
+  /** Set the name that VBA macros use for the workbook */
+  setVbaName(name: string): void
+  /**
+   * Add a file that customizes the ribbon
+   *
+   * # Arguments
+   *
+   * * `path` - Path to the custom UI XML file
+   */
+  addCustomUi(path: string): void
+  /**
    * Set document properties (metadata) for the workbook
    *
    * # Arguments
@@ -613,8 +1869,15 @@ export declare class RuscWorkbook {
   setProperties(properties: RuscDocProperties): void
 }
 
-/** Worksheet wrapper for Excel sheet manipulation */
+/**
+ * Worksheet wrapper for Excel sheet manipulation. It is also the one of a
+ * chartsheet, which has only a part of the methods in the public API.
+ */
 export declare class RuscWorksheet {
+  /** The position of the sheet in the workbook, from 0 */
+  index(): number
+  /** Whether the sheet is a chartsheet */
+  isChartsheet(): boolean
   /**
    * Write a value to a cell (auto-detects type). `null` or `undefined`
    * writes nothing, or a blank cell with the format when one is given. A
@@ -638,6 +1901,18 @@ export declare class RuscWorksheet {
    * holes leave the cell empty, or write a blank cell with the format.
    */
   writeRows(startRow: number, startCol: number, rows: unknown[], format?: RuscFormat | undefined | null): void
+  /**
+   * Write an array of values as a column starting at the given row.
+   * Values are written as `write` writes them: `null`, `undefined` and
+   * holes leave the cell empty, or write a blank cell with the format.
+   */
+  writeColumn(startRow: number, col: number, values: unknown[], format?: RuscFormat | undefined | null): void
+  /**
+   * Write a 2D array of values, an array per column, starting at the given
+   * position. Values are written as `write` writes them, row by row, so that
+   * every column is complete in constant and low memory mode too.
+   */
+  writeColumnMatrix(startRow: number, startCol: number, columns: unknown[], format?: RuscFormat | undefined | null): void
   /** Write a string to a cell */
   writeString(row: number, col: number, value: string): void
   /** Write a number to a cell */
@@ -662,7 +1937,10 @@ export declare class RuscWorksheet {
    * empty writes a blank cell with the cell format.
    */
   writeRichStringWithFormat(row: number, col: number, richText: RuscRichText | Array<[string, RuscFormat | undefined | null]>, cellFormat: RuscFormat): void
-  /** Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC) */
+  /**
+   * Write a datetime from a Unix timestamp (seconds since 1970-01-01 UTC),
+   * including its fraction of a second
+   */
   writeDatetimeFromTimestamp(row: number, col: number, timestamp: number, format?: RuscFormat | undefined | null): void
   /** Write a datetime from year, month, day components */
   writeDatetimeFromYmd(row: number, col: number, year: number, month: number, day: number, format?: RuscFormat | undefined | null): void
@@ -717,12 +1995,13 @@ export declare class RuscWorksheet {
   hideUnusedRows(enable: boolean): void
   /**
    * Group a range of rows into an outline level; a range inside an existing
-   * group adds a nested level. Not available in constant or low memory mode.
+   * group adds a nested level. In constant or low memory mode, group rows before
+   * writing them.
    */
   groupRows(firstRow: number, lastRow: number): void
   /**
-   * Group a range of rows into a collapsed outline level. Not available in
-   * constant or low memory mode.
+   * Group a range of rows into a collapsed outline level. In constant or low
+   * memory mode, group rows before writing them.
    */
   groupRowsCollapsed(firstRow: number, lastRow: number): void
   /**
@@ -770,6 +2049,8 @@ export declare class RuscWorksheet {
   autofit(): void
   /** Set the name of the worksheet */
   setName(name: string): void
+  /** The name of the worksheet */
+  name(): string
   /** Merge a range of cells */
   mergeRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format?: RuscFormat | undefined | null): void
   /** Merge a range of cells with formatting */
@@ -778,22 +2059,74 @@ export declare class RuscWorksheet {
   insertNote(row: number, col: number, note: RuscNote): void
   /** Set the default author name for all notes in the worksheet */
   setDefaultNoteAuthor(name: string): void
+  /**
+   * Show all notes of the worksheet, except those hidden with
+   * `setVisible(false)`
+   */
+  showAllNotes(enable: boolean): void
   /** Write a formula to a cell */
   writeFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
   /** Write a dynamic array formula to a cell (Excel 365) */
   writeDynamicFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
   /** Write an array formula to a range of cells */
   writeArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /** Write a dynamic array formula to a range of cells (Excel 365) */
+  writeDynamicArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /**
+   * Set the result of a formula that is already written, for applications
+   * that don't recalculate. Not available in constant and low memory mode.
+   */
+  setFormulaResult(row: number, col: number, result: string): void
+  /**
+   * Set the result of formulas that are written afterwards without one; it is
+   * 0 by default
+   */
+  setFormulaResultDefault(result: string): void
+  /** Set the string that is written for NaN; it is the error #NUM! by default */
+  setNanValue(value: string): void
+  /** Set the string that is written for Infinity; it is the error #DIV/0! by default */
+  setInfinityValue(value: string): void
+  /** Set the string that is written for -Infinity; it is the error #DIV/0! by default */
+  setNegInfinityValue(value: string): void
+  /** Insert a checkbox, a boolean that Excel 365 shows as a checkbox */
+  insertCheckbox(row: number, col: number, checked: boolean, format?: RuscFormat | undefined | null): void
   /** Add data validation to a cell or range */
   addDataValidation(firstRow: number, firstCol: number, lastRow: number, lastCol: number, validation: RuscDataValidation): void
   /** Write a URL to a cell */
-  writeUrl(row: number, col: number, url: string, format?: RuscFormat | undefined | null): void
-  /** Write a URL to a cell with custom display text */
-  writeUrlWithText(row: number, col: number, url: string, text: string, format?: RuscFormat | undefined | null): void
-  /** Set autofilter on a range */
+  writeUrl(row: number, col: number, url: string | RuscUrlData, format?: RuscFormat | undefined | null): void
+  /**
+   * Write a URL to a cell with custom display text, which replaces the text
+   * of the URL if it has one
+   */
+  writeUrlWithText(row: number, col: number, url: string | RuscUrlData, text: string, format?: RuscFormat | undefined | null): void
+  /**
+   * Set autofilter on a range. It replaces an earlier range and removes its
+   * filter conditions.
+   */
   autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
+  /**
+   * Set the filter condition of a column in the autofilter range. Saving hides
+   * the rows that don't match, unless `filterAutomaticOff()` was called, which
+   * constant and low memory mode need.
+   */
+  filterColumn(col: number, condition: RuscFilterCondition): void
+  /**
+   * Leave it to the caller to hide the rows that don't match the filter
+   * conditions
+   */
+  filterAutomaticOff(): void
   /** Freeze panes at the specified row and column */
   setFreezePanes(row: number, col: number): void
+  /**
+   * Set the first visible cell in the scrolling area of the frozen panes.
+   * Call it after `setFreezePanes`, which resets it.
+   */
+  setFreezePanesTopCell(row: number, col: number): void
+  /**
+   * Add a conditional format of any type. The worksheet keeps a copy, so the
+   * conditional format can be added again and changed.
+   */
+  addConditionalFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, conditionalFormat: RuscConditionalFormat): void
   /** Add 2-color scale conditional formatting */
   addConditionalFormat2ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, maxColor: string): void
   /** Add 3-color scale conditional formatting */
@@ -820,7 +2153,7 @@ export declare class RuscWorksheet {
   addConditionalFormatFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: string, format: RuscFormat): void
   /** Add icon set conditional formatting */
   addConditionalFormatIconSet(firstRow: number, firstCol: number, lastRow: number, lastCol: number, iconType: string): void
-  /** Set page margins (in inches) */
+  /** Set page margins (in inches); -1 keeps a margin as it is */
   setMargins(left: number, right: number, top: number, bottom: number, header: number, footer: number): void
   /** Set page orientation to portrait */
   setPortrait(): void
@@ -830,8 +2163,20 @@ export declare class RuscWorksheet {
   setPaperSize(paperSize: number): void
   /** Set header text */
   setHeader(header: string): void
+  /**
+   * Set an image in a section of the header: 'left', 'center' or 'right'.
+   * The header text needs a `&[Picture]` or `&G` in the section, so call
+   * `setHeader` first.
+   */
+  setHeaderImage(image: RuscImage, position: string): void
   /** Set footer text */
   setFooter(footer: string): void
+  /**
+   * Set an image in a section of the footer: 'left', 'center' or 'right'.
+   * The footer text needs a `&[Picture]` or `&G` in the section, so call
+   * `setFooter` first.
+   */
+  setFooterImage(image: RuscImage, position: string): void
   /** Set print area */
   setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
   /** Set print gridlines */
@@ -858,16 +2203,43 @@ export declare class RuscWorksheet {
   setRepeatRows(firstRow: number, lastRow: number): void
   /** Repeat columns at the left of each printed page */
   setRepeatColumns(firstCol: number, lastCol: number): void
+  /** Set the rows to start a new printed page at, in place of earlier ones */
+  setPageBreaks(rows: Array<number>): void
+  /** Set the columns to start a new printed page at, in place of earlier ones */
+  setVerticalPageBreaks(cols: Array<number>): void
+  /**
+   * Set the order of printed pages: `true`, the default, is down then over and
+   * `false` is over then down
+   */
+  setPageOrder(enable: boolean): void
   /** Scale header and footer with document */
   setHeaderFooterScaleWithDoc(enable: boolean): void
   /** Align header and footer with page margins */
   setHeaderFooterAlignWithPage(enable: boolean): void
-  /** Set the worksheet tab color */
+  /** Set the worksheet tab color; `default` removes it */
   setTabColor(color: string): void
   /** Hide or show the worksheet */
   setHidden(enable: boolean): void
+  /** Hide the worksheet so that only VBA can show it again, or show it */
+  setVeryHidden(enable: boolean): void
+  /** Make this the worksheet that is shown when the workbook is opened */
+  setActive(enable: boolean): void
+  /** Select the worksheet tab, which groups it with the active worksheet */
+  setSelected(enable: boolean): void
+  /** Make this the leftmost worksheet tab that is visible in the tab bar */
+  setFirstTab(enable: boolean): void
+  /** Show the worksheet from right to left, with column A on the right */
+  setRightToLeft(enable: boolean): void
+  /** Show the worksheet in normal view, the default */
+  setViewNormal(): void
+  /** Show the worksheet in page layout view */
+  setViewPageLayout(): void
+  /** Show the worksheet in page break preview */
+  setViewPageBreakPreview(): void
   /** Set the worksheet zoom level (10-400) */
   setZoom(zoom: number): void
+  /** Let Excel fit the chart of a chartsheet to the window */
+  setZoomToFit(enable: boolean): void
   /**
    * Hide zero values in worksheet cells, the equivalent of turning off the
    * Excel option "Show a zero in cells that have zero value"
@@ -885,6 +2257,15 @@ export declare class RuscWorksheet {
   protectWithOptions(options: RuscProtectionOptions): void
   /** Protect the worksheet with a password and granular protection options */
   protectWithPasswordAndOptions(password: string, options: RuscProtectionOptions): void
+  /**
+   * Let users edit a range of a protected worksheet, optionally only with a
+   * password. Without a name the range is named "Range1", "Range2", etc.
+   */
+  unprotectRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, name?: string | undefined | null, password?: string | undefined | null): void
+  /** Set the name that VBA macros use for the worksheet */
+  setVbaName(name: string): void
+  /** Write the `x14ac` row attributes of Excel 2010 and later */
+  useX14Extensions(enable: boolean): void
   /** Insert a chart at the specified cell position */
   insertChart(row: number, col: number, chart: RuscChart): void
   /** Insert a chart at the specified cell position with pixel offsets */
@@ -897,8 +2278,17 @@ export declare class RuscWorksheet {
   insertImageFitToCell(row: number, col: number, image: RuscImage, keepAspectRatio: boolean): void
   /** Insert an image scaled proportionally and centered within a cell. */
   insertImageFitToCellCentered(row: number, col: number, image: RuscImage): void
+  /** Embed an image in a cell, scaled to the size of the cell */
+  embedImage(row: number, col: number, image: RuscImage, format?: RuscFormat | undefined | null): void
+  /** Set an image as the background of the worksheet */
+  insertBackgroundImage(image: RuscImage): void
   /** Add a table to the worksheet */
   addTable(firstRow: number, firstCol: number, lastRow: number, lastCol: number, table: RuscTable): void
+  /**
+   * Add a pivot table whose top left cell is at the position. The worksheet
+   * keeps a copy.
+   */
+  addPivotTable(row: number, col: number, pivotTable: RuscPivotTable): void
   /** Add a sparkline to a single cell */
   addSparkline(row: number, col: number, sparkline: RuscSparkline): void
   /** Add a sparkline group to a range of cells */
@@ -914,6 +2304,153 @@ export declare class RuscWorksheet {
 }
 
 /**
+ * Get the width that fits a text in a cell, for `worksheet.setColumnAutofitWidth()`. It is
+ * an estimate for the default font, Calibri 11.
+ *
+ * @param text - Text of the cell
+ * @returns Width in pixels, up to Excel's limit of 1790 plus the padding of a cell
+ * @example
+ * const cities = ['Addis Ababa', 'Buenos Aires', 'Cairo'];
+ * worksheet.writeColumn(0, 0, cities);
+ * worksheet.setColumnAutofitWidth(0, Math.max(...cities.map(cellAutofitWidth)));
+ */
+export declare function cellAutofitWidth(text: string): number
+
+/**
+ * Get the A1 reference of a range; a range of one cell is a cell reference.
+ *
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If a row or column isn't a whole number within Excel's limits, or the first
+ *   one is after the last one
+ * @example
+ * cellRange(0, 0, 9, 1); // 'A1:B10'
+ * cellRange(0, 0, 0, 0); // 'A1'
+ */
+export declare function cellRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Get the absolute A1 reference of a range; a range of one cell is a cell reference.
+ *
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If a row or column isn't a whole number within Excel's limits, or the first
+ *   one is after the last one
+ * @example
+ * cellRangeAbsolute(0, 0, 9, 1); // '$A$1:$B$10'
+ */
+export declare function cellRangeAbsolute(firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Check that Excel accepts a name for a defined name or a table: up to 255 characters,
+ * without spaces and most punctuation, not starting with a digit and not looking like a cell
+ * reference. Returns nothing for a valid name and throws an error with the reason for an
+ * invalid one.
+ *
+ * @param name - Defined name or table name, without a worksheet name
+ * @throws If the name is invalid
+ * @example
+ * checkName('Exchange_Rate');
+ * checkName('Q1'); // Throws: a cell reference
+ */
+export declare function checkName(name: string): void
+
+/**
+ * Check that Excel accepts a worksheet name: 1 to 31 characters, without
+ * `[ ] : * ? / \` and not starting or ending with an apostrophe. Returns nothing for a
+ * valid name and throws an error with the reason for an invalid one. A workbook can't have
+ * two worksheets with the same name, which isn't checked here.
+ *
+ * @param name - Worksheet name
+ * @throws If the name is invalid
+ * @example
+ * checkSheetName('Sales 2026');
+ * checkSheetName('Sales 01/2026'); // Throws: the name has a slash
+ */
+export declare function checkSheetName(name: string): void
+
+/**
+ * Get the number of a column.
+ *
+ * @param column - Column name from `'A'` to `'XFD'`, in upper or lower case
+ * @returns Column number (0-indexed)
+ * @throws If there is no column with the name
+ * @example
+ * columnNameToNumber('A'); // 0
+ * columnNameToNumber('xfd'); // 16383
+ */
+export declare function columnNameToNumber(column: string): number
+
+/**
+ * Get the name of a column.
+ *
+ * @param col - Column number (0-indexed)
+ * @throws If the column isn't a whole number within Excel's limits
+ * @example
+ * columnNumberToName(0); // 'A'
+ * columnNumberToName(16383); // 'XFD'
+ */
+export declare function columnNumberToName(col: number): string
+
+/**
+ * Quote a worksheet name for a formula if it needs to be, for example because it has a
+ * space or looks like a cell reference. A name that is already quoted stays the same.
+ *
+ * @param sheetName - Worksheet name
+ * @throws If the name isn't a valid worksheet name
+ * @example
+ * quoteSheetName('Sheet1'); // 'Sheet1'
+ * quoteSheetName("Bob's data"); // "'Bob''s data'"
+ */
+export declare function quoteSheetName(sheetName: string): string
+
+/**
+ * Get the A1 reference of a cell.
+ *
+ * @param row - Row number (0-indexed)
+ * @param col - Column number (0-indexed)
+ * @throws If the row or column isn't a whole number within Excel's limits
+ * @example
+ * rowColToCell(0, 0); // 'A1'
+ * worksheet.writeFormula(3, 1, `=SUM(${rowColToCell(0, 1)}:${rowColToCell(2, 1)})`);
+ */
+export declare function rowColToCell(row: number, col: number): string
+
+/**
+ * Get the absolute A1 reference of a cell.
+ *
+ * @param row - Row number (0-indexed)
+ * @param col - Column number (0-indexed)
+ * @throws If the row or column isn't a whole number within Excel's limits
+ * @example
+ * rowColToCellAbsolute(0, 0); // '$A$1'
+ */
+export declare function rowColToCellAbsolute(row: number, col: number): string
+
+/**
+ * What the `setFormat()` methods of chart elements take: a format, or one
+ * line or fill as the whole format.
+ */
+export type RuscChartFormatLike = RuscChartFormat | RuscChartLine | RuscChartSolidFill | RuscChartPatternFill | RuscChartGradientFill
+
+/** A conditional format of any type. */
+export type RuscConditionalFormat = RuscConditionalFormatCell | RuscConditionalFormatText | RuscConditionalFormatTop | RuscConditionalFormatAverage | RuscConditionalFormatDate | RuscConditionalFormatFormula | RuscConditionalFormatBlank | RuscConditionalFormatError | RuscConditionalFormatDuplicate | RuscConditionalFormat2ColorScale | RuscConditionalFormat3ColorScale | RuscConditionalFormatDataBar | RuscConditionalFormatIconSet
+
+/** A date and optional time of day, as an object with its parts. */
+export interface RuscDatetimeParts {
+  year: number
+  month: number
+  day: number
+  hour?: number
+  min?: number
+  sec?: number
+}
+
+/**
  * The data of a JavaScript `Formula`: the formula text and, for applications
  * that don't recalculate, its cached result.
  *
@@ -923,6 +2460,23 @@ export declare class RuscWorksheet {
 export interface RuscFormulaData {
   formula: string
   result?: string
+}
+
+/** A time of day, as an object with its parts. */
+export interface RuscTimeParts {
+  hour: number
+  min?: number
+  sec?: number
+}
+
+/**
+ * The data of a JavaScript `Url`: the link, the text that a cell shows instead
+ * of it and the tip shown when the mouse is over it.
+ */
+export interface RuscUrlData {
+  url: string
+  text?: string
+  tip?: string
 }
 
 /**
@@ -945,3 +2499,36 @@ export declare function rustMemoryResetPeak(): void
  * console.log(`Rust heap: ${(current / 1024 / 1024).toFixed(2)} MB (peak: ${(peak / 1024 / 1024).toFixed(2)} MB)`);
  */
 export declare function rustMemoryStats(): [number, number]
+
+/**
+ * Get the reference of a range in a worksheet, for a formula in another one. The
+ * name is quoted if it needs to be.
+ *
+ * @param sheetName - Worksheet name, quoted or not
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If the name isn't a valid worksheet name, a row or column isn't a whole number
+ *   within Excel's limits, or the first one is after the last one
+ * @example
+ * worksheetRange('Sheet1', 0, 0, 9, 1); // 'Sheet1!A1:B10'
+ * worksheetRange('Sales 2026', 0, 0, 0, 0); // "'Sales 2026'!A1"
+ */
+export declare function worksheetRange(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): string
+
+/**
+ * Get the absolute reference of a range in a worksheet, as chart series, defined names
+ * and data validation lists use it. The name is quoted if it needs to be.
+ *
+ * @param sheetName - Worksheet name, quoted or not
+ * @param firstRow - First row of range (0-indexed)
+ * @param firstCol - First column of range (0-indexed)
+ * @param lastRow - Last row of range (0-indexed)
+ * @param lastCol - Last column of range (0-indexed)
+ * @throws If the name isn't a valid worksheet name, a row or column isn't a whole number
+ *   within Excel's limits, or the first one is after the last one
+ * @example
+ * chart.addSeries({ values: worksheetRangeAbsolute('Sales 2026', 1, 1, 12, 1) });
+ */
+export declare function worksheetRangeAbsolute(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): string

@@ -27,6 +27,8 @@ export class Note {
   constructor() {}
   setWidth(): this { return this; }
 }
+export function columnName(column: number): string { return String(column); }
+function internal(): void {}
 `;
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coverage-refs-'));
@@ -114,6 +116,22 @@ describe('collectCallSites', () => {
     expect(sites.get('Worksheet.prototype.setZoom(-5)')).toEqual([4]);
   });
 
+  test('records calls of imported functions, but not of local ones with the same name', () => {
+    const sites = sitesFor(
+      [
+        "import { columnName, internal as renamed } from '../wrapper.ts';",
+        "test.each([[0, 'A']])('%i', (column, name) => {",
+        '  expect(columnName(column)).toBe(name);',
+        '});',
+        'renamed();',
+        'const shadowed = (columnName) => columnName(1);',
+      ].join('\n'),
+    );
+    expect(sites.get('columnName::function')).toEqual([3]);
+    expect(sites.get('columnName::function(0)')).toEqual([3]);
+    expect(sites.get('internal::function')).toEqual([5]);
+  });
+
   test('binds .each callback parameters to the literals of their table column', () => {
     const sites = sitesFor(
       [
@@ -158,7 +176,35 @@ test('declaredApis lists public members and skips private constructors', () => {
     'Workbook.static.create',
     'Worksheet.prototype.setName',
     'Worksheet.prototype.setZoom',
+    'columnName::function',
   ]);
+  expect([
+    ...declaredApis('export declare function cellRange(row: number): string', 'index.d.ts'),
+  ]).toEqual(['cellRange::function']);
+});
+
+test('a class has the members of the abstract class it extends', () => {
+  const source = `
+    abstract class Base<Native> {
+      protected constructor(native: Native) {}
+      setRange(range: string): this { return this; }
+    }
+    export class Rule extends Base<object> {
+      constructor() { super({}); }
+      setValue(value: number): this { return this; }
+    }
+  `;
+  expect([...declaredApis(source, 'wrapper.ts')].toSorted()).toEqual([
+    'Rule.prototype.setRange',
+    'Rule.prototype.setValue',
+    'Rule::constructor',
+  ]);
+  expect(readApiShapes(source, 'wrapper.ts').get('Rule')?.methods).toEqual(
+    new Map([
+      ['setRange', 'Rule'],
+      ['setValue', 'Rule'],
+    ]),
+  );
 });
 
 test('API keys name an API, optionally with one literal argument', () => {
@@ -166,6 +212,7 @@ test('API keys name an API, optionally with one literal argument', () => {
     'Format.prototype.setBold',
     'Image.static.fromBuffer',
     'Chart::constructor',
+    'cellRange::function',
     "Chart::constructor('radar')",
     'Table.prototype.setStyle(30)',
     "Note.prototype.setAuthor('O\\'Brien')",

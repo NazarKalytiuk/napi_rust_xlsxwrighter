@@ -221,6 +221,10 @@ describe('DateTime Functions', () => {
       }).toThrow('Invalid datetime input');
     });
 
+    it.each([null, undefined])('should reject %s', (value) => {
+      expect(() => worksheet.writeDatetime(0, 0, value)).toThrow('Invalid datetime input');
+    });
+
     it('should write datetime without format', () => {
       expect(() => {
         worksheet.writeDatetime(0, 0, new Date());
@@ -414,6 +418,19 @@ describe('Dates as cell values', () => {
     expect(numFmtId(xlsx, 'A4')).toBe('22');
   });
 
+  it('reads times and datetimes with milliseconds from strings', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+
+    worksheet.writeDatetimeFromString(0, 0, '06:00:00.250');
+    worksheet.writeDatetimeFromString(1, 0, '2023-01-25T06:00:00.250');
+
+    const xlsx = workbook.saveToBuffer();
+    const serial = (cell) => Number(/<v>(.*)<\/v>/.exec(cellXml(xlsx, cell))[1]);
+    expect(serial('A1')).toBeCloseTo(0.25 + 0.25 / 86_400, 9);
+    expect(serial('A2')).toBeCloseTo(44_951.25 + 0.25 / 86_400, 9);
+  });
+
   it("counts days across Excel's 1900 leap year", () => {
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheet();
@@ -442,5 +459,32 @@ describe('Dates as cell values', () => {
       `Failed to write at row 1, col 0: ${message}`,
     );
     expect(() => worksheet.write(2, 0, new Date('9999-12-31T23:59:59.999Z'))).not.toThrow();
+  });
+});
+
+const firstCellValue = (write) => {
+  const workbook = new Workbook();
+  write(workbook.addWorksheet());
+  const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+  return Number(/<c r="A1"[^>]*><v>([^<]*)<\/v>/.exec(sheet)[1]);
+};
+
+describe('Unix timestamps', () => {
+  it.each([0, 1.5, -1.5, 1706184600.25, -2208988799.5, 253402300799.5])(
+    'writes %d as the Date of the same time',
+    (timestamp) => {
+      const written = firstCellValue((ws) => ws.writeDatetimeFromTimestamp(0, 0, timestamp));
+      const date = firstCellValue((ws) => ws.write(0, 0, new Date(timestamp * 1000)));
+
+      expect(written).toBe(date);
+    },
+  );
+
+  it.each([NaN, Infinity, -Infinity, -1e300, 253402300800])('rejects %d', (timestamp) => {
+    const worksheet = new Workbook().addWorksheet();
+    const message = 'Failed to create datetime from timestamp';
+
+    expect(() => worksheet.writeDatetimeFromTimestamp(0, 0, timestamp)).toThrow(message);
+    expect(() => worksheet.writeDatetime(0, 0, timestamp)).toThrow(message);
   });
 });
