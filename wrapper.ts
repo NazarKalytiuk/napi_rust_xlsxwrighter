@@ -4180,7 +4180,8 @@ export class Worksheet extends Sheet {
    *   before Excel opens the file. Set results with {@link Formula.setResult}.
    * - A custom filter with a number compares only numbers, which `Date`s are too: a cell with
    *   the text `'n/a'` or `'5'` isn't "greater than 4". A list filter for 5 also shows the text
-   *   `'5'`.
+   *   `'5'`. So does Excel for `'equal'` and 5, but only when the user applies the filter again:
+   *   saving hides the text. Use the list filter to show both.
    * - Booleans match a list filter with the text `'TRUE'` or `'FALSE'`. Booleans and errors
    *   match no custom filter, except for `notEqual` and the other `not*` criteria.
    * - Conditions that would hide the wrong rows throw: wildcards, and spaces around a text that

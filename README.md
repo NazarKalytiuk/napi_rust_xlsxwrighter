@@ -373,6 +373,7 @@ worksheet
 A file stores the conditions and, separately, which rows are hidden. Saving hides the rows that don't match by comparing the values in the column, with these limits:
 
 - A formula has the result that was set for it, or 0 without one. Set it with `new Formula('=A2*2').setResult('10')`.
+- `addCustomFilter('equal', 5)` hides cells with the text `'5'`, although Excel shows them when the user applies the filter again. `addListFilter(5)` shows both.
 - `filterColumn()` throws for conditions that would hide the wrong rows: wildcards (`*`, `?`, `~`) and spaces around the text that cells begin with, end with or contain, or don't.
 - In constant and low memory mode the rows are already on disk, so `filterColumn()` throws.
 

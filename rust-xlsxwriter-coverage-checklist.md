@@ -35,8 +35,8 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1837 | 216 | 1621 | 1447 | 132 | 42 | 89.3% |
-| Grouped input capabilities | 1754 | 213 | 1541 | 1406 | 98 | 37 | 91.2% |
+| Symbol rows | 1837 | 216 | 1621 | 1446 | 133 | 42 | 89.2% |
+| Grouped input capabilities | 1754 | 213 | 1541 | 1405 | 99 | 37 | 91.2% |
 
 ## Dashboard і group milestones
 
@@ -50,7 +50,7 @@
 | [x] | [Валідація даних](coverage-checklist/06-data-validation.md) | 39 | 39 | 0 | 0 | 17 | 100.0% |
 | [ ] | [Дата й час](coverage-checklist/07-datetime.md) | 10 | 0 | 8 | 2 | 16 | 0.0% |
 | [ ] | [Помилки](coverage-checklist/08-error.md) | 38 | 0 | 38 | 0 | 3 | 0.0% |
-| [ ] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 21 | 1 | 0 | 5 | 95.5% |
+| [ ] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 20 | 2 | 0 | 5 | 90.9% |
 | [ ] | [Форматування](coverage-checklist/10-format.md) | 121 | 119 | 2 | 0 | 0 | 98.3% |
 | [ ] | [Формули](coverage-checklist/11-formula.md) | 10 | 3 | 0 | 7 | 0 | 30.0% |
 | [x] | [Зображення](coverage-checklist/12-image.md) | 25 | 25 | 0 | 0 | 0 | 100.0% |
