@@ -1,0 +1,168 @@
+# План розширення покриття `rust_xlsxwriter`
+
+> Складено 2027-01-01 для `rust_xlsxwriter 0.107.0` і пакета `2.7.0`. Актуальні статуси – у [чеклісті](rust-xlsxwriter-coverage-checklist.md); тут лише порядок робіт і рішення. Усі числа – symbol rows.
+>
+> Файл лежить у корені навмисно: `npm run coverage:sync` видаляє з `coverage-checklist/` усі `.md`, яких не генерує сам.
+
+## Стартова точка
+
+| Full | Partial | Missing | Denominator | Full % |
+|---:|---:|---:|---:|---:|
+| 592 | 274 | 731 | 1597 | 37,1% |
+
+Діаграми й зведені таблиці – це 486 із 731 відсутніх рядків. Без них повне покриття становить 52,8%.
+
+Ціль плану – закрити корисні можливості, а не довести показник до 100%. Частина рядків не має змісту в JavaScript (див. [Рішення](#рішення-які-треба-ухвалити)).
+
+## Етапи
+
+«Рядки» – скільки незакритих рядків (PARTIAL + MISSING) зачіпає етап. Це верхня межа, а не обіцянка: `FULL` ставиться лише за [definition of done](rust-xlsxwriter-coverage-checklist.md#definition-of-done).
+
+| # | Етап | Рядки | Залежить від |
+|---:|---|---:|---|
+| 0 | Уточнення статусів | 9 | – |
+| 1 | Fluent `Worksheet` | 75 | – |
+| 2 | Прості методи `Worksheet` | 31 | 1 |
+| 3 | Зображення | 13 | 1 |
+| 4 | Умовне форматування | 134 | 1 |
+| 5 | Фільтри, валідація, URL, утиліти | 55 | 1 |
+| 6 | Діаграми (5 PR) | 374 | – |
+| 7 | Зведені таблиці | 120 | 1 |
+| 8 | Решта | 107 | 6 (лише chartsheet) |
+| – | Потребує рішення | 87 | – |
+| | **Разом** | **1005** | |
+
+### 0. Уточнення статусів
+
+- [x] Вісім `Worksheet::write_*_with_format`: MISSING → PARTIAL.
+- [ ] `Chart::new_area`, `new_bar`, `new_column`, `new_doughnut`, `new_line`, `new_pie`, `new_radar`, `new_scatter`, `new_stock` (9 рядків): той самий результат дає `new Chart('<type>')`. Додати мапінги з літералом, напр. `Chart::constructor('area')`.
+
+### 1. Fluent `Worksheet`
+
+Усі 118 методів фасаду `Worksheet` повертають `void`, хоча upstream повертає `&mut Worksheet`. У 65 із 75 PARTIAL-рядків групи це частина спільного опису gap.
+
+- [ ] Повертати `this` з методів, які в upstream fluent. Зміна лише у `wrapper.ts`, нових N-API об'єктів на рядок не створює.
+- [ ] Оновити `tests/types.test-d.ts`: зараз він вимагає `void` від `setScreenGridlines`.
+- [ ] Переглянути кожен із 65 рядків: спільний gap згадує також звужені options. Де вони справді звужені, залишити PARTIAL і замінити загальний текст конкретним.
+
+Не стануть FULL лише від цього: `write_datetime*`, `write_{string,number,boolean}_with_format` (немає типізованого методу з форматом), `write_url*` (немає tip, див. етап 5).
+
+### 2. Прості методи `Worksheet`
+
+- [ ] **Запис:** `writeColumn` (з необов'язковим форматом), `writeColumnMatrix`, `writeDynamicArrayFormula` для діапазону, `insertCheckbox` (з необов'язковим форматом).
+- [ ] **Вкладки й вигляд:** `setActive`, `setSelected`, `setFirstTab`, `setVeryHidden`, `setRightToLeft`, три режими `setView*`, `setZoomToFit`, `setFreezePanesTopCell`.
+- [ ] **Друк:** `setPageBreaks`, `setVerticalPageBreaks`, `setPageOrder`.
+- [ ] **Решта:** `name`, `showAllNotes`, `unprotectRange` (з options), `setFormulaResult`, `setFormulaResultDefault`, `setNanValue`, `setInfinityValue`, `setNegInfinityValue`, `setVbaName`, `useX14Extensions`.
+
+На що зважати:
+
+- `set_formula_result()` у constant/low memory mode шукає клітинку в поточному рядку й ігнорує переданий `row`; для клітинки без формули upstream лише друкує попередження. Потрібні зрозуміла помилка або документоване обмеження.
+- `set_page_breaks([])` нічого не робить, тобто не скидає попередні розриви.
+
+### 3. Зображення
+
+- [ ] `embedImage` (з необов'язковим форматом), `insertBackgroundImage`.
+- [ ] `setHeaderImage`, `setFooterImage` з позицією `'left' | 'center' | 'right'`.
+- [ ] Читання `width`, `height`, `widthDpi`, `heightDpi` в `Image`.
+- [ ] Перевірити `embedImage` у всіх трьох режимах пам'яті: upstream зберігає id зображення по-різному.
+
+### 4. Умовне форматування
+
+- [ ] Класи-builder за зразком `Shape*`: 12 типів upstream плюс `ConditionalFormatCustomIcon`.
+- [ ] Один метод `worksheet.addConditionalFormat(firstRow, firstCol, lastRow, lastCol, format)`.
+- [ ] Спільні `setMultiRange` і `setStopIfTrue`.
+- [ ] `between` / `notBetween`, правила стандартних відхилень, min/mid/max для шкал, повний набір опцій data bar, власні набори іконок.
+- [ ] 13 наявних `addConditionalFormat*` лишити як короткі форми з тією самою поведінкою.
+
+На що зважати:
+
+- Некоректний `multi_range` Excel мовчки відкидає, тому перевіряти його треба в binding.
+- Відсоток або percentile поза 0–100 upstream лише супроводжує попередженням. У нас це має бути `InvalidArg`.
+
+Можна поділити на два PR: спочатку правила (cell, text, top, average, date, formula, blank, error, duplicate), потім шкали, data bar та іконки.
+
+### 5. Фільтри, валідація, URL, утиліти
+
+- [ ] **Фільтри (24):** `FilterCondition`, `worksheet.filterColumn()`, `filterAutomaticOff()`.
+- [ ] **Валідація (15):** `allowDate*`, `allowTime*`, варіанти з формулою для whole/decimal, `notBetween`, `setMultiRange`. Дати приймати в тих самих формах, що й `writeDatetime`.
+- [ ] **URL (4):** клас `Url` з `setText` і `setTip`, який приймають `writeUrl` та `Image.setUrl`.
+- [ ] **Утиліти (12):** `rowColToCell`, `cellRange`, `worksheetRange`, `columnNumberToName`, `quoteSheetName`, `checkSheetName` тощо як окремі функції.
+
+На що зважати:
+
+- Upstream приховує невідповідні рядки під час збереження за даними в пам'яті, а в constant/low memory mode вони вже записані на диск. До реалізації перевірити це тестом і визначити поведінку.
+- `column_name_to_number()` не перевіряє символи: рядок із малими літерами дає неправильний номер. Binding має перевіряти вхід.
+
+### 6. Діаграми
+
+Найбільший етап. У upstream `ChartAxis`, `ChartTitle` і `ChartLegend` не можна створити окремо: до них є доступ лише через `chart.x_axis()` тощо. Тому пропонується:
+
+- `RuscChart` тримає діаграму в `Arc<Mutex<Chart>>`, а об'єкти осі, заголовка й легенди мають той самий `Arc` і селектор. Так само `RuscWorksheet` тримає `Arc<SharedWorkbook>` та індекс.
+- Формати, шрифти, маркери, точки, підписи й серії – самостійні value-класи, які копіюються під час передавання, як `ShapeFormat`.
+- Наявні `addSeries({...})`, `setTitle`, `setXAxisName`, `setYAxisName`, `setLegendHidden` лишаються без змін.
+
+| PR | Зміст | Рядки |
+|---|---|---:|
+| 6a | `ChartFormat`, `ChartFont`, лінії, заливки, градієнти, `ChartLayout` | 114 |
+| 6b | `ChartSeries`, маркери, точки, підписи даних | 73 |
+| 6c | Осі | 73 |
+| 6d | `Chart`, заголовок, легенда, області, таблиця даних, `combine` | 70 |
+| 6e | Лінії тренду й error bars | 44 |
+
+- [ ] 6a
+- [ ] 6b
+- [ ] 6c
+- [ ] 6d
+- [ ] 6e
+
+На що зважати:
+
+- Чимало некоректних значень upstream лише супроводжує попередженням (градієнти, поворот шрифту, layout, error bars, одиниці осей). Binding має кидати `InvalidArg`.
+- Після 6a легко додати `ShapeGradientFill` (етап 8): API майже однаковий.
+
+### 7. Зведені таблиці
+
+- [ ] `PivotTable`, `PivotTableValueField`, `worksheet.addPivotTable()`; 86 рядків із 120 – це стилі, їх закриває одна table-driven перевірка.
+- [ ] Якщо джерело – аркуш у constant/low memory mode, потрібен `setFieldNames()`, інакше збереження завершиться помилкою. Описати це в README.
+- [ ] Описати обмеження upstream: кеш даних не записується, тому програми, що не оновлюють зведені таблиці під час відкриття, покажуть порожню.
+- [ ] Відкрити результат у справжньому Excel: перевірки XML тут недостатньо.
+
+### 8. Решта
+
+- [ ] **`Format` (49):** `unset*`, `setCheckbox`, `setNumFormatIndex`, `setFontCharset`, `setFontFamily`, `merge`; значення `None` для рамок, підкреслення, візерунка й script.
+- [ ] **`Shape` (19):** градієнт, `setUrl`, `setTextLink`, решта `ShapeFont`.
+- [ ] **`Workbook` (15):** `addChartsheet` (після етапу 6), `setVbaName`, `addVbaProjectWithSignature`, `addCustomUi`, доступ до аркушів за назвою чи індексом.
+- [ ] **`Table` (10):** формати колонок, вимкнення autofilter, власні формули підсумків.
+- [ ] **Дрібне (14):** `Note` (4), `DocProperties` – власні властивості й дата створення (3), `Sparkline` (3), `Color` (3), `Image.setUrl` (1).
+
+## Рішення, які треба ухвалити
+
+| Питання | Рядки | Рекомендація |
+|---|---:|---|
+| Публічний клас `ExcelDateTime` | 10 | Не додавати: `Date`, timestamp, ISO-рядок і частини дати вже покривають потребу. Лишити PARTIAL/MISSING з поясненням. |
+| Структуровані `XlsxError` | 72 | Відкласти. `error.code` уже розрізняє `InvalidArg` і `GenericFailure`; назву варіанта можна додати окремою властивістю, не змінюючи `code`. |
+| Самостійні аркуші (`Worksheet::new`, `new_chartsheet`, `Worksheet::set_default_format`) | 3 | Не додавати: аркуші пакета завжди належать workbook. |
+| `IgnoreError::iterator`, `Comment` | 2 | Перевірити, чи це N/A: перше – Rust-ітератор, друге – внутрішня структура з давнішою назвою `Note`. |
+
+У `Workbook` (етап 8) так само під питанням `push_worksheet`, `new_worksheet_with_*` і `worksheets_mut`.
+
+## Правила для кожного PR
+
+1. Новий метод є і в Rust, і у `wrapper.ts`, має TSDoc, приклад та розділ у README.
+2. Некоректний аргумент дає `InvalidArg`. Мовчазний no-op або попередження в stderr неприпустимі.
+3. Тести перевіряють згенерований XML, а не лише `not.toThrow()`. Для enum API викликається всередині `.each` з параметром, інакше `coverage:check` не побачить виклик.
+4. Поведінку перевірено у звичайному, constant memory і low memory режимах, якщо метод працює з клітинками чи рядками.
+5. Сумісність зберігається: наявні методи й native-класи `Rusc*` не змінюють поведінки.
+6. Оновлено статуси в `coverage-checklist/`, потім виконано:
+
+```bash
+npm run build && npm run build:wrapper
+npm test && npm run test:wasm && npm run test:browser
+npm run coverage:sync && npm run check
+```
+
+Помилки upstream не обходимо: повідомляємо автору, а метод до виправлення не додаємо або він кидає зрозумілу помилку.
+
+## Релізи
+
+Усі етапи додають можливості без порушення сумісності, тому це minor-версії. Зручний поділ: етапи 0–3, етап 4, етап 5, діаграми, зведені таблиці, решта.
