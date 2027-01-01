@@ -35,8 +35,8 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1811 | 215 | 1596 | 601 | 274 | 721 | 37.7% |
-| Grouped input capabilities | 1733 | 212 | 1521 | 576 | 242 | 703 | 37.9% |
+| Symbol rows | 1811 | 215 | 1596 | 655 | 220 | 721 | 41.0% |
+| Grouped input capabilities | 1733 | 212 | 1521 | 630 | 188 | 703 | 41.4% |
 
 ## Dashboard і group milestones
 
@@ -65,7 +65,7 @@
 | [ ] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 0 | 3 | 1 | 0 | 0.0% |
 | [ ] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 0 | 0 | 12 | 2 | 0.0% |
 | [ ] | [Workbook](coverage-checklist/23-workbook.md) | 35 | 20 | 4 | 11 | 4 | 57.1% |
-| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 44 | 75 | 44 | 44 | 27.0% |
+| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 98 | 21 | 44 | 44 | 60.1% |
 
 ## Cross-cutting backlogs
 

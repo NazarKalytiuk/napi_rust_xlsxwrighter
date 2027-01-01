@@ -1165,12 +1165,14 @@ export class RichText {
 
 /**
  * Worksheet class for Excel sheet manipulation
+ * All methods return `this` for method chaining
  *
  * @example
- * const worksheet = workbook.addWorksheet('Data');
- * worksheet.write(0, 0, 'Name');
- * worksheet.write(0, 1, 'Age');
- * worksheet.setColumnWidth(0, 20);
+ * const worksheet = workbook
+ *   .addWorksheet('Data')
+ *   .write(0, 0, 'Name')
+ *   .write(0, 1, 'Age')
+ *   .setColumnWidth(0, 20);
  */
 export class Worksheet {
   /** Internal native binding */
@@ -1195,21 +1197,26 @@ export class Worksheet {
    * @example
    * worksheet.write(0, 0, new Date('2024-01-15')); // shown as a date, e.g. 1/15/2024
    */
-  write(row: number, col: number, value: CellValue, format?: Format): void {
+  write(row: number, col: number, value: CellValue, format?: Format): this {
     if (format) {
-      return this._native.write(row, col, value, format._native);
+      this._native.write(row, col, value, format._native);
+      return this;
     }
 
     switch (typeof value) {
       case 'string':
-        return this._native.writeString(row, col, value);
+        this._native.writeString(row, col, value);
+        break;
       case 'number':
-        return this._native.writeNumber(row, col, value);
+        this._native.writeNumber(row, col, value);
+        break;
       case 'boolean':
-        return this._native.writeBoolean(row, col, value);
+        this._native.writeBoolean(row, col, value);
+        break;
       default:
-        return this._native.write(row, col, value);
+        this._native.write(row, col, value);
     }
+    return this;
   }
 
   /**
@@ -1228,8 +1235,9 @@ export class Worksheet {
    * worksheet.writeRow(0, 0, ['Name', 'Age', 'Active'], headerFormat);
    * worksheet.writeRow(1, 0, ['Alice', 30, true]);
    */
-  writeRow(row: number, startCol: number, values: CellValue[], format?: Format): void {
-    return this._native.writeRow(row, startCol, values, format ? format._native : undefined);
+  writeRow(row: number, startCol: number, values: CellValue[], format?: Format): this {
+    this._native.writeRow(row, startCol, values, format ? format._native : undefined);
+    return this;
   }
 
   /**
@@ -1251,8 +1259,9 @@ export class Worksheet {
    *   ['Bob', 25, false],
    * ]);
    */
-  writeRows(startRow: number, startCol: number, rows: CellValue[][], format?: Format): void {
-    return this._native.writeRows(startRow, startCol, rows, format ? format._native : undefined);
+  writeRows(startRow: number, startCol: number, rows: CellValue[][], format?: Format): this {
+    this._native.writeRows(startRow, startCol, rows, format ? format._native : undefined);
+    return this;
   }
 
   /**
@@ -1261,8 +1270,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param value - String value to write
    */
-  writeString(row: number, col: number, value: string): void {
-    return this._native.writeString(row, col, value);
+  writeString(row: number, col: number, value: string): this {
+    this._native.writeString(row, col, value);
+    return this;
   }
 
   /**
@@ -1271,8 +1281,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param value - Number value to write
    */
-  writeNumber(row: number, col: number, value: number): void {
-    return this._native.writeNumber(row, col, value);
+  writeNumber(row: number, col: number, value: number): this {
+    this._native.writeNumber(row, col, value);
+    return this;
   }
 
   /**
@@ -1281,8 +1292,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param value - Boolean value to write
    */
-  writeBoolean(row: number, col: number, value: boolean): void {
-    return this._native.writeBoolean(row, col, value);
+  writeBoolean(row: number, col: number, value: boolean): this {
+    this._native.writeBoolean(row, col, value);
+    return this;
   }
 
   /**
@@ -1295,8 +1307,9 @@ export class Worksheet {
    * const grayFormat = new Format().setBackgroundColor('gray');
    * worksheet.writeBlank(0, 0, grayFormat); // Gray empty cell
    */
-  writeBlank(row: number, col: number, format: Format): void {
-    return this._native.writeBlank(row, col, format._native);
+  writeBlank(row: number, col: number, format: Format): this {
+    this._native.writeBlank(row, col, format._native);
+    return this;
   }
 
   /**
@@ -1310,13 +1323,14 @@ export class Worksheet {
    * const dateFormat = new Format().setNumFormat('yyyy-mm-dd hh:mm');
    * worksheet.writeDatetimeFromTimestamp(0, 0, 1706184600, dateFormat);
    */
-  writeDatetimeFromTimestamp(row: number, col: number, timestamp: number, format?: Format): void {
-    return this._native.writeDatetimeFromTimestamp(
+  writeDatetimeFromTimestamp(row: number, col: number, timestamp: number, format?: Format): this {
+    this._native.writeDatetimeFromTimestamp(
       row,
       col,
       timestamp,
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -1339,8 +1353,8 @@ export class Worksheet {
     month: number,
     day: number,
     format?: Format,
-  ): void {
-    return this._native.writeDatetimeFromYmd(
+  ): this {
+    this._native.writeDatetimeFromYmd(
       row,
       col,
       year,
@@ -1348,6 +1362,7 @@ export class Worksheet {
       day,
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -1376,8 +1391,8 @@ export class Worksheet {
     min: number,
     sec: number,
     format?: Format,
-  ): void {
-    return this._native.writeDatetimeFromYmdHms(
+  ): this {
+    this._native.writeDatetimeFromYmdHms(
       row,
       col,
       year,
@@ -1388,6 +1403,7 @@ export class Worksheet {
       sec,
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -1401,13 +1417,14 @@ export class Worksheet {
    * const datetimeFormat = new Format().setNumFormat('yyyy-mm-dd hh:mm');
    * worksheet.writeDatetimeFromString(0, 0, '2023-01-25T12:30:00', datetimeFormat);
    */
-  writeDatetimeFromString(row: number, col: number, datetimeStr: string, format?: Format): void {
-    return this._native.writeDatetimeFromString(
+  writeDatetimeFromString(row: number, col: number, datetimeStr: string, format?: Format): this {
+    this._native.writeDatetimeFromString(
       row,
       col,
       datetimeStr,
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -1445,11 +1462,12 @@ export class Worksheet {
       | string
       | { year: number; month: number; day: number; hour?: number; min?: number; sec?: number },
     format?: Format,
-  ): void {
+  ): this {
     // Convenience method that handles multiple input types
     if (datetime instanceof Date) {
       // A Date is a cell value of its own, written with its milliseconds
-      return this._native.write(row, col, datetime, format ? format._native : undefined);
+      this._native.write(row, col, datetime, format ? format._native : undefined);
+      return this;
     } else if (typeof datetime === 'number') {
       // Unix timestamp
       return this.writeDatetimeFromTimestamp(row, col, datetime, format);
@@ -1497,8 +1515,9 @@ export class Worksheet {
    *   format unless the format has a number format of its own
    * @throws If the value is of another type, such as an object, or an invalid Date
    */
-  writeWithFormat(row: number, col: number, value: CellValue, format: Format): void {
-    return this._native.writeWithFormat(row, col, value, format._native);
+  writeWithFormat(row: number, col: number, value: CellValue, format: Format): this {
+    this._native.writeWithFormat(row, col, value, format._native);
+    return this;
   }
 
   /**
@@ -1506,8 +1525,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param width - Width in Excel units (approximately character width)
    */
-  setColumnWidth(col: number, width: number): void {
-    return this._native.setColumnWidth(col, width);
+  setColumnWidth(col: number, width: number): this {
+    this._native.setColumnWidth(col, width);
+    return this;
   }
 
   /**
@@ -1515,16 +1535,18 @@ export class Worksheet {
    * @param row - Row number (0-indexed)
    * @param height - Height in points
    */
-  setRowHeight(row: number, height: number): void {
-    return this._native.setRowHeight(row, height);
+  setRowHeight(row: number, height: number): this {
+    this._native.setRowHeight(row, height);
+    return this;
   }
 
   /**
    * Set the default height for all worksheet rows without per-row metadata
    * @param height - Height in points
    */
-  setDefaultRowHeight(height: number): void {
-    return this._native.setDefaultRowHeight(height);
+  setDefaultRowHeight(height: number): this {
+    this._native.setDefaultRowHeight(height);
+    return this;
   }
 
   /**
@@ -1532,8 +1554,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param width - Width in pixels
    */
-  setColumnWidthPixels(col: number, width: number): void {
-    return this._native.setColumnWidthPixels(col, width);
+  setColumnWidthPixels(col: number, width: number): this {
+    this._native.setColumnWidthPixels(col, width);
+    return this;
   }
 
   /**
@@ -1542,8 +1565,9 @@ export class Worksheet {
    * @param lastCol - Last column (0-indexed), inclusive
    * @param width - Width in Excel units (approximately character width)
    */
-  setColumnRangeWidth(firstCol: number, lastCol: number, width: number): void {
-    return this._native.setColumnRangeWidth(firstCol, lastCol, width);
+  setColumnRangeWidth(firstCol: number, lastCol: number, width: number): this {
+    this._native.setColumnRangeWidth(firstCol, lastCol, width);
+    return this;
   }
 
   /**
@@ -1552,8 +1576,9 @@ export class Worksheet {
    * @param lastCol - Last column (0-indexed), inclusive
    * @param width - Width in pixels
    */
-  setColumnRangeWidthPixels(firstCol: number, lastCol: number, width: number): void {
-    return this._native.setColumnRangeWidthPixels(firstCol, lastCol, width);
+  setColumnRangeWidthPixels(firstCol: number, lastCol: number, width: number): this {
+    this._native.setColumnRangeWidthPixels(firstCol, lastCol, width);
+    return this;
   }
 
   /**
@@ -1563,8 +1588,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param width - Width in pixels
    */
-  setColumnAutofitWidth(col: number, width: number): void {
-    return this._native.setColumnAutofitWidth(col, width);
+  setColumnAutofitWidth(col: number, width: number): this {
+    this._native.setColumnAutofitWidth(col, width);
+    return this;
   }
 
   /**
@@ -1575,8 +1601,9 @@ export class Worksheet {
    * @example
    * worksheet.setColumnFormat(2, new Format().setNumFormat('0.00%'));
    */
-  setColumnFormat(col: number, format: Format): void {
-    return this._native.setColumnFormat(col, format._native);
+  setColumnFormat(col: number, format: Format): this {
+    this._native.setColumnFormat(col, format._native);
+    return this;
   }
 
   /**
@@ -1585,16 +1612,18 @@ export class Worksheet {
    * @param lastCol - Last column (0-indexed), inclusive
    * @param format - Format for the columns
    */
-  setColumnRangeFormat(firstCol: number, lastCol: number, format: Format): void {
-    return this._native.setColumnRangeFormat(firstCol, lastCol, format._native);
+  setColumnRangeFormat(firstCol: number, lastCol: number, format: Format): this {
+    this._native.setColumnRangeFormat(firstCol, lastCol, format._native);
+    return this;
   }
 
   /**
    * Hide a column
    * @param col - Column number (0-indexed)
    */
-  setColumnHidden(col: number): void {
-    return this._native.setColumnHidden(col);
+  setColumnHidden(col: number): this {
+    this._native.setColumnHidden(col);
+    return this;
   }
 
   /**
@@ -1602,8 +1631,9 @@ export class Worksheet {
    * @param firstCol - First column (0-indexed)
    * @param lastCol - Last column (0-indexed), inclusive
    */
-  setColumnRangeHidden(firstCol: number, lastCol: number): void {
-    return this._native.setColumnRangeHidden(firstCol, lastCol);
+  setColumnRangeHidden(firstCol: number, lastCol: number): this {
+    this._native.setColumnRangeHidden(firstCol, lastCol);
+    return this;
   }
 
   /**
@@ -1611,16 +1641,18 @@ export class Worksheet {
    * @param row - Row number (0-indexed)
    * @param height - Height in pixels
    */
-  setRowHeightPixels(row: number, height: number): void {
-    return this._native.setRowHeightPixels(row, height);
+  setRowHeightPixels(row: number, height: number): this {
+    this._native.setRowHeightPixels(row, height);
+    return this;
   }
 
   /**
    * Set the default height of all worksheet rows in pixels
    * @param height - Height in pixels
    */
-  setDefaultRowHeightPixels(height: number): void {
-    return this._native.setDefaultRowHeightPixels(height);
+  setDefaultRowHeightPixels(height: number): this {
+    this._native.setDefaultRowHeightPixels(height);
+    return this;
   }
 
   /**
@@ -1631,24 +1663,27 @@ export class Worksheet {
    * @example
    * worksheet.setRowFormat(0, new Format().setBold());
    */
-  setRowFormat(row: number, format: Format): void {
-    return this._native.setRowFormat(row, format._native);
+  setRowFormat(row: number, format: Format): this {
+    this._native.setRowFormat(row, format._native);
+    return this;
   }
 
   /**
    * Hide a row
    * @param row - Row number (0-indexed)
    */
-  setRowHidden(row: number): void {
-    return this._native.setRowHidden(row);
+  setRowHidden(row: number): this {
+    this._native.setRowHidden(row);
+    return this;
   }
 
   /**
    * Unhide a row hidden with {@link Worksheet.setRowHidden}
    * @param row - Row number (0-indexed)
    */
-  setRowUnhidden(row: number): void {
-    return this._native.setRowUnhidden(row);
+  setRowUnhidden(row: number): this {
+    this._native.setRowUnhidden(row);
+    return this;
   }
 
   /**
@@ -1656,8 +1691,9 @@ export class Worksheet {
    * worksheet setting, so it is much smaller and quicker than hiding each row.
    * @param enable - True to hide the unused rows
    */
-  hideUnusedRows(enable: boolean): void {
-    return this._native.hideUnusedRows(enable);
+  hideUnusedRows(enable: boolean): this {
+    this._native.hideUnusedRows(enable);
+    return this;
   }
 
   /**
@@ -1672,8 +1708,9 @@ export class Worksheet {
    * worksheet.groupRows(1, 10);
    * worksheet.groupRows(2, 5); // nested level
    */
-  groupRows(firstRow: number, lastRow: number): void {
-    return this._native.groupRows(firstRow, lastRow);
+  groupRows(firstRow: number, lastRow: number): this {
+    this._native.groupRows(firstRow, lastRow);
+    return this;
   }
 
   /**
@@ -1682,8 +1719,9 @@ export class Worksheet {
    * @param firstRow - First row (0-indexed)
    * @param lastRow - Last row (0-indexed), inclusive
    */
-  groupRowsCollapsed(firstRow: number, lastRow: number): void {
-    return this._native.groupRowsCollapsed(firstRow, lastRow);
+  groupRowsCollapsed(firstRow: number, lastRow: number): this {
+    this._native.groupRowsCollapsed(firstRow, lastRow);
+    return this;
   }
 
   /**
@@ -1692,8 +1730,9 @@ export class Worksheet {
    * @param firstCol - First column (0-indexed)
    * @param lastCol - Last column (0-indexed), inclusive
    */
-  groupColumns(firstCol: number, lastCol: number): void {
-    return this._native.groupColumns(firstCol, lastCol);
+  groupColumns(firstCol: number, lastCol: number): this {
+    this._native.groupColumns(firstCol, lastCol);
+    return this;
   }
 
   /**
@@ -1702,8 +1741,9 @@ export class Worksheet {
    * @param firstCol - First column (0-indexed)
    * @param lastCol - Last column (0-indexed), inclusive
    */
-  groupColumnsCollapsed(firstCol: number, lastCol: number): void {
-    return this._native.groupColumnsCollapsed(firstCol, lastCol);
+  groupColumnsCollapsed(firstCol: number, lastCol: number): this {
+    this._native.groupColumnsCollapsed(firstCol, lastCol);
+    return this;
   }
 
   /**
@@ -1711,8 +1751,9 @@ export class Worksheet {
    * below it
    * @param enable - True to show the symbols above
    */
-  groupSymbolsAbove(enable: boolean): void {
-    return this._native.groupSymbolsAbove(enable);
+  groupSymbolsAbove(enable: boolean): this {
+    this._native.groupSymbolsAbove(enable);
+    return this;
   }
 
   /**
@@ -1720,8 +1761,9 @@ export class Worksheet {
    * instead of to the right
    * @param enable - True to show the symbols to the left
    */
-  groupSymbolsToLeft(enable: boolean): void {
-    return this._native.groupSymbolsToLeft(enable);
+  groupSymbolsToLeft(enable: boolean): this {
+    this._native.groupSymbolsToLeft(enable);
+    return this;
   }
 
   /**
@@ -1732,8 +1774,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param format - Format for the cell
    */
-  setCellFormat(row: number, col: number, format: Format): void {
-    return this._native.setCellFormat(row, col, format._native);
+  setCellFormat(row: number, col: number, format: Format): this {
+    this._native.setCellFormat(row, col, format._native);
+    return this;
   }
 
   /**
@@ -1754,8 +1797,9 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     format: Format,
-  ): void {
-    return this._native.setRangeFormat(firstRow, firstCol, lastRow, lastCol, format._native);
+  ): this {
+    this._native.setRangeFormat(firstRow, firstCol, lastRow, lastCol, format._native);
+    return this;
   }
 
   /**
@@ -1778,8 +1822,8 @@ export class Worksheet {
     lastCol: number,
     cellFormat: Format,
     borderFormat: Format,
-  ): void {
-    return this._native.setRangeFormatWithBorder(
+  ): this {
+    this._native.setRangeFormatWithBorder(
       firstRow,
       firstCol,
       lastRow,
@@ -1787,6 +1831,7 @@ export class Worksheet {
       cellFormat._native,
       borderFormat._native,
     );
+    return this;
   }
 
   /**
@@ -1794,8 +1839,9 @@ export class Worksheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    */
-  clearCell(row: number, col: number): void {
-    return this._native.clearCell(row, col);
+  clearCell(row: number, col: number): this {
+    this._native.clearCell(row, col);
+    return this;
   }
 
   /**
@@ -1803,8 +1849,9 @@ export class Worksheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    */
-  clearCellFormat(row: number, col: number): void {
-    return this._native.clearCellFormat(row, col);
+  clearCellFormat(row: number, col: number): this {
+    this._native.clearCellFormat(row, col);
+    return this;
   }
 
   /**
@@ -1819,8 +1866,9 @@ export class Worksheet {
    * worksheet.write(0, 0, '0123');
    * worksheet.ignoreError(0, 0, 'numberStoredAsText');
    */
-  ignoreError(row: number, col: number, errorType: IgnoreErrorType): void {
-    return this._native.ignoreError(row, col, errorType);
+  ignoreError(row: number, col: number, errorType: IgnoreErrorType): this {
+    this._native.ignoreError(row, col, errorType);
+    return this;
   }
 
   /**
@@ -1843,37 +1891,42 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     errorType: IgnoreErrorType,
-  ): void {
-    return this._native.ignoreErrorRange(firstRow, firstCol, lastRow, lastCol, errorType);
+  ): this {
+    this._native.ignoreErrorRange(firstRow, firstCol, lastRow, lastCol, errorType);
+    return this;
   }
 
   /**
    * Set the exclusive upper row bound inspected by autofit
    * @param maxRow - Rows at or above this zero-indexed bound are skipped
    */
-  setAutofitMaxRow(maxRow: number): void {
-    return this._native.setAutofitMaxRow(maxRow);
+  setAutofitMaxRow(maxRow: number): this {
+    this._native.setAutofitMaxRow(maxRow);
+    return this;
   }
 
   /**
    * Limit the maximum autofitted column width
    * @param maxWidth - Maximum width in pixels
    */
-  setAutofitMaxWidth(maxWidth: number): void {
-    return this._native.setAutofitMaxWidth(maxWidth);
+  setAutofitMaxWidth(maxWidth: number): this {
+    this._native.setAutofitMaxWidth(maxWidth);
+    return this;
   }
 
   /** Autofit worksheet columns based on cell contents */
-  autofit(): void {
-    return this._native.autofit();
+  autofit(): this {
+    this._native.autofit();
+    return this;
   }
 
   /**
    * Set the worksheet name
    * @param name - Worksheet name
    */
-  setName(name: string): void {
-    return this._native.setName(name);
+  setName(name: string): this {
+    this._native.setName(name);
+    return this;
   }
 
   /**
@@ -1892,8 +1945,8 @@ export class Worksheet {
     lastCol: number,
     value: string,
     format?: Format,
-  ): void {
-    return this._native.mergeRange(
+  ): this {
+    this._native.mergeRange(
       firstRow,
       firstCol,
       lastRow,
@@ -1901,6 +1954,7 @@ export class Worksheet {
       value,
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -1919,15 +1973,9 @@ export class Worksheet {
     lastCol: number,
     value: string,
     format: Format,
-  ): void {
-    return this._native.mergeRangeWithFormat(
-      firstRow,
-      firstCol,
-      lastRow,
-      lastCol,
-      value,
-      format._native,
-    );
+  ): this {
+    this._native.mergeRangeWithFormat(firstRow, firstCol, lastRow, lastCol, value, format._native);
+    return this;
   }
 
   /**
@@ -1936,16 +1984,18 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param note - Note object to insert
    */
-  insertNote(row: number, col: number, note: Note): void {
-    return this._native.insertNote(row, col, note._native);
+  insertNote(row: number, col: number, note: Note): this {
+    this._native.insertNote(row, col, note._native);
+    return this;
   }
 
   /**
    * Set the default author name for all notes in the worksheet
    * @param name - Author name (max 52 characters)
    */
-  setDefaultNoteAuthor(name: string): void {
-    return this._native.setDefaultNoteAuthor(name);
+  setDefaultNoteAuthor(name: string): this {
+    this._native.setDefaultNoteAuthor(name);
+    return this;
   }
 
   /**
@@ -1958,13 +2008,9 @@ export class Worksheet {
    * worksheet.writeFormula(0, 2, '=A1+B1');
    * worksheet.writeFormula(1, 2, new Formula('=A2+B2').setResult('42'));
    */
-  writeFormula(row: number, col: number, formula: Formula | string, format?: Format): void {
-    return this._native.writeFormula(
-      row,
-      col,
-      formulaData(formula),
-      format ? format._native : undefined,
-    );
+  writeFormula(row: number, col: number, formula: Formula | string, format?: Format): this {
+    this._native.writeFormula(row, col, formulaData(formula), format ? format._native : undefined);
+    return this;
   }
 
   /**
@@ -1976,13 +2022,14 @@ export class Worksheet {
    *   function (FILTER, SORT, UNIQUE, etc.)
    * @param format - Optional format to apply
    */
-  writeDynamicFormula(row: number, col: number, formula: Formula | string, format?: Format): void {
-    return this._native.writeDynamicFormula(
+  writeDynamicFormula(row: number, col: number, formula: Formula | string, format?: Format): this {
+    this._native.writeDynamicFormula(
       row,
       col,
       formulaData(formula),
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -2001,8 +2048,8 @@ export class Worksheet {
     lastCol: number,
     formula: Formula | string,
     format?: Format,
-  ): void {
-    return this._native.writeArrayFormula(
+  ): this {
+    this._native.writeArrayFormula(
       firstRow,
       firstCol,
       lastRow,
@@ -2010,6 +2057,7 @@ export class Worksheet {
       formulaData(formula),
       format ? format._native : undefined,
     );
+    return this;
   }
 
   /**
@@ -2026,8 +2074,9 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     validation: DataValidation,
-  ): void {
-    return this._native.addDataValidation(firstRow, firstCol, lastRow, lastCol, validation._native);
+  ): this {
+    this._native.addDataValidation(firstRow, firstCol, lastRow, lastCol, validation._native);
+    return this;
   }
 
   /**
@@ -2037,8 +2086,9 @@ export class Worksheet {
    * @param url - URL string (http://, https://, file://, or internal:Sheet1!A1)
    * @param format - Optional format to apply
    */
-  writeUrl(row: number, col: number, url: string, format?: Format): void {
-    return this._native.writeUrl(row, col, url, format ? format._native : undefined);
+  writeUrl(row: number, col: number, url: string, format?: Format): this {
+    this._native.writeUrl(row, col, url, format ? format._native : undefined);
+    return this;
   }
 
   /**
@@ -2049,8 +2099,9 @@ export class Worksheet {
    * @param text - Display text for the link
    * @param format - Optional format to apply
    */
-  writeUrlWithText(row: number, col: number, url: string, text: string, format?: Format): void {
-    return this._native.writeUrlWithText(row, col, url, text, format ? format._native : undefined);
+  writeUrlWithText(row: number, col: number, url: string, text: string, format?: Format): this {
+    this._native.writeUrlWithText(row, col, url, text, format ? format._native : undefined);
+    return this;
   }
 
   /**
@@ -2060,8 +2111,9 @@ export class Worksheet {
    * @param lastRow - Last row of range (0-indexed)
    * @param lastCol - Last column of range (0-indexed)
    */
-  autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void {
-    return this._native.autofilter(firstRow, firstCol, lastRow, lastCol);
+  autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): this {
+    this._native.autofilter(firstRow, firstCol, lastRow, lastCol);
+    return this;
   }
 
   /**
@@ -2073,8 +2125,9 @@ export class Worksheet {
    * worksheet.setFreezePanes(0, 1); // Freeze first column
    * worksheet.setFreezePanes(1, 1); // Freeze both top row and first column
    */
-  setFreezePanes(row: number, col: number): void {
-    return this._native.setFreezePanes(row, col);
+  setFreezePanes(row: number, col: number): this {
+    this._native.setFreezePanes(row, col);
+    return this;
   }
 
   /**
@@ -2093,8 +2146,8 @@ export class Worksheet {
     lastCol: number,
     minColor: RgbColor,
     maxColor: RgbColor,
-  ): void {
-    return this._native.addConditionalFormat2ColorScale(
+  ): this {
+    this._native.addConditionalFormat2ColorScale(
       firstRow,
       firstCol,
       lastRow,
@@ -2102,6 +2155,7 @@ export class Worksheet {
       minColor,
       maxColor,
     );
+    return this;
   }
 
   /**
@@ -2122,8 +2176,8 @@ export class Worksheet {
     minColor: RgbColor,
     midColor: RgbColor,
     maxColor: RgbColor,
-  ): void {
-    return this._native.addConditionalFormat3ColorScale(
+  ): this {
+    this._native.addConditionalFormat3ColorScale(
       firstRow,
       firstCol,
       lastRow,
@@ -2132,6 +2186,7 @@ export class Worksheet {
       midColor,
       maxColor,
     );
+    return this;
   }
 
   /**
@@ -2148,8 +2203,9 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     barColor: RgbColor,
-  ): void {
-    return this._native.addConditionalFormatDataBar(firstRow, firstCol, lastRow, lastCol, barColor);
+  ): this {
+    this._native.addConditionalFormatDataBar(firstRow, firstCol, lastRow, lastCol, barColor);
+    return this;
   }
 
   /**
@@ -2176,8 +2232,8 @@ export class Worksheet {
       | 'lessThanOrEqual',
     value: number,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatCell(
+  ): this {
+    this._native.addConditionalFormatCell(
       firstRow,
       firstCol,
       lastRow,
@@ -2186,6 +2242,7 @@ export class Worksheet {
       value,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2206,8 +2263,8 @@ export class Worksheet {
     rule: 'contains' | 'notContains' | 'beginsWith' | 'endsWith',
     text: string,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatText(
+  ): this {
+    this._native.addConditionalFormatText(
       firstRow,
       firstCol,
       lastRow,
@@ -2216,6 +2273,7 @@ export class Worksheet {
       text,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2234,8 +2292,8 @@ export class Worksheet {
     lastCol: number,
     rule: 'aboveAverage' | 'belowAverage' | 'equalOrAboveAverage' | 'equalOrBelowAverage',
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatAverage(
+  ): this {
+    this._native.addConditionalFormatAverage(
       firstRow,
       firstCol,
       lastRow,
@@ -2243,6 +2301,7 @@ export class Worksheet {
       rule,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2263,8 +2322,8 @@ export class Worksheet {
     rule: 'top' | 'bottom' | 'topPercent' | 'bottomPercent',
     value: number,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatTop(
+  ): this {
+    this._native.addConditionalFormatTop(
       firstRow,
       firstCol,
       lastRow,
@@ -2273,6 +2332,7 @@ export class Worksheet {
       value,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2291,8 +2351,8 @@ export class Worksheet {
     lastCol: number,
     invert: boolean,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatDuplicate(
+  ): this {
+    this._native.addConditionalFormatDuplicate(
       firstRow,
       firstCol,
       lastRow,
@@ -2300,6 +2360,7 @@ export class Worksheet {
       invert,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2318,8 +2379,8 @@ export class Worksheet {
     lastCol: number,
     invert: boolean,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatBlank(
+  ): this {
+    this._native.addConditionalFormatBlank(
       firstRow,
       firstCol,
       lastRow,
@@ -2327,6 +2388,7 @@ export class Worksheet {
       invert,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2345,8 +2407,8 @@ export class Worksheet {
     lastCol: number,
     invert: boolean,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatError(
+  ): this {
+    this._native.addConditionalFormatError(
       firstRow,
       firstCol,
       lastRow,
@@ -2354,6 +2416,7 @@ export class Worksheet {
       invert,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2382,8 +2445,8 @@ export class Worksheet {
       | 'thisMonth'
       | 'nextMonth',
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatDate(
+  ): this {
+    this._native.addConditionalFormatDate(
       firstRow,
       firstCol,
       lastRow,
@@ -2391,6 +2454,7 @@ export class Worksheet {
       rule,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2409,8 +2473,8 @@ export class Worksheet {
     lastCol: number,
     formula: string,
     format: Format,
-  ): void {
-    return this._native.addConditionalFormatFormula(
+  ): this {
+    this._native.addConditionalFormatFormula(
       firstRow,
       firstCol,
       lastRow,
@@ -2418,6 +2482,7 @@ export class Worksheet {
       formula,
       format._native,
     );
+    return this;
   }
 
   /**
@@ -2454,8 +2519,9 @@ export class Worksheet {
       | 'fiveHistograms'
       | 'fiveQuadrants'
       | 'fiveBoxes',
-  ): void {
-    return this._native.addConditionalFormatIconSet(firstRow, firstCol, lastRow, lastCol, iconType);
+  ): this {
+    this._native.addConditionalFormatIconSet(firstRow, firstCol, lastRow, lastCol, iconType);
+    return this;
   }
 
   /**
@@ -2474,30 +2540,34 @@ export class Worksheet {
     bottom: number,
     header: number,
     footer: number,
-  ): void {
-    return this._native.setMargins(left, right, top, bottom, header, footer);
+  ): this {
+    this._native.setMargins(left, right, top, bottom, header, footer);
+    return this;
   }
 
   /**
    * Set page orientation to portrait
    */
-  setPortrait(): void {
-    return this._native.setPortrait();
+  setPortrait(): this {
+    this._native.setPortrait();
+    return this;
   }
 
   /**
    * Set page orientation to landscape
    */
-  setLandscape(): void {
-    return this._native.setLandscape();
+  setLandscape(): this {
+    this._native.setLandscape();
+    return this;
   }
 
   /**
    * Set paper size for printing
    * @param paperSize - Paper size code (1=Letter, 5=Legal, 9=A4, 11=A5, etc.)
    */
-  setPaperSize(paperSize: number): void {
-    return this._native.setPaperSize(paperSize);
+  setPaperSize(paperSize: number): this {
+    this._native.setPaperSize(paperSize);
+    return this;
   }
 
   /**
@@ -2507,8 +2577,9 @@ export class Worksheet {
    * worksheet.setHeader('&CReport Title'); // Centered header
    * worksheet.setHeader('&LCompany&CTitle&RPage &P'); // Left, center, and right
    */
-  setHeader(header: string): void {
-    return this._native.setHeader(header);
+  setHeader(header: string): this {
+    this._native.setHeader(header);
+    return this;
   }
 
   /**
@@ -2518,8 +2589,9 @@ export class Worksheet {
    * worksheet.setFooter('&CPage &P of &N'); // Centered page number
    * worksheet.setFooter('&L&D&RPage &P'); // Date left, page right
    */
-  setFooter(footer: string): void {
-    return this._native.setFooter(footer);
+  setFooter(footer: string): this {
+    this._native.setFooter(footer);
+    return this;
   }
 
   /**
@@ -2529,40 +2601,45 @@ export class Worksheet {
    * @param lastRow - Last row of print area (0-indexed)
    * @param lastCol - Last column of print area (0-indexed)
    */
-  setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void {
-    return this._native.setPrintArea(firstRow, firstCol, lastRow, lastCol);
+  setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): this {
+    this._native.setPrintArea(firstRow, firstCol, lastRow, lastCol);
+    return this;
   }
 
   /**
    * Show or hide gridlines when printing
    * @param enable - True to show gridlines, false to hide
    */
-  setPrintGridlines(enable: boolean): void {
-    return this._native.setPrintGridlines(enable);
+  setPrintGridlines(enable: boolean): this {
+    this._native.setPrintGridlines(enable);
+    return this;
   }
 
   /**
    * Show or hide the gridlines of the worksheet on screen (shown by default)
    * @param enable - True to show gridlines, false to hide
    */
-  setScreenGridlines(enable: boolean): void {
-    return this._native.setScreenGridlines(enable);
+  setScreenGridlines(enable: boolean): this {
+    this._native.setScreenGridlines(enable);
+    return this;
   }
 
   /**
    * Center worksheet horizontally on the page when printing
    * @param enable - True to center horizontally
    */
-  setPrintCenterHorizontally(enable: boolean): void {
-    return this._native.setPrintCenterHorizontally(enable);
+  setPrintCenterHorizontally(enable: boolean): this {
+    this._native.setPrintCenterHorizontally(enable);
+    return this;
   }
 
   /**
    * Center worksheet vertically on the page when printing
    * @param enable - True to center vertically
    */
-  setPrintCenterVertically(enable: boolean): void {
-    return this._native.setPrintCenterVertically(enable);
+  setPrintCenterVertically(enable: boolean): this {
+    this._native.setPrintCenterVertically(enable);
+    return this;
   }
 
   /**
@@ -2572,8 +2649,9 @@ export class Worksheet {
    * @example
    * worksheet.setPrintFitToPages(1, 0); // Fit to 1 page wide, unlimited height
    */
-  setPrintFitToPages(width: number, height: number): void {
-    return this._native.setPrintFitToPages(width, height);
+  setPrintFitToPages(width: number, height: number): this {
+    this._native.setPrintFitToPages(width, height);
+    return this;
   }
 
   /**
@@ -2582,40 +2660,45 @@ export class Worksheet {
    * @example
    * worksheet.setPrintScale(75); // Print at 75% scale
    */
-  setPrintScale(scale: number): void {
-    return this._native.setPrintScale(scale);
+  setPrintScale(scale: number): this {
+    this._native.setPrintScale(scale);
+    return this;
   }
 
   /**
    * Set the first page number for printing
    * @param pageNumber - Starting page number
    */
-  setPrintFirstPageNumber(pageNumber: number): void {
-    return this._native.setPrintFirstPageNumber(pageNumber);
+  setPrintFirstPageNumber(pageNumber: number): this {
+    this._native.setPrintFirstPageNumber(pageNumber);
+    return this;
   }
 
   /**
    * Enable/disable black and white printing
    * @param enable - True to print in black and white
    */
-  setPrintBlackAndWhite(enable: boolean): void {
-    return this._native.setPrintBlackAndWhite(enable);
+  setPrintBlackAndWhite(enable: boolean): this {
+    this._native.setPrintBlackAndWhite(enable);
+    return this;
   }
 
   /**
    * Enable/disable draft quality printing
    * @param enable - True for draft quality
    */
-  setPrintDraft(enable: boolean): void {
-    return this._native.setPrintDraft(enable);
+  setPrintDraft(enable: boolean): this {
+    this._native.setPrintDraft(enable);
+    return this;
   }
 
   /**
    * Enable/disable printing of row and column headings
    * @param enable - True to print headings
    */
-  setPrintHeadings(enable: boolean): void {
-    return this._native.setPrintHeadings(enable);
+  setPrintHeadings(enable: boolean): this {
+    this._native.setPrintHeadings(enable);
+    return this;
   }
 
   /**
@@ -2626,8 +2709,9 @@ export class Worksheet {
    * worksheet.setRepeatRows(0, 0); // Repeat first row on each page
    * worksheet.setRepeatRows(0, 2); // Repeat first 3 rows on each page
    */
-  setRepeatRows(firstRow: number, lastRow: number): void {
-    return this._native.setRepeatRows(firstRow, lastRow);
+  setRepeatRows(firstRow: number, lastRow: number): this {
+    this._native.setRepeatRows(firstRow, lastRow);
+    return this;
   }
 
   /**
@@ -2638,24 +2722,27 @@ export class Worksheet {
    * worksheet.setRepeatColumns(0, 0); // Repeat first column on each page
    * worksheet.setRepeatColumns(0, 1); // Repeat first 2 columns on each page
    */
-  setRepeatColumns(firstCol: number, lastCol: number): void {
-    return this._native.setRepeatColumns(firstCol, lastCol);
+  setRepeatColumns(firstCol: number, lastCol: number): this {
+    this._native.setRepeatColumns(firstCol, lastCol);
+    return this;
   }
 
   /**
    * Scale header and footer with document
    * @param enable - True to scale with document
    */
-  setHeaderFooterScaleWithDoc(enable: boolean): void {
-    return this._native.setHeaderFooterScaleWithDoc(enable);
+  setHeaderFooterScaleWithDoc(enable: boolean): this {
+    this._native.setHeaderFooterScaleWithDoc(enable);
+    return this;
   }
 
   /**
    * Align header and footer with page margins
    * @param enable - True to align with page margins
    */
-  setHeaderFooterAlignWithPage(enable: boolean): void {
-    return this._native.setHeaderFooterAlignWithPage(enable);
+  setHeaderFooterAlignWithPage(enable: boolean): this {
+    this._native.setHeaderFooterAlignWithPage(enable);
+    return this;
   }
 
   /**
@@ -2668,8 +2755,9 @@ export class Worksheet {
    * chart.addSeries({ values: 'Sheet1!$B$2:$B$7', categories: 'Sheet1!$A$2:$A$7' });
    * worksheet.insertChart(1, 3, chart);
    */
-  insertChart(row: number, col: number, chart: Chart): void {
-    return this._native.insertChart(row, col, chart._native);
+  insertChart(row: number, col: number, chart: Chart): this {
+    this._native.insertChart(row, col, chart._native);
+    return this;
   }
 
   /**
@@ -2690,8 +2778,9 @@ export class Worksheet {
     chart: Chart,
     xOffset: number,
     yOffset: number,
-  ): void {
-    return this._native.insertChartWithOffset(row, col, chart._native, xOffset, yOffset);
+  ): this {
+    this._native.insertChartWithOffset(row, col, chart._native, xOffset, yOffset);
+    return this;
   }
 
   /**
@@ -2703,8 +2792,9 @@ export class Worksheet {
    * const image = new Image('logo.png');
    * worksheet.insertImage(0, 0, image);
    */
-  insertImage(row: number, col: number, image: Image): void {
-    return this._native.insertImage(row, col, image._native);
+  insertImage(row: number, col: number, image: Image): this {
+    this._native.insertImage(row, col, image._native);
+    return this;
   }
 
   /**
@@ -2724,8 +2814,9 @@ export class Worksheet {
     image: Image,
     xOffset: number,
     yOffset: number,
-  ): void {
-    return this._native.insertImageWithOffset(row, col, image._native, xOffset, yOffset);
+  ): this {
+    this._native.insertImageWithOffset(row, col, image._native, xOffset, yOffset);
+    return this;
   }
 
   /**
@@ -2743,8 +2834,9 @@ export class Worksheet {
     col: number,
     image: Image,
     keepAspectRatio: boolean = true,
-  ): void {
-    return this._native.insertImageFitToCell(row, col, image._native, keepAspectRatio);
+  ): this {
+    this._native.insertImageFitToCell(row, col, image._native, keepAspectRatio);
+    return this;
   }
 
   /**
@@ -2753,8 +2845,9 @@ export class Worksheet {
    * @param col - Column number (0-indexed)
    * @param image - Image instance
    */
-  insertImageFitToCellCentered(row: number, col: number, image: Image): void {
-    return this._native.insertImageFitToCellCentered(row, col, image._native);
+  insertImageFitToCellCentered(row: number, col: number, image: Image): this {
+    this._native.insertImageFitToCellCentered(row, col, image._native);
+    return this;
   }
 
   /**
@@ -2775,8 +2868,9 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     table: Table,
-  ): void {
-    return this._native.addTable(firstRow, firstCol, lastRow, lastCol, table._native);
+  ): this {
+    this._native.addTable(firstRow, firstCol, lastRow, lastCol, table._native);
+    return this;
   }
 
   /**
@@ -2789,8 +2883,9 @@ export class Worksheet {
    * sparkline.setRange('A1:E1').setType('column');
    * worksheet.addSparkline(0, 5, sparkline);
    */
-  addSparkline(row: number, col: number, sparkline: Sparkline): void {
-    return this._native.addSparkline(row, col, sparkline._native);
+  addSparkline(row: number, col: number, sparkline: Sparkline): this {
+    this._native.addSparkline(row, col, sparkline._native);
+    return this;
   }
 
   /**
@@ -2811,8 +2906,9 @@ export class Worksheet {
     lastRow: number,
     lastCol: number,
     sparkline: Sparkline,
-  ): void {
-    return this._native.addSparklineGroup(firstRow, firstCol, lastRow, lastCol, sparkline._native);
+  ): this {
+    this._native.addSparklineGroup(firstRow, firstCol, lastRow, lastCol, sparkline._native);
+    return this;
   }
 
   /**
@@ -2822,8 +2918,9 @@ export class Worksheet {
    * worksheet.setTabColor('red');
    * worksheet.setTabColor('#FF0000');
    */
-  setTabColor(color: Color): void {
-    return this._native.setTabColor(color);
+  setTabColor(color: Color): this {
+    this._native.setTabColor(color);
+    return this;
   }
 
   /**
@@ -2832,8 +2929,9 @@ export class Worksheet {
    * @example
    * worksheet.setHidden(true); // Hide worksheet
    */
-  setHidden(enable: boolean): void {
-    return this._native.setHidden(enable);
+  setHidden(enable: boolean): this {
+    this._native.setHidden(enable);
+    return this;
   }
 
   /**
@@ -2842,8 +2940,9 @@ export class Worksheet {
    * @example
    * worksheet.setZoom(150); // 150% zoom
    */
-  setZoom(zoom: number): void {
-    return this._native.setZoom(zoom);
+  setZoom(zoom: number): this {
+    this._native.setZoom(zoom);
+    return this;
   }
 
   /**
@@ -2853,8 +2952,9 @@ export class Worksheet {
    * @example
    * worksheet.setHiddenZeroes(true);
    */
-  setHiddenZeroes(enable: boolean): void {
-    return this._native.setHiddenZeroes(enable);
+  setHiddenZeroes(enable: boolean): this {
+    this._native.setHiddenZeroes(enable);
+    return this;
   }
 
   /**
@@ -2866,8 +2966,9 @@ export class Worksheet {
    * @example
    * worksheet.setSelection(0, 0, 5, 5); // Select A1:F6
    */
-  setSelection(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void {
-    return this._native.setSelection(firstRow, firstCol, lastRow, lastCol);
+  setSelection(firstRow: number, firstCol: number, lastRow: number, lastCol: number): this {
+    this._native.setSelection(firstRow, firstCol, lastRow, lastCol);
+    return this;
   }
 
   /**
@@ -2877,8 +2978,9 @@ export class Worksheet {
    * @example
    * worksheet.setTopLeftCell(10, 0); // Start view at row 11
    */
-  setTopLeftCell(row: number, col: number): void {
-    return this._native.setTopLeftCell(row, col);
+  setTopLeftCell(row: number, col: number): this {
+    this._native.setTopLeftCell(row, col);
+    return this;
   }
 
   /**
@@ -2887,8 +2989,9 @@ export class Worksheet {
    * @example
    * worksheet.protect(); // Protect all cells
    */
-  protect(): void {
-    return this._native.protect();
+  protect(): this {
+    this._native.protect();
+    return this;
   }
 
   /**
@@ -2897,8 +3000,9 @@ export class Worksheet {
    * @example
    * worksheet.protectWithPassword('secret123');
    */
-  protectWithPassword(password: string): void {
-    return this._native.protectWithPassword(password);
+  protectWithPassword(password: string): this {
+    this._native.protectWithPassword(password);
+    return this;
   }
 
   /**
@@ -2910,8 +3014,9 @@ export class Worksheet {
    *   .setInsertColumns(true);
    * worksheet.protectWithOptions(options);
    */
-  protectWithOptions(options: ProtectionOptions): void {
-    return this._native.protectWithOptions(options._native);
+  protectWithOptions(options: ProtectionOptions): this {
+    this._native.protectWithOptions(options._native);
+    return this;
   }
 
   /**
@@ -2923,8 +3028,9 @@ export class Worksheet {
    *   .setInsertRows(true);
    * worksheet.protectWithPasswordAndOptions('secret123', options);
    */
-  protectWithPasswordAndOptions(password: string, options: ProtectionOptions): void {
-    return this._native.protectWithPasswordAndOptions(password, options._native);
+  protectWithPasswordAndOptions(password: string, options: ProtectionOptions): this {
+    this._native.protectWithPasswordAndOptions(password, options._native);
+    return this;
   }
 
   /**
@@ -2938,8 +3044,9 @@ export class Worksheet {
    *   .addSegment('bold', bold);
    * worksheet.writeRichString(0, 0, richText);
    */
-  writeRichString(row: number, col: number, richText: RichText): void {
-    return this._native.writeRichString(row, col, richText._segments);
+  writeRichString(row: number, col: number, richText: RichText): this {
+    this._native.writeRichString(row, col, richText._segments);
+    return this;
   }
 
   /**
@@ -2960,8 +3067,9 @@ export class Worksheet {
     col: number,
     richText: RichText,
     cellFormat: Format,
-  ): void {
-    return this._native.writeRichStringWithFormat(row, col, richText._segments, cellFormat._native);
+  ): this {
+    this._native.writeRichStringWithFormat(row, col, richText._segments, cellFormat._native);
+    return this;
   }
 
   /**
@@ -2974,8 +3082,9 @@ export class Worksheet {
    * button.setCaption('Run Macro').setMacro('MyMacro');
    * worksheet.insertButton(0, 0, button);
    */
-  insertButton(row: number, col: number, button: Button): void {
-    return this._native.insertButton(row, col, button._native);
+  insertButton(row: number, col: number, button: Button): this {
+    this._native.insertButton(row, col, button._native);
+    return this;
   }
 
   /**
@@ -2996,8 +3105,9 @@ export class Worksheet {
     button: Button,
     xOffset: number,
     yOffset: number,
-  ): void {
-    return this._native.insertButtonWithOffset(row, col, button._native, xOffset, yOffset);
+  ): this {
+    this._native.insertButtonWithOffset(row, col, button._native, xOffset, yOffset);
+    return this;
   }
 
   /**
@@ -3010,8 +3120,9 @@ export class Worksheet {
    * shape.setText('Important: Read carefully');
    * worksheet.insertShape(0, 0, shape);
    */
-  insertShape(row: number, col: number, shape: Shape): void {
-    return this._native.insertShape(row, col, shape._native);
+  insertShape(row: number, col: number, shape: Shape): this {
+    this._native.insertShape(row, col, shape._native);
+    return this;
   }
 
   /**
@@ -3032,8 +3143,9 @@ export class Worksheet {
     shape: Shape,
     xOffset: number,
     yOffset: number,
-  ): void {
-    return this._native.insertShapeWithOffset(row, col, shape._native, xOffset, yOffset);
+  ): this {
+    this._native.insertShapeWithOffset(row, col, shape._native, xOffset, yOffset);
+    return this;
   }
 }
 

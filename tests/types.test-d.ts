@@ -29,6 +29,17 @@ expectTypeOf(format.setBold().setItalic()).toEqualTypeOf<Format>();
 // Allocator diagnostics are a [currentBytes, peakBytes] pair.
 expectTypeOf(rustMemoryStats).returns.toEqualTypeOf<[number, number]>();
 
+// Every Worksheet method returns the worksheet, as `this`: a chain keeps the
+// type it started with.
+type WorksheetMethod = {
+  [Key in keyof Worksheet]: Worksheet[Key] extends (...args: never) => unknown ? Key : never;
+}[keyof Worksheet];
+expectTypeOf<ReturnType<Worksheet[WorksheetMethod]>>().toEqualTypeOf<Worksheet>();
+expectTypeOf(worksheet.setScreenGridlines(false).write(0, 0, 'a')).toEqualTypeOf<Worksheet>();
+type LabeledWorksheet = Worksheet & { readonly label: string };
+declare const labeled: LabeledWorksheet;
+expectTypeOf(labeled.write(0, 0, 'a').setZoom(150)).toEqualTypeOf<LabeledWorksheet>();
+
 // Background saves mirror the synchronous ones.
 expectTypeOf(new Workbook().saveAsync).toEqualTypeOf<(filename: string) => Promise<void>>();
 expectTypeOf(new Workbook().saveToBufferAsync).toEqualTypeOf<() => Promise<Buffer>>();
@@ -61,12 +72,11 @@ new Note('note').setBackgroundColor('theme:4:2');
 // @ts-expect-error -- conditional formats take a named color or a hex code
 worksheet.addConditionalFormatDataBar(0, 0, 9, 0, 'theme:4:0');
 
-// New validation, note and view methods chain like their siblings.
+// New validation and note methods chain like their siblings.
 expectTypeOf(
   new DataValidation().allowTextLength('lessThanOrEqual', 40),
 ).toEqualTypeOf<DataValidation>();
 expectTypeOf(new Note('note').setFontName('Arial').setFontSize(10)).toEqualTypeOf<Note>();
-expectTypeOf(worksheet.setScreenGridlines).returns.toEqualTypeOf<void>();
 
 // Shape formatting setters chain, and the shape setters take each kind.
 const shapeFormat = new ShapeFormat()

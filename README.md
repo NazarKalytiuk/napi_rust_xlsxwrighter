@@ -262,6 +262,16 @@ workbook.save('output.xlsx');
 - `setProperties(props)` - Set document metadata
 
 ### Worksheet
+Every method returns the worksheet, so calls can be chained:
+
+```javascript
+worksheet
+  .writeRow(0, 0, ['Name', 'Age'], headerFormat)
+  .writeRow(1, 0, ['Alice', 30])
+  .setColumnWidth(0, 20)
+  .setFreezePanes(1, 0);
+```
+
 - **Writing**: `write()`, `writeRow()`, `writeRows()` (strings, numbers, booleans and `Date`s), `writeString()`, `writeNumber()`, `writeBoolean()`, `writeBlank()`
 - **DateTime**: `writeDatetime()`, `writeDatetimeFromTimestamp()`, `writeDatetimeFromYmd()`, etc. A datetime written without a number format is shown with Excel's built-in date, date-time or time format, in the viewer's locale
 - **Formulas**: `writeFormula()`, `writeArrayFormula()`, `writeDynamicFormula()`

@@ -39,13 +39,22 @@
 
 ### 1. Fluent `Worksheet`
 
-Усі 118 методів фасаду `Worksheet` повертають `void`, хоча upstream повертає `&mut Worksheet`. У 65 із 75 PARTIAL-рядків групи це частина спільного опису gap.
+Усі 118 методів фасаду `Worksheet` повертали `void`, хоча upstream повертає `&mut Worksheet`. У 65 із 75 PARTIAL-рядків групи це була частина спільного опису gap.
 
-- [ ] Повертати `this` з методів, які в upstream fluent. Зміна лише у `wrapper.ts`, нових N-API об'єктів на рядок не створює.
-- [ ] Оновити `tests/types.test-d.ts`: зараз він вимагає `void` від `setScreenGridlines`.
-- [ ] Переглянути кожен із 65 рядків: спільний gap згадує також звужені options. Де вони справді звужені, залишити PARTIAL і замінити загальний текст конкретним.
+- [x] Повертати `this` з усіх 118 методів. Зміна лише у `wrapper.ts`, нових N-API об'єктів на рядок не створює.
+- [x] Оновити `tests/types.test-d.ts`: він вимагав `void` від `setScreenGridlines`.
+- [x] Переглянути кожен із 75 рядків: 54 стали FULL, 21 лишився PARTIAL з конкретним gap.
 
-Не стануть FULL лише від цього: `write_datetime*`, `write_{string,number,boolean}_with_format` (немає типізованого методу з форматом), `write_url*` (немає tip, див. етап 5).
+Нові методи `Worksheet` треба додавати до таблиці в `tests/worksheet-chaining.test.mjs`: методи, що повертають `this`, – до `chainable`, решту (як-от `name`) – до `notChainable` і до винятків у `tests/types.test-d.ts`.
+
+Лишилися PARTIAL:
+
+- `write_{string,number,boolean}_with_format` (немає типізованого методу з форматом), `write_datetime*` (немає `ExcelDateTime`), `write_url*` (немає tip, див. етап 5).
+- `write`, `write_with_format`, `write_row*`: не приймають `Formula` і `Url`.
+- `write_rich_string*`: порожні сегменти пропускаються, а upstream повертає помилку.
+- `insert_*_with_offset` (4): від'ємний зсув не відхиляється, а перетворюється на величезний. Потрібна перевірка в Rust.
+- `set_default_note_author`: binding рахує символи, а upstream – одиниці UTF-16, тож частина задовгих імен мовчки ігнорується. Потрібна зміна в Rust.
+- `set_tab_color`: колір вкладки не можна скинути (`Color::Default`).
 
 ### 2. Прості методи `Worksheet`
 
