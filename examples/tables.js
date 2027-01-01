@@ -2,7 +2,7 @@
  * Tables example - demonstrates Excel tables with styles, totals, and formulas
  */
 
-const { Workbook, Table, TableColumn } = require('@nazarkalytiuk/rusc-xlsx');
+const { Workbook, Format, Table, TableColumn } = require('@nazarkalytiuk/rusc-xlsx');
 
 const workbook = new Workbook();
 
@@ -70,6 +70,7 @@ ws2.setColumnWidth(1, 10);
 ws2.setColumnWidth(2, 10);
 ws2.setColumnWidth(3, 12);
 
+const money = new Format().setNumFormat('#,##0.00');
 const totalsTable = new Table();
 totalsTable.setName('ProductSales');
 totalsTable.setStyle(25); // Medium style 4
@@ -77,8 +78,12 @@ totalsTable.setTotalRow(true);
 totalsTable.setColumns([
   new TableColumn().setHeader('Product').setTotalLabel('Total'),
   new TableColumn().setHeader('Quantity').setTotalFunction('sum'),
-  new TableColumn().setHeader('Price').setTotalFunction('average'),
-  new TableColumn().setHeader('Total').setFormula('[@Quantity]*[@Price]').setTotalFunction('sum'),
+  new TableColumn().setHeader('Price').setTotalFunction('average').setFormat(money),
+  new TableColumn()
+    .setHeader('Total')
+    .setFormula('[@Quantity]*[@Price]')
+    .setTotalFunction('sum')
+    .setFormat(money),
 ]);
 
 ws2.addTable(0, 0, 6, 3, totalsTable);

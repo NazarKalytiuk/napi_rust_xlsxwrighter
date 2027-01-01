@@ -6,8 +6,8 @@
 
 ## Помилки (`error`)
 
-- [ ] **MISSING / added** `rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant -->
-- [ ] **MISSING / added** `rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant::0#field` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant::0#field -->
+- [ ] **PARTIAL / added** `rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant -->
+- [ ] **PARTIAL / added** `rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant::0#field` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::CustomUiError#variant::0#field -->
 - [ ] **PARTIAL / added** `rust_xlsxwriter::error::XlsxError#enum::PivotTableError#variant` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::PivotTableError#variant -->
 - [ ] **PARTIAL / added** `rust_xlsxwriter::error::XlsxError#enum::PivotTableError#variant::0#field` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::error::XlsxError#enum::PivotTableError#variant::0#field -->
 
@@ -140,7 +140,7 @@
 
 ## Workbook (`workbook`)
 
-- [ ] **MISSING / added** `rust_xlsxwriter::workbook::Workbook#struct::add_custom_ui#function` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::add_custom_ui#function -->
+- [x] **FULL / added** `rust_xlsxwriter::workbook::Workbook#struct::add_custom_ui#function` — Added upstream in `0.104.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::add_custom_ui#function -->
 
 ## Worksheet (`worksheet`)
 

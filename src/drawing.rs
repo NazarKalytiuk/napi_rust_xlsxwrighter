@@ -176,3 +176,20 @@ pub fn check_font_size(name: &str, size: f64) -> Result<f64> {
         "{name} must be between 1 and 4000 points, got {size}"
     )))
 }
+
+/// Parses a pitch and family: one of the values that DrawingML lists.
+pub fn parse_pitch_family(name: &str, family: f64) -> Result<u8> {
+    let family = whole_number(name, family, 0.0, 255.0)? as u8;
+    if family % 16 > 2 || family / 16 > 5 {
+        return Err(invalid_arg(format!(
+            "{name} must be a pitch from 0 to 2 plus 16 times a family from 0 to 5, got {family}"
+        )));
+    }
+    Ok(family)
+}
+
+/// Parses a character set. DrawingML stores those above 127 as negative numbers,
+/// but `rust_xlsxwriter` would write them unchanged.
+pub fn parse_character_set(name: &str, character_set: f64) -> Result<u8> {
+    Ok(whole_number(name, character_set, 0.0, 127.0)? as u8)
+}

@@ -32,6 +32,20 @@ impl RuscNote {
         Ok(())
     }
 
+    /// Start the text of the note with the author name, or not (on by default)
+    #[napi]
+    pub fn add_author_prefix(&mut self, enable: bool) -> Result<()> {
+        self.note = self.note.clone().add_author_prefix(enable);
+        Ok(())
+    }
+
+    /// Replace the text of the note
+    #[napi]
+    pub fn reset_text(&mut self, text: String) -> Result<()> {
+        self.note.reset_text(text);
+        Ok(())
+    }
+
     /// Set the width of the note in pixels
     #[napi]
     pub fn set_width(&mut self, width: u32) -> Result<()> {

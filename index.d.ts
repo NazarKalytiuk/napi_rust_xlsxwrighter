@@ -1126,6 +1126,17 @@ export declare class RuscDocProperties {
   setKeywords(keywords: string): this
   /** Set the document hyperlink base */
   setHyperlinkBase(base: string): this
+  /**
+   * Set the creation time of the document, instead of the time of the save:
+   * a `Date`, a Unix timestamp in seconds, an ISO 8601 string or an object
+   * with the parts, in UTC
+   */
+  setCreationDatetime(datetime: Date | number | string | RuscDatetimeParts): this
+  /**
+   * Set a custom property, or replace the one with the same name. Upper and
+   * lower case are the same in names.
+   */
+  setCustomProperty(name: string, value: string | number | boolean | Date): this
 }
 
 /**
@@ -1153,8 +1164,12 @@ export declare class RuscFormat {
   constructor()
   /** Set bold text */
   setBold(): void
+  /** Turn bold text off */
+  unsetBold(): void
   /** Set italic text */
   setItalic(): void
+  /** Turn italic text off */
+  unsetItalic(): void
   /** Set font size */
   setFontSize(size: number): void
   /** Set font color */
@@ -1169,26 +1184,38 @@ export declare class RuscFormat {
   setBorder(border: string): void
   /** Set number format */
   setNumFormat(numFormat: string): void
+  /** Set one of Excel's built-in number formats by its index */
+  setNumFormatIndex(index: number): void
   /** Set font name (e.g., 'Arial', 'Calibri', 'Times New Roman') */
   setFontName(fontName: string): void
   /** Set whether the font uses a body, headings, or custom font scheme. */
   setFontScheme(scheme: string): void
+  /** Set the font family number (0-14) */
+  setFontFamily(family: number): void
+  /** Set the font character set (0-255) */
+  setFontCharset(charset: number): void
   /** Set text underline style */
   setUnderline(underline: string): void
   /** Set strikethrough text */
   setStrikethrough(): void
+  /** Turn strikethrough text off */
+  unsetStrikethrough(): void
   /** Set foreground color (for patterns) */
   setForegroundColor(color: string): void
   /** Set fill pattern */
   setPattern(pattern: string): void
   /** Enable text wrapping in the cell */
   setTextWrap(): void
+  /** Turn text wrapping off */
+  unsetTextWrap(): void
   /** Set text indentation level (0-15) */
   setIndent(indent: number): void
   /** Set text rotation in degrees (-90 to 90, or 270 for vertical text) */
   setRotation(rotation: number): void
   /** Shrink text to fit cell */
   setShrink(): void
+  /** Turn shrinking of text off */
+  unsetShrink(): void
   /** Set top border style */
   setBorderTop(border: string): void
   /** Set bottom border style */
@@ -1213,6 +1240,8 @@ export declare class RuscFormat {
   setLocked(): void
   /** Hide formulas in cell (for use with worksheet protection) */
   setHidden(): void
+  /** Show formulas in cell again */
+  unsetHidden(): void
   /** Set font script (superscript or subscript) */
   setFontScript(script: string): void
   /** Set diagonal border style */
@@ -1225,6 +1254,21 @@ export declare class RuscFormat {
   setReadingDirection(direction: number): void
   /** Set quote prefix (force string interpretation with leading apostrophe) */
   setQuotePrefix(): void
+  /** Turn the quote prefix off */
+  unsetQuotePrefix(): void
+  /** Show the boolean value of the cell as a checkbox */
+  setCheckbox(): void
+  /** Show the boolean value of the cell as text */
+  unsetCheckbox(): void
+  /** Use the "Hyperlink" cell style, with its color and underline */
+  setHyperlink(): void
+  /** Stop using the "Hyperlink" cell style and its color, but keep the underline */
+  unsetHyperlinkStyle(): void
+  /**
+   * Create a format with the properties of this one and, where it has none,
+   * those of `other`
+   */
+  merge(other: RuscFormat): RuscFormat
 }
 
 /**
@@ -1286,6 +1330,10 @@ export declare class RuscNote {
   constructor(text: string)
   /** Set the author name for the note */
   setAuthor(name: string): void
+  /** Start the text of the note with the author name, or not (on by default) */
+  addAuthorPrefix(enable: boolean): void
+  /** Replace the text of the note */
+  resetText(text: string): void
   /** Set the width of the note in pixels */
   setWidth(width: number): void
   /** Set the height of the note in pixels */
@@ -1417,6 +1465,10 @@ export declare class RuscShape {
   static textbox(): RuscShape
   /** Set the text content of the textbox */
   setText(text: string): this
+  /** Show the text of a cell, such as `=Sheet1!$A$1`, in the textbox */
+  setTextLink(cell: string): this
+  /** Add a link to the shape, with an optional tip but without a text */
+  setUrl(url: string | RuscUrlData): this
   /** Set the width in pixels */
   setWidth(width: number): this
   /** Set the height in pixels */
@@ -1449,6 +1501,8 @@ export declare class RuscShapeFont {
   setSize(size: number): this
   /** Make the text bold */
   setBold(): this
+  /** Make the text not bold */
+  unsetBold(): this
   /** Make the text italic */
   setItalic(): this
   /** Underline the text with a single line */
@@ -1457,6 +1511,13 @@ export declare class RuscShapeFont {
   setStrikethrough(): this
   /** Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
   setColor(color: string): this
+  /**
+   * Set the pitch and family of the font, for programs that don't have it:
+   * the pitch (0 to 2) plus the family (0 to 5) times 16
+   */
+  setPitchFamily(family: number): this
+  /** Set the character set of the font, from 0 to 127 */
+  setCharacterSet(characterSet: number): this
 }
 
 /** The fill and line of a shape. */
@@ -1467,12 +1528,38 @@ export declare class RuscShapeFormat {
   setSolidFill(fill: RuscShapeSolidFill): this
   /** Fill the shape with a pattern. The format keeps a copy. */
   setPatternFill(fill: RuscShapePatternFill): this
+  /** Fill the shape with a gradient. The format keeps a copy. */
+  setGradientFill(fill: RuscShapeGradientFill): this
   /** Give the shape no fill, so the cells behind it show through */
   setNoFill(): this
   /** Set the border line of the shape. The format keeps a copy. */
   setLine(line: RuscShapeLine): this
   /** Give the shape no border line */
   setNoLine(): this
+}
+
+/** A gradient fill of a shape. */
+export declare class RuscShapeGradientFill {
+  /** Create a linear gradient fill at 90 degrees, from top to bottom */
+  constructor()
+  /**
+   * Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+   * 'path'
+   */
+  setType(gradientType: string): this
+  /** Set the 2 to 10 colors of the gradient. The fill keeps a copy. */
+  setGradientStops(stops: Array<RuscShapeGradientStop>): this
+  /** Set the angle of a linear gradient in degrees, from 0 to 359 */
+  setAngle(angle: number): this
+}
+
+/** A color at one position of a shape gradient. */
+export declare class RuscShapeGradientStop {
+  /**
+   * Create a gradient stop from a color (a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+   */
+  constructor(color: string, position: number)
 }
 
 /** The border line of a shape. */
@@ -1542,6 +1629,23 @@ export declare class RuscSparkline {
    * for a range on the worksheet the sparkline is added to
    */
   setRange(range: string): this
+  /** Set the data range to a range of the worksheet `sheet_name` */
+  setRangeCells(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Set the range with the dates of the values, one row or one column, in
+   * the forms that the data range has
+   */
+  setDateRange(range: string): this
+  /**
+   * Set the range with the dates of the values to a range of the worksheet
+   * `sheet_name`, one row or one column
+   */
+  setDateRangeCells(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Let each sparkline of a group show a column of the data range instead of
+   * a row
+   */
+  setColumnOrder(enable: boolean): this
   /** Set the type of sparkline: 'line', 'column', or 'winLose' */
   setType(sparklineType: string): this
   /** Show markers for the highest point */
@@ -1597,6 +1701,8 @@ export declare class RuscTable {
   static new(): RuscTable
   /** Set whether the table has a header row */
   setHeaderRow(show: boolean): this
+  /** Set whether the header row has an autofilter (on by default) */
+  setAutofilter(enable: boolean): this
   /** Set whether the table has a total row */
   setTotalRow(show: boolean): this
   /** Set whether the table has banded rows */
@@ -1627,12 +1733,16 @@ export declare class RuscTableColumn {
   static new(): RuscTableColumn
   /** Set the header name for the column */
   setHeader(header: string): this
-  /** Set the total function for the column */
-  setTotalFunction(func: string): this
+  /** Set the total function for the column: a function name or a formula */
+  setTotalFunction(func: string | RuscFormulaData): this
   /** Set a custom total label for the column */
   setTotalLabel(label: string): this
   /** Set a custom formula for the column */
-  setFormula(formula: string): this
+  setFormula(formula: string | RuscFormulaData): this
+  /** Set the format of the cells of the column. The column keeps a copy. */
+  setFormat(format: RuscFormat): this
+  /** Set the format of the header of the column. The column keeps a copy. */
+  setHeaderFormat(format: RuscFormat): this
 }
 
 /** Workbook wrapper for Excel file creation */
@@ -1645,6 +1755,21 @@ export declare class RuscWorkbook {
   addWorksheetWithConstantMemory(name?: string | undefined | null): RuscWorksheet
   /** Add a new worksheet with low memory mode to the workbook */
   addWorksheetWithLowMemory(name?: string | undefined | null): RuscWorksheet
+  /**
+   * Add a new chartsheet to the workbook: a sheet that only has a chart,
+   * which `insertChart()` sets
+   */
+  addChartsheet(name?: string | undefined | null): RuscWorksheet
+  /** The worksheets and chartsheets, in the order of their tabs */
+  worksheets(): Array<RuscWorksheet>
+  /** Get a worksheet by its position, from 0 */
+  worksheetFromIndex(index: number): RuscWorksheet
+  /** Get a worksheet by its name */
+  worksheetFromName(name: string): RuscWorksheet
+  /** Get a chartsheet by its position among all sheets, from 0 */
+  chartsheetFromIndex(index: number): RuscWorksheet
+  /** Get a chartsheet by its name */
+  chartsheetFromName(name: string): RuscWorksheet
   /** Set a custom temporary directory for constant memory mode */
   setTempdir(dir: string): void
   /**
@@ -1713,6 +1838,25 @@ export declare class RuscWorkbook {
    */
   addVbaProject(path: string): void
   /**
+   * Add a signed VBA project to the workbook
+   *
+   * # Arguments
+   *
+   * * `project` - Path to the vbaProject.bin file
+   * * `signature` - Path to the vbaProjectSignature.bin file
+   */
+  addVbaProjectWithSignature(project: string, signature: string): void
+  /** Set the name that VBA macros use for the workbook */
+  setVbaName(name: string): void
+  /**
+   * Add a file that customizes the ribbon
+   *
+   * # Arguments
+   *
+   * * `path` - Path to the custom UI XML file
+   */
+  addCustomUi(path: string): void
+  /**
    * Set document properties (metadata) for the workbook
    *
    * # Arguments
@@ -1722,8 +1866,15 @@ export declare class RuscWorkbook {
   setProperties(properties: RuscDocProperties): void
 }
 
-/** Worksheet wrapper for Excel sheet manipulation */
+/**
+ * Worksheet wrapper for Excel sheet manipulation. It is also the one of a
+ * chartsheet, which has only a part of the methods in the public API.
+ */
 export declare class RuscWorksheet {
+  /** The position of the sheet in the workbook, from 0 */
+  index(): number
+  /** Whether the sheet is a chartsheet */
+  isChartsheet(): boolean
   /**
    * Write a value to a cell (auto-detects type). `null` or `undefined`
    * writes nothing, or a blank cell with the format when one is given. A
@@ -2062,7 +2213,7 @@ export declare class RuscWorksheet {
   setHeaderFooterScaleWithDoc(enable: boolean): void
   /** Align header and footer with page margins */
   setHeaderFooterAlignWithPage(enable: boolean): void
-  /** Set the worksheet tab color */
+  /** Set the worksheet tab color; `default` removes it */
   setTabColor(color: string): void
   /** Hide or show the worksheet */
   setHidden(enable: boolean): void
@@ -2084,6 +2235,8 @@ export declare class RuscWorksheet {
   setViewPageBreakPreview(): void
   /** Set the worksheet zoom level (10-400) */
   setZoom(zoom: number): void
+  /** Let Excel fit the chart of a chartsheet to the window */
+  setZoomToFit(enable: boolean): void
   /**
    * Hide zero values in worksheet cells, the equivalent of turning off the
    * Excel option "Show a zero in cells that have zero value"

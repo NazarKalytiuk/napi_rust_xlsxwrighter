@@ -54,6 +54,8 @@ import {
   RuscShape,
   RuscShapeFont,
   RuscShapeFormat,
+  RuscShapeGradientFill,
+  RuscShapeGradientStop,
   RuscShapeLine,
   RuscShapePatternFill,
   RuscShapeSolidFill,
@@ -134,8 +136,17 @@ export type ThemeColor = `theme:${number}:${number}`;
  */
 export type Color = RgbColor | ThemeColor;
 
-/** Horizontal alignment options */
+/**
+ * A color in a cell format: a {@link Color}, or
+ * - `default`: no color of its own, which undoes an earlier color
+ * - `automatic`: Excel's "Automatic" color, which for text and borders is the system's text
+ *   color, and for fills is the same as `default`
+ */
+export type CellColor = Color | 'default' | 'automatic';
+
+/** Horizontal alignment options; `general`, the default, depends on the type of the value */
 export type HorizontalAlign =
+  | 'general'
   | 'left'
   | 'center'
   | 'right'
@@ -144,11 +155,12 @@ export type HorizontalAlign =
   | 'centerAcross'
   | 'distributed';
 
-/** Vertical alignment options */
-export type VerticalAlign = 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
+/** Vertical alignment options; `general`, the default, is the bottom of the cell */
+export type VerticalAlign = 'general' | 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
 
-/** Border style options */
+/** Border style options; `none`, the default, is no border */
 export type BorderStyle =
+  | 'none'
   | 'thin'
   | 'medium'
   | 'thick'
@@ -163,11 +175,12 @@ export type BorderStyle =
   | 'mediumDashDotDot'
   | 'hair';
 
-/** Underline style options */
-export type UnderlineStyle = 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';
+/** Underline style options; `none`, the default, is no underline */
+export type UnderlineStyle = 'none' | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';
 
-/** Fill pattern options */
+/** Fill pattern options; `none`, the default, is no pattern */
 export type FillPattern =
+  | 'none'
   | 'solid'
   | 'mediumGray'
   | 'darkGray'
@@ -264,7 +277,7 @@ export type IgnoreErrorType =
   | 'twoDigitTextYear';
 
 /**
- * How an image, chart, shape or button changes with the cells under it: it moves and sizes
+ * How an image, chart, shape, button or note changes with the cells under it: it moves and sizes
  * with them, only moves, or does neither. `moveAndSizeAfter` is like `moveAndSize`, but an
  * object on hidden rows or columns gets its size only when they are shown.
  */
@@ -301,9 +314,19 @@ export class Format {
     this._native.setBold();
     return this;
   }
+  /** Turn bold text off */
+  unsetBold(): this {
+    this._native.unsetBold();
+    return this;
+  }
   /** Set italic text */
   setItalic(): this {
     this._native.setItalic();
+    return this;
+  }
+  /** Turn italic text off */
+  unsetItalic(): this {
+    this._native.unsetItalic();
     return this;
   }
   /** Set font size in points */
@@ -321,8 +344,30 @@ export class Format {
     this._native.setFontScheme(scheme);
     return this;
   }
+  /**
+   * Set the font family, a number from 0 to 14 that tells Excel which kind of font to use if the
+   * font isn't installed: 1 is Roman (with serifs), 2 is Swiss (without serifs, the default),
+   * 3 is Modern (monospaced), 4 is Script and 5 is Decorative. Rarely needed.
+   * @example
+   * format.setFontName('Consolas').setFontFamily(3);
+   */
+  setFontFamily(family: number): this {
+    this._native.setFontFamily(family);
+    return this;
+  }
+  /**
+   * Set the character set of the font, a Windows charset number from 0 to 255, such as 128 for
+   * Japanese, 204 for Cyrillic or 238 for Central European. Rarely needed: for old fonts that
+   * aren't Unicode fonts.
+   * @example
+   * format.setFontName('Arial Cyr').setFontCharset(204);
+   */
+  setFontCharset(charset: number): this {
+    this._native.setFontCharset(charset);
+    return this;
+  }
   /** Set font color using named color or hex code */
-  setFontColor(color: Color): this {
+  setFontColor(color: CellColor): this {
     this._native.setFontColor(color);
     return this;
   }
@@ -336,15 +381,20 @@ export class Format {
     this._native.setStrikethrough();
     return this;
   }
+  /** Turn strikethrough text off */
+  unsetStrikethrough(): this {
+    this._native.unsetStrikethrough();
+    return this;
+  }
 
   // Fill and background methods
   /** Set background color using named color or hex code */
-  setBackgroundColor(color: Color): this {
+  setBackgroundColor(color: CellColor): this {
     this._native.setBackgroundColor(color);
     return this;
   }
   /** Set foreground color (for patterns) using named color or hex code */
-  setForegroundColor(color: Color): this {
+  setForegroundColor(color: CellColor): this {
     this._native.setForegroundColor(color);
     return this;
   }
@@ -370,6 +420,11 @@ export class Format {
     this._native.setTextWrap();
     return this;
   }
+  /** Turn text wrapping off */
+  unsetTextWrap(): this {
+    this._native.unsetTextWrap();
+    return this;
+  }
   /** Set text indentation level (0-15) */
   setIndent(indent: number): this {
     this._native.setIndent(indent);
@@ -383,6 +438,11 @@ export class Format {
   /** Shrink text to fit cell */
   setShrink(): this {
     this._native.setShrink();
+    return this;
+  }
+  /** Turn shrinking of text off */
+  unsetShrink(): this {
+    this._native.unsetShrink();
     return this;
   }
 
@@ -413,27 +473,27 @@ export class Format {
     return this;
   }
   /** Set color for all borders */
-  setBorderColor(color: Color): this {
+  setBorderColor(color: CellColor): this {
     this._native.setBorderColor(color);
     return this;
   }
   /** Set top border color */
-  setBorderTopColor(color: Color): this {
+  setBorderTopColor(color: CellColor): this {
     this._native.setBorderTopColor(color);
     return this;
   }
   /** Set bottom border color */
-  setBorderBottomColor(color: Color): this {
+  setBorderBottomColor(color: CellColor): this {
     this._native.setBorderBottomColor(color);
     return this;
   }
   /** Set left border color */
-  setBorderLeftColor(color: Color): this {
+  setBorderLeftColor(color: CellColor): this {
     this._native.setBorderLeftColor(color);
     return this;
   }
   /** Set right border color */
-  setBorderRightColor(color: Color): this {
+  setBorderRightColor(color: CellColor): this {
     this._native.setBorderRightColor(color);
     return this;
   }
@@ -449,6 +509,19 @@ export class Format {
    */
   setNumFormat(format: string): this {
     this._native.setNumFormat(format);
+    return this;
+  }
+  /**
+   * Set one of Excel's built-in number formats by its index, from 0 to 22 or from 37 to 49.
+   * Excel shows some of them, such as the dates, as the regional settings of the computer say.
+   * This and {@link Format.setNumFormat} set the same property, so the last call counts.
+   * @example
+   * format.setNumFormatIndex(2);  // 0.00
+   * format.setNumFormatIndex(14); // A short date, such as 1/25/2026 or 25.01.2026
+   * format.setNumFormatIndex(0);  // General
+   */
+  setNumFormatIndex(index: number): this {
+    this._native.setNumFormatIndex(index);
     return this;
   }
 
@@ -468,15 +541,20 @@ export class Format {
     this._native.setHidden();
     return this;
   }
+  /** Show formulas in cell again */
+  unsetHidden(): this {
+    this._native.unsetHidden();
+    return this;
+  }
 
   /**
    * Set font script (superscript or subscript)
-   * @param script - 'superscript' for X² or 'subscript' for H₂O
+   * @param script - 'superscript' for X², 'subscript' for H₂O or 'none' for normal text
    * @example
    * format.setFontScript('superscript'); // X²
    * format.setFontScript('subscript');   // H₂O
    */
-  setFontScript(script: 'superscript' | 'subscript'): this {
+  setFontScript(script: 'superscript' | 'subscript' | 'none'): this {
     this._native.setFontScript(script);
     return this;
   }
@@ -496,20 +574,21 @@ export class Format {
    * Set diagonal border color
    * @param color - Color for diagonal border
    */
-  setBorderDiagonalColor(color: Color): this {
+  setBorderDiagonalColor(color: CellColor): this {
     this._native.setBorderDiagonalColor(color);
     return this;
   }
 
   /**
    * Set diagonal border type
-   * @param type - 'up' for / border, 'down' for \ border, 'both' for X
+   * @param type - 'up' for / border, 'down' for \ border, 'both' for X, 'none' for no
+   *   diagonal border
    * @example
    * format.setBorderDiagonalType('up');   // /
    * format.setBorderDiagonalType('down'); // \
    * format.setBorderDiagonalType('both'); // X
    */
-  setBorderDiagonalType(type: 'up' | 'down' | 'both'): this {
+  setBorderDiagonalType(type: 'up' | 'down' | 'both' | 'none'): this {
     this._native.setBorderDiagonalType(type);
     return this;
   }
@@ -534,6 +613,74 @@ export class Format {
   setQuotePrefix(): this {
     this._native.setQuotePrefix();
     return this;
+  }
+  /** Turn the leading apostrophe off */
+  unsetQuotePrefix(): this {
+    this._native.unsetQuotePrefix();
+    return this;
+  }
+
+  /**
+   * Show the boolean value of the cell as a checkbox. {@link Worksheet.insertCheckbox} writes
+   * the value and the format in one call.
+   *
+   * Excel versions without checkboxes show `TRUE` or `FALSE`.
+   * @example
+   * const done = new Format().setCheckbox().setAlign('center');
+   * worksheet.write(1, 0, true, done);
+   */
+  setCheckbox(): this {
+    this._native.setCheckbox();
+    return this;
+  }
+  /** Show the boolean value of the cell as text again */
+  unsetCheckbox(): this {
+    this._native.unsetCheckbox();
+    return this;
+  }
+
+  /**
+   * Use Excel's "Hyperlink" cell style, which links have by default: underlined, in the theme's
+   * link color. Call it first to change the color or the underline.
+   * @example
+   * const link = new Format().setHyperlink().setBold();
+   * worksheet.writeUrl(0, 0, 'https://example.com', link);
+   */
+  setHyperlink(): this {
+    this._native.setHyperlink();
+    return this;
+  }
+
+  /**
+   * Stop using the "Hyperlink" cell style and its link color. A color set after
+   * {@link setHyperlink} and the underline stay; `setUnderline('none')` removes the underline.
+   */
+  unsetHyperlinkStyle(): this {
+    this._native.unsetHyperlinkStyle();
+    return this;
+  }
+
+  /**
+   * Create a format that has the properties of this format and, where this one doesn't set a
+   * property, those of `other`.
+   *
+   * - A property with Excel's default value, such as the alignment `'general'` or the font size
+   *   11, counts as not set.
+   * - What only can be on or off, such as bold text, is on if it is on in one of the formats. A
+   *   cell is unlocked if one of them unlocks it.
+   * - The "Hyperlink" cell style of `other` and its link color are left out, but not its
+   *   underline.
+   *
+   * Both formats stay as they are, and later changes to them don't change the new one.
+   * @example
+   * const money = new Format().setNumFormat('#,##0.00').setFontColor('green');
+   * const total = new Format().setBold().setFontColor('red');
+   * worksheet.write(0, 0, 1234.5, total.merge(money)); // Bold, red, 1,234.50
+   */
+  merge(other: Format): Format {
+    const merged = new Format();
+    merged._native = this._native.merge(other._native);
+    return merged;
   }
 }
 
@@ -568,6 +715,30 @@ export class Note {
    */
   setAuthor(name: string): this {
     this._native.setAuthor(name);
+    return this;
+  }
+
+  /**
+   * Start the text of the note with the author name in bold, as Excel does
+   * @param enable - On by default
+   * @example
+   * new Note('Checked').setAuthor('Ann').addAuthorPrefix(false); // Shows only "Checked"
+   */
+  addAuthorPrefix(enable: boolean): this {
+    this._native.addAuthorPrefix(enable);
+    return this;
+  }
+
+  /**
+   * Replace the text, to use one note for several cells. The notes already inserted keep theirs.
+   * @param text - New text content
+   * @example
+   * const note = new Note('First').setWidth(200);
+   * worksheet.insertNote(0, 0, note);
+   * worksheet.insertNote(1, 0, note.resetText('Second'));
+   */
+  resetText(text: string): this {
+    this._native.resetText(text);
     return this;
   }
 
@@ -679,7 +850,7 @@ function formulaText(formula: Formula | string): string {
 
 /**
  * Link with a display text and a tip, for {@link Worksheet.writeUrl},
- * {@link Worksheet.writeUrlWithText} and {@link Image.setUrl}
+ * {@link Worksheet.writeUrlWithText}, {@link Image.setUrl} and {@link Shape.setUrl}
  *
  * The link is checked when it is written. It can be a web address (`https://`, `ftp://`,
  * `mailto:`), a cell in the workbook (`internal:Sheet2!A1`) or a file
@@ -2260,6 +2431,9 @@ export class ProtectionOptions {
 
   /**
    * Allow or prevent editing objects like images (default: false)
+   *
+   * In a chartsheet it is the other way round, as in Excel's dialog there: true protects the
+   * objects, such as text boxes on the chart.
    * @param allow - true to allow, false to prevent
    */
   setEditObjects(allow: boolean): this {
@@ -2268,11 +2442,12 @@ export class ProtectionOptions {
   }
 
   /**
-   * Allow or prevent editing contents in chartsheets (default: true)
-   * @param allow - true to allow, false to prevent
+   * Protect the contents of a chartsheet, which are the chart and its data (default: true).
+   * Worksheets ignore it.
+   * @param protect - true to protect the contents, false to allow changes
    */
-  setContents(allow: boolean): this {
-    this._native.setContents(allow);
+  setContents(protect: boolean): this {
+    this._native.setContents(protect);
     return this;
   }
 }
@@ -2503,6 +2678,353 @@ export interface UnprotectRangeOptions {
   password?: string;
 }
 
+/** What a {@link Worksheet} and a {@link Chartsheet} have in common. */
+abstract class Sheet {
+  /** Internal native binding */
+  _native: RuscWorksheet;
+
+  /** @internal */
+  constructor(nativeWorksheet: RuscWorksheet) {
+    this._native = nativeWorksheet;
+  }
+
+  /**
+   * Get the worksheet name
+   * @returns The name set with `addWorksheet()` or {@link setName}, or
+   *   the default name, such as `Sheet1`
+   * @example
+   * workbook.addWorksheet().name(); // 'Sheet1'
+   */
+  name(): string {
+    return this._native.name();
+  }
+
+  /**
+   * Set the worksheet name
+   * @param name - Worksheet name
+   */
+  setName(name: string): this {
+    this._native.setName(name);
+    return this;
+  }
+
+  /**
+   * Set the worksheet tab color
+   * @param color - Color name, hex code or theme color, or `'default'` for no color
+   * @example
+   * worksheet.setTabColor('red');
+   * worksheet.setTabColor('#FF0000');
+   */
+  setTabColor(color: Color | 'default'): this {
+    this._native.setTabColor(color);
+    return this;
+  }
+
+  /**
+   * Hide or show the worksheet
+   *
+   * A hidden worksheet can't be active or selected. The first worksheet is the
+   * active one by default and is shown when the workbook is saved, so to hide it,
+   * make another one active with {@link setActive}.
+   * @param enable - True to hide worksheet, false to show
+   * @example
+   * worksheet.setHidden(true); // Hide worksheet
+   */
+  setHidden(enable: boolean): this {
+    this._native.setHidden(enable);
+    return this;
+  }
+
+  /**
+   * Hide the worksheet so that users can't unhide it in Excel, only VBA code can, or
+   * show it. What {@link setHidden} says about the first worksheet applies
+   * here too.
+   * @param enable - True to hide worksheet, false to show
+   * @example
+   * worksheet.setVeryHidden(true);
+   */
+  setVeryHidden(enable: boolean): this {
+    this._native.setVeryHidden(enable);
+    return this;
+  }
+
+  /**
+   * Make this the worksheet that is shown when the workbook is opened; by default it
+   * is the first one. This also selects the worksheet and shows it if it is hidden.
+   *
+   * Activate one worksheet only: others that were activated stay selected, even after
+   * `setActive(false)`, until {@link setSelected} deselects them. Saving
+   * a workbook without an active worksheet activates the first one.
+   * @param enable - True to make the worksheet active, false to undo it
+   * @example
+   * workbook.addWorksheet('Summary').setActive(true);
+   */
+  setActive(enable: boolean): this {
+    this._native.setActive(enable);
+    return this;
+  }
+
+  /**
+   * Select the worksheet tab. Selected worksheets are grouped with the active one, and
+   * in Excel an edit or a print applies to the whole group. This also shows the
+   * worksheet if it is hidden. The active worksheet is always selected.
+   * @param enable - True to select the worksheet, false to deselect it
+   * @example
+   * worksheet.setSelected(true);
+   */
+  setSelected(enable: boolean): this {
+    this._native.setSelected(enable);
+    return this;
+  }
+
+  /**
+   * Make this the leftmost worksheet tab that is visible in the tab bar when the
+   * workbook is opened, for workbooks with more tabs than fit. This also shows the
+   * worksheet if it is hidden. The last worksheet set this way counts. Once the
+   * workbook is saved, only another worksheet can replace it.
+   * @param enable - True to make it the first visible tab, false to undo it
+   * @example
+   * worksheet.setFirstTab(true);
+   */
+  setFirstTab(enable: boolean): this {
+    this._native.setFirstTab(enable);
+    return this;
+  }
+
+  /**
+   * Set the worksheet zoom level
+   * @param zoom - Zoom percentage (10-400)
+   * @example
+   * worksheet.setZoom(150); // 150% zoom
+   */
+  setZoom(zoom: number): this {
+    this._native.setZoom(zoom);
+    return this;
+  }
+
+  /**
+   * Set paper size for printing
+   * @param paperSize - Paper size code (1=Letter, 5=Legal, 9=A4, 11=A5, etc.)
+   */
+  setPaperSize(paperSize: number): this {
+    this._native.setPaperSize(paperSize);
+    return this;
+  }
+
+  /**
+   * Set page orientation to portrait
+   */
+  setPortrait(): this {
+    this._native.setPortrait();
+    return this;
+  }
+
+  /**
+   * Set page orientation to landscape
+   */
+  setLandscape(): this {
+    this._native.setLandscape();
+    return this;
+  }
+
+  /**
+   * Set page margins for printing (in inches)
+   * @param left - Left margin
+   * @param right - Right margin
+   * @param top - Top margin
+   * @param bottom - Bottom margin
+   * @param header - Header margin
+   * @param footer - Footer margin
+   */
+  setMargins(
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    header: number,
+    footer: number,
+  ): this {
+    this._native.setMargins(left, right, top, bottom, header, footer);
+    return this;
+  }
+
+  /**
+   * Set header text for printing
+   * @param header - Header text (use &L, &C, &R for left/center/right, &P for page number, &D for
+   *   date, &[Picture] for the place of {@link setHeaderImage})
+   * @throws If a section with an image has no `&[Picture]` in the new text
+   * @example
+   * worksheet.setHeader('&CReport Title'); // Centered header
+   * worksheet.setHeader('&LCompany&CTitle&RPage &P'); // Left, center, and right
+   */
+  setHeader(header: string): this {
+    this._native.setHeader(header);
+    return this;
+  }
+
+  /**
+   * Set footer text for printing
+   * @param footer - Footer text (use &L, &C, &R for left/center/right, &P for page number, &D for
+   *   date, &[Picture] for the place of {@link setFooterImage})
+   * @throws If a section with an image has no `&[Picture]` in the new text
+   * @example
+   * worksheet.setFooter('&CPage &P of &N'); // Centered page number
+   * worksheet.setFooter('&L&D&RPage &P'); // Date left, page right
+   */
+  setFooter(footer: string): this {
+    this._native.setFooter(footer);
+    return this;
+  }
+
+  /**
+   * Set an image in a section of the printed header. First call {@link setHeader} with a
+   * text that has the placeholder `&[Picture]` (or `&G`) in that section. A later
+   * {@link setHeader} must keep the placeholder.
+   *
+   * Each section has one image: a second call replaces it. The image keeps the size and
+   * scale it was given; its alt text, link and object movement are not used. Make
+   * room for a tall image with the top margin of {@link setMargins}.
+   * @param image - Image instance
+   * @param position - 'left', 'center' or 'right'
+   * @throws If the header has no placeholder in the section
+   * @example
+   * worksheet
+   *   .setHeader('&L&[Picture]&CMonthly report')
+   *   .setHeaderImage(new Image('logo.png').setScaleToSize(120, 40), 'left');
+   */
+  setHeaderImage(image: Image, position: HeaderImagePosition): this {
+    this._native.setHeaderImage(image._native, position);
+    return this;
+  }
+
+  /**
+   * Set an image in a section of the printed footer. It works like
+   * {@link setHeaderImage}: first call {@link setFooter} with a text that has the
+   * placeholder `&[Picture]` (or `&G`) in that section.
+   * @param image - Image instance
+   * @param position - 'left', 'center' or 'right'
+   * @throws If the footer has no placeholder in the section
+   * @example
+   * worksheet
+   *   .setFooter('&CPage &P&R&[Picture]')
+   *   .setFooterImage(new Image('logo.png').setScaleToSize(120, 40), 'right');
+   */
+  setFooterImage(image: Image, position: HeaderImagePosition): this {
+    this._native.setFooterImage(image._native, position);
+    return this;
+  }
+
+  /**
+   * Scale header and footer with document
+   * @param enable - True to scale with document
+   */
+  setHeaderFooterScaleWithDoc(enable: boolean): this {
+    this._native.setHeaderFooterScaleWithDoc(enable);
+    return this;
+  }
+
+  /**
+   * Align header and footer with page margins
+   * @param enable - True to align with page margins
+   */
+  setHeaderFooterAlignWithPage(enable: boolean): this {
+    this._native.setHeaderFooterAlignWithPage(enable);
+    return this;
+  }
+
+  /**
+   * Set the first page number for printing
+   * @param pageNumber - Starting page number
+   */
+  setPrintFirstPageNumber(pageNumber: number): this {
+    this._native.setPrintFirstPageNumber(pageNumber);
+    return this;
+  }
+
+  /**
+   * Enable/disable black and white printing
+   * @param enable - True to print in black and white
+   */
+  setPrintBlackAndWhite(enable: boolean): this {
+    this._native.setPrintBlackAndWhite(enable);
+    return this;
+  }
+
+  /**
+   * Enable/disable draft quality printing
+   * @param enable - True for draft quality
+   */
+  setPrintDraft(enable: boolean): this {
+    this._native.setPrintDraft(enable);
+    return this;
+  }
+
+  /**
+   * Protect the worksheet from editing
+   * Cells must be unlocked via format.setUnlocked() to remain editable
+   * @example
+   * worksheet.protect(); // Protect all cells
+   */
+  protect(): this {
+    this._native.protect();
+    return this;
+  }
+
+  /**
+   * Protect the worksheet with a password
+   * @param password - Password to protect worksheet
+   * @example
+   * worksheet.protectWithPassword('secret123');
+   */
+  protectWithPassword(password: string): this {
+    this._native.protectWithPassword(password);
+    return this;
+  }
+
+  /**
+   * Protect the worksheet with granular protection options
+   * @param options - ProtectionOptions instance with desired settings. In a chartsheet only
+   *   {@link ProtectionOptions.setContents} and {@link ProtectionOptions.setEditObjects} count.
+   * @example
+   * const options = new ProtectionOptions()
+   *   .setInsertRows(true)
+   *   .setInsertColumns(true);
+   * worksheet.protectWithOptions(options);
+   */
+  protectWithOptions(options: ProtectionOptions): this {
+    this._native.protectWithOptions(options._native);
+    return this;
+  }
+
+  /**
+   * Protect the worksheet with a password and granular protection options
+   * @param password - Password to protect worksheet
+   * @param options - ProtectionOptions instance with desired settings
+   * @example
+   * const options = new ProtectionOptions()
+   *   .setInsertRows(true);
+   * worksheet.protectWithPasswordAndOptions('secret123', options);
+   */
+  protectWithPasswordAndOptions(password: string, options: ProtectionOptions): this {
+    this._native.protectWithPasswordAndOptions(password, options._native);
+    return this;
+  }
+
+  /**
+   * Set the name that VBA macros use for the worksheet, when it isn't the default one:
+   * `Sheet1`, `Sheet2`, etc., by position. See {@link Workbook.addVbaProject}.
+   * @param name - Name of at most 31 letters, digits and underscores that starts with
+   *   a letter. It must be unique in the workbook, which isn't checked.
+   * @throws If the name isn't valid
+   * @example
+   * worksheet.setVbaName('Report');
+   */
+  setVbaName(name: string): this {
+    this._native.setVbaName(name);
+    return this;
+  }
+}
+
 /**
  * Worksheet class for Excel sheet manipulation
  * All methods except `name()` return `this` for method chaining
@@ -2514,15 +3036,7 @@ export interface UnprotectRangeOptions {
  *   .write(0, 1, 'Age')
  *   .setColumnWidth(0, 20);
  */
-export class Worksheet {
-  /** Internal native binding */
-  _native: RuscWorksheet;
-
-  /** @internal */
-  constructor(nativeWorksheet: RuscWorksheet) {
-    this._native = nativeWorksheet;
-  }
-
+export class Worksheet extends Sheet {
   /**
    * Write a value to a cell (auto-detects type)
    * @param row - Row number (0-indexed)
@@ -3311,26 +3825,6 @@ export class Worksheet {
   autofit(): this {
     this._native.autofit();
     return this;
-  }
-
-  /**
-   * Set the worksheet name
-   * @param name - Worksheet name
-   */
-  setName(name: string): this {
-    this._native.setName(name);
-    return this;
-  }
-
-  /**
-   * Get the worksheet name
-   * @returns The name set with `addWorksheet()` or {@link Worksheet.setName}, or
-   *   the default name, such as `Sheet1`
-   * @example
-   * workbook.addWorksheet().name(); // 'Sheet1'
-   */
-  name(): string {
-    return this._native.name();
   }
 
   /**
@@ -4155,118 +4649,6 @@ export class Worksheet {
   }
 
   /**
-   * Set page margins for printing (in inches)
-   * @param left - Left margin
-   * @param right - Right margin
-   * @param top - Top margin
-   * @param bottom - Bottom margin
-   * @param header - Header margin
-   * @param footer - Footer margin
-   */
-  setMargins(
-    left: number,
-    right: number,
-    top: number,
-    bottom: number,
-    header: number,
-    footer: number,
-  ): this {
-    this._native.setMargins(left, right, top, bottom, header, footer);
-    return this;
-  }
-
-  /**
-   * Set page orientation to portrait
-   */
-  setPortrait(): this {
-    this._native.setPortrait();
-    return this;
-  }
-
-  /**
-   * Set page orientation to landscape
-   */
-  setLandscape(): this {
-    this._native.setLandscape();
-    return this;
-  }
-
-  /**
-   * Set paper size for printing
-   * @param paperSize - Paper size code (1=Letter, 5=Legal, 9=A4, 11=A5, etc.)
-   */
-  setPaperSize(paperSize: number): this {
-    this._native.setPaperSize(paperSize);
-    return this;
-  }
-
-  /**
-   * Set header text for printing
-   * @param header - Header text (use &L, &C, &R for left/center/right, &P for page number, &D for
-   *   date, &[Picture] for the place of {@link setHeaderImage})
-   * @throws If a section with an image has no `&[Picture]` in the new text
-   * @example
-   * worksheet.setHeader('&CReport Title'); // Centered header
-   * worksheet.setHeader('&LCompany&CTitle&RPage &P'); // Left, center, and right
-   */
-  setHeader(header: string): this {
-    this._native.setHeader(header);
-    return this;
-  }
-
-  /**
-   * Set an image in a section of the printed header. First call {@link setHeader} with a
-   * text that has the placeholder `&[Picture]` (or `&G`) in that section. A later
-   * {@link setHeader} must keep the placeholder.
-   *
-   * Each section has one image: a second call replaces it. The image keeps the size and
-   * scale it was given; its alt text, link and object movement are not used. Make
-   * room for a tall image with the top margin of {@link setMargins}.
-   * @param image - Image instance
-   * @param position - 'left', 'center' or 'right'
-   * @throws If the header has no placeholder in the section
-   * @example
-   * worksheet
-   *   .setHeader('&L&[Picture]&CMonthly report')
-   *   .setHeaderImage(new Image('logo.png').setScaleToSize(120, 40), 'left');
-   */
-  setHeaderImage(image: Image, position: HeaderImagePosition): this {
-    this._native.setHeaderImage(image._native, position);
-    return this;
-  }
-
-  /**
-   * Set footer text for printing
-   * @param footer - Footer text (use &L, &C, &R for left/center/right, &P for page number, &D for
-   *   date, &[Picture] for the place of {@link setFooterImage})
-   * @throws If a section with an image has no `&[Picture]` in the new text
-   * @example
-   * worksheet.setFooter('&CPage &P of &N'); // Centered page number
-   * worksheet.setFooter('&L&D&RPage &P'); // Date left, page right
-   */
-  setFooter(footer: string): this {
-    this._native.setFooter(footer);
-    return this;
-  }
-
-  /**
-   * Set an image in a section of the printed footer. It works like
-   * {@link setHeaderImage}: first call {@link setFooter} with a text that has the
-   * placeholder `&[Picture]` (or `&G`) in that section.
-   * @param image - Image instance
-   * @param position - 'left', 'center' or 'right'
-   * @throws If the footer has no placeholder in the section
-   * @example
-   * worksheet
-   *   .setFooter('&CPage &P&R&[Picture]')
-   *   .setFooterImage(new Image('logo.png').setScaleToSize(120, 40), 'right');
-   */
-  setFooterImage(image: Image, position: HeaderImagePosition): this {
-    this._native.setFooterImage(image._native, position);
-    return this;
-  }
-
-  /**
    * Set print area (only this range will be printed)
    * @param firstRow - First row of print area (0-indexed)
    * @param firstCol - First column of print area (0-indexed)
@@ -4334,33 +4716,6 @@ export class Worksheet {
    */
   setPrintScale(scale: number): this {
     this._native.setPrintScale(scale);
-    return this;
-  }
-
-  /**
-   * Set the first page number for printing
-   * @param pageNumber - Starting page number
-   */
-  setPrintFirstPageNumber(pageNumber: number): this {
-    this._native.setPrintFirstPageNumber(pageNumber);
-    return this;
-  }
-
-  /**
-   * Enable/disable black and white printing
-   * @param enable - True to print in black and white
-   */
-  setPrintBlackAndWhite(enable: boolean): this {
-    this._native.setPrintBlackAndWhite(enable);
-    return this;
-  }
-
-  /**
-   * Enable/disable draft quality printing
-   * @param enable - True for draft quality
-   */
-  setPrintDraft(enable: boolean): this {
-    this._native.setPrintDraft(enable);
     return this;
   }
 
@@ -4436,24 +4791,6 @@ export class Worksheet {
    */
   setPageOrder(enable: boolean): this {
     this._native.setPageOrder(enable);
-    return this;
-  }
-
-  /**
-   * Scale header and footer with document
-   * @param enable - True to scale with document
-   */
-  setHeaderFooterScaleWithDoc(enable: boolean): this {
-    this._native.setHeaderFooterScaleWithDoc(enable);
-    return this;
-  }
-
-  /**
-   * Align header and footer with page margins
-   * @param enable - True to align with page margins
-   */
-  setHeaderFooterAlignWithPage(enable: boolean): this {
-    this._native.setHeaderFooterAlignWithPage(enable);
     return this;
   }
 
@@ -4692,89 +5029,6 @@ export class Worksheet {
   }
 
   /**
-   * Set the worksheet tab color
-   * @param color - Color name or hex code
-   * @example
-   * worksheet.setTabColor('red');
-   * worksheet.setTabColor('#FF0000');
-   */
-  setTabColor(color: Color): this {
-    this._native.setTabColor(color);
-    return this;
-  }
-
-  /**
-   * Hide or show the worksheet
-   *
-   * A hidden worksheet can't be active or selected. The first worksheet is the
-   * active one by default and is shown when the workbook is saved, so to hide it,
-   * make another one active with {@link Worksheet.setActive}.
-   * @param enable - True to hide worksheet, false to show
-   * @example
-   * worksheet.setHidden(true); // Hide worksheet
-   */
-  setHidden(enable: boolean): this {
-    this._native.setHidden(enable);
-    return this;
-  }
-
-  /**
-   * Hide the worksheet so that users can't unhide it in Excel, only VBA code can, or
-   * show it. What {@link Worksheet.setHidden} says about the first worksheet applies
-   * here too.
-   * @param enable - True to hide worksheet, false to show
-   * @example
-   * worksheet.setVeryHidden(true);
-   */
-  setVeryHidden(enable: boolean): this {
-    this._native.setVeryHidden(enable);
-    return this;
-  }
-
-  /**
-   * Make this the worksheet that is shown when the workbook is opened; by default it
-   * is the first one. This also selects the worksheet and shows it if it is hidden.
-   *
-   * Activate one worksheet only: others that were activated stay selected, even after
-   * `setActive(false)`, until {@link Worksheet.setSelected} deselects them. Saving
-   * a workbook without an active worksheet activates the first one.
-   * @param enable - True to make the worksheet active, false to undo it
-   * @example
-   * workbook.addWorksheet('Summary').setActive(true);
-   */
-  setActive(enable: boolean): this {
-    this._native.setActive(enable);
-    return this;
-  }
-
-  /**
-   * Select the worksheet tab. Selected worksheets are grouped with the active one, and
-   * in Excel an edit or a print applies to the whole group. This also shows the
-   * worksheet if it is hidden. The active worksheet is always selected.
-   * @param enable - True to select the worksheet, false to deselect it
-   * @example
-   * worksheet.setSelected(true);
-   */
-  setSelected(enable: boolean): this {
-    this._native.setSelected(enable);
-    return this;
-  }
-
-  /**
-   * Make this the leftmost worksheet tab that is visible in the tab bar when the
-   * workbook is opened, for workbooks with more tabs than fit. This also shows the
-   * worksheet if it is hidden. The last worksheet set this way counts. Once the
-   * workbook is saved, only another worksheet can replace it.
-   * @param enable - True to make it the first visible tab, false to undo it
-   * @example
-   * worksheet.setFirstTab(true);
-   */
-  setFirstTab(enable: boolean): this {
-    this._native.setFirstTab(enable);
-    return this;
-  }
-
-  /**
    * Show the worksheet from right to left, with column A on the right
    * @param enable - True for right to left, false for left to right (the default)
    * @example
@@ -4818,17 +5072,6 @@ export class Worksheet {
   }
 
   /**
-   * Set the worksheet zoom level
-   * @param zoom - Zoom percentage (10-400)
-   * @example
-   * worksheet.setZoom(150); // 150% zoom
-   */
-  setZoom(zoom: number): this {
-    this._native.setZoom(zoom);
-    return this;
-  }
-
-  /**
    * Hide zero values in worksheet cells, the equivalent of turning off the Excel
    * option "Show a zero in cells that have zero value"
    * @param enable - True to hide zero values, false to show them (the default)
@@ -4867,56 +5110,6 @@ export class Worksheet {
   }
 
   /**
-   * Protect the worksheet from editing
-   * Cells must be unlocked via format.setUnlocked() to remain editable
-   * @example
-   * worksheet.protect(); // Protect all cells
-   */
-  protect(): this {
-    this._native.protect();
-    return this;
-  }
-
-  /**
-   * Protect the worksheet with a password
-   * @param password - Password to protect worksheet
-   * @example
-   * worksheet.protectWithPassword('secret123');
-   */
-  protectWithPassword(password: string): this {
-    this._native.protectWithPassword(password);
-    return this;
-  }
-
-  /**
-   * Protect the worksheet with granular protection options
-   * @param options - ProtectionOptions instance with desired settings
-   * @example
-   * const options = new ProtectionOptions()
-   *   .setInsertRows(true)
-   *   .setInsertColumns(true);
-   * worksheet.protectWithOptions(options);
-   */
-  protectWithOptions(options: ProtectionOptions): this {
-    this._native.protectWithOptions(options._native);
-    return this;
-  }
-
-  /**
-   * Protect the worksheet with a password and granular protection options
-   * @param password - Password to protect worksheet
-   * @param options - ProtectionOptions instance with desired settings
-   * @example
-   * const options = new ProtectionOptions()
-   *   .setInsertRows(true);
-   * worksheet.protectWithPasswordAndOptions('secret123', options);
-   */
-  protectWithPasswordAndOptions(password: string, options: ProtectionOptions): this {
-    this._native.protectWithPasswordAndOptions(password, options._native);
-    return this;
-  }
-
-  /**
    * Let users edit a range of cells in a worksheet that is protected with
    * {@link Worksheet.protect} or a variant of it
    * @param firstRow - First row of range (0-indexed)
@@ -4944,20 +5137,6 @@ export class Worksheet {
       options?.name,
       options?.password,
     );
-    return this;
-  }
-
-  /**
-   * Set the name that VBA macros use for the worksheet, when it isn't the default one:
-   * `Sheet1`, `Sheet2`, etc., by position. See {@link Workbook.addVbaProject}.
-   * @param name - Name of at most 31 letters, digits and underscores that starts with
-   *   a letter. It must be unique in the workbook, which isn't checked.
-   * @throws If the name isn't valid
-   * @example
-   * worksheet.setVbaName('Report');
-   */
-  setVbaName(name: string): this {
-    this._native.setVbaName(name);
     return this;
   }
 
@@ -5056,6 +5235,8 @@ export class Worksheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param shape - Shape instance
+   * @throws If the shape has a URL and the worksheet has more than one chart, or if a second
+   *   chart is inserted later: such links can't be written correctly
    * @example
    * const shape = Shape.textbox();
    * shape.setText('Important: Read carefully');
@@ -5086,6 +5267,45 @@ export class Worksheet {
     yOffset: number,
   ): this {
     this._native.insertShapeWithOffset(row, col, shape._native, xOffset, yOffset);
+    return this;
+  }
+}
+
+/**
+ * A sheet that only has a chart, which fills it, from {@link Workbook.addChartsheet}
+ *
+ * It has the methods of a {@link Worksheet} for the tab, the zoom, the printed page and the
+ * protection, but no cells.
+ *
+ * @example
+ * const chart = new Chart('column').pushSeries(
+ *   new ChartSeries().setValues('Sheet1!$B$2:$B$7'),
+ * );
+ * workbook.addChartsheet('Sales chart').insertChart(chart).setZoomToFit(true);
+ */
+export class Chartsheet extends Sheet {
+  /**
+   * Set the chart. A chartsheet must have one when the workbook is saved; a second call replaces
+   * the first one.
+   * @param chart - Chart, of which the chartsheet keeps a copy. Its size and position aren't used.
+   * @throws If the chart is incomplete, for example if it has no series
+   * @example
+   * workbook.addChartsheet().insertChart(chart);
+   */
+  insertChart(chart: Chart): this {
+    this._native.insertChart(0, 0, chart._native);
+    return this;
+  }
+
+  /**
+   * Fit the chart to the window, also when the window is resized, instead of a fixed
+   * {@link setZoom}
+   * @param enable - Off by default
+   * @example
+   * chartsheet.setZoomToFit(true);
+   */
+  setZoomToFit(enable: boolean): this {
+    this._native.setZoomToFit(enable);
     return this;
   }
 }
@@ -7678,6 +7898,16 @@ export class Table {
   }
 
   /**
+   * Set whether the header row has an autofilter, the buttons to filter and sort
+   * @param show - Show the autofilter (default: true). `setHeaderRow(false)` turns it off.
+   * @throws If it is turned on for a table without a header row
+   */
+  setAutofilter(show: boolean): this {
+    this._native.setAutofilter(show);
+    return this;
+  }
+
+  /**
    * Set whether the table has a total row
    * @param show - Show total row (default: false)
    */
@@ -7767,6 +7997,21 @@ export class Table {
 }
 
 /**
+ * Function of a {@link TableColumn} total. The totals leave out the rows that are filtered out.
+ * `count` counts all values, `countNumbers` only numbers; `none` is no total.
+ */
+export type TableTotalFunction =
+  | 'none'
+  | 'average'
+  | 'count'
+  | 'countNumbers'
+  | 'max'
+  | 'min'
+  | 'stdDev'
+  | 'sum'
+  | 'var';
+
+/**
  * TableColumn class for configuring table columns
  *
  * @example
@@ -7793,18 +8038,25 @@ export class TableColumn {
   }
 
   /**
-   * Set the total function for the column
-   * @param func - Function: 'average', 'count', 'countNumbers', 'max', 'min', 'stdDev', 'sum', 'var'
+   * Set the total function for the column, shown if the table has a total row
+   * @param func - Name of a function, or a {@link Formula} for a total of your own. The formula
+   *   can refer to columns of the table, such as `[Sales]`.
+   * @throws If the name is unknown or the formula is empty
+   * @example
+   * new TableColumn().setHeader('Sales').setTotalFunction('sum');
+   *
+   * @example
+   * new TableColumn()
+   *   .setHeader('Sales')
+   *   .setTotalFunction(new Formula('=SUM([Sales])*1.2').setResult('1200'));
    */
-  setTotalFunction(
-    func: 'average' | 'count' | 'countNumbers' | 'max' | 'min' | 'stdDev' | 'sum' | 'var',
-  ): this {
-    this._native.setTotalFunction(func);
+  setTotalFunction(func: TableTotalFunction | Formula): this {
+    this._native.setTotalFunction(typeof func === 'string' ? func : func._data);
     return this;
   }
 
   /**
-   * Set a custom total label for the column
+   * Set a custom total label for the column, shown instead of a total function
    * @param label - Total row label text
    */
   setTotalLabel(label: string): this {
@@ -7814,10 +8066,38 @@ export class TableColumn {
 
   /**
    * Set a custom formula for the column
-   * @param formula - Excel formula (without '=')
+   * @param formula - Formula string, or a {@link Formula} with a result for applications that
+   *   don't calculate formulas. `[@Price]` is the value of the column `Price` in the same row.
+   * @example
+   * new TableColumn().setHeader('Total').setFormula('=[@Price]*[@Quantity]');
    */
-  setFormula(formula: string): this {
-    this._native.setFormula(formula);
+  setFormula(formula: Formula | string): this {
+    this._native.setFormula(formulaData(formula));
+    return this;
+  }
+
+  /**
+   * Set the format of the cells of the column, which also new rows get in Excel
+   *
+   * The cells that were written before the table get it, so write the data first. In constant and
+   * low memory mode only the formulas and the total get it: write the data with the same format.
+   * @param format - Cell format, of which the column keeps a copy
+   * @example
+   * new TableColumn().setHeader('Sales').setFormat(new Format().setNumFormat('#,##0.00'));
+   */
+  setFormat(format: Format): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the format of the header of the column
+   * @param format - Cell format, of which the column keeps a copy
+   * @example
+   * new TableColumn().setHeader('Sales').setHeaderFormat(new Format().setAlign('right'));
+   */
+  setHeaderFormat(format: Format): this {
+    this._native.setHeaderFormat(format._native);
     return this;
   }
 }
@@ -8141,8 +8421,71 @@ export class Sparkline {
    * @param range - Range string (e.g., 'Sheet1!A1:E1', 'A1:E1' or '$A$1:$E$1'); a range
    *   without a sheet name refers to the worksheet the sparkline is added to
    */
-  setRange(range: string): this {
-    this._native.setRange(range);
+  setRange(range: string): this;
+  /**
+   * Set the data range for the sparkline by its position
+   * @param sheetName - Worksheet name, without quotes
+   * @param firstRow - First row (0-indexed)
+   * @param firstCol - First column (0-indexed)
+   * @param lastRow - Last row (0-indexed)
+   * @param lastCol - Last column (0-indexed)
+   * @example
+   * sparkline.setRange('Sheet1', 0, 0, 0, 4);
+   */
+  setRange(
+    sheetName: string,
+    firstRow: number,
+    firstCol: number,
+    lastRow: number,
+    lastCol: number,
+  ): this;
+  setRange(source: string, ...range: [] | [number, number, number, number]): this {
+    if (range.length === 0) this._native.setRange(source);
+    else this._native.setRangeCells(source, ...range);
+    return this;
+  }
+
+  /**
+   * Set the dates of the values, so that the points are as far apart as their dates
+   * @param range - Range of one row or one column, with as many cells as the sparkline has
+   *   points. Without a sheet name it refers to the worksheet the sparkline is added to.
+   * @throws If the range is invalid or has several rows and columns
+   * @example
+   * new Sparkline().setRange('A2:E2').setDateRange('A1:E1');
+   */
+  setDateRange(range: string): this;
+  /**
+   * Set the dates of the values by their position
+   * @param sheetName - Worksheet name, without quotes
+   * @param firstRow - First row (0-indexed)
+   * @param firstCol - First column (0-indexed)
+   * @param lastRow - Last row (0-indexed)
+   * @param lastCol - Last column (0-indexed)
+   */
+  setDateRange(
+    sheetName: string,
+    firstRow: number,
+    firstCol: number,
+    lastRow: number,
+    lastCol: number,
+  ): this;
+  setDateRange(source: string, ...range: [] | [number, number, number, number]): this {
+    if (range.length === 0) this._native.setDateRange(source);
+    else this._native.setDateRangeCells(source, ...range);
+    return this;
+  }
+
+  /**
+   * Let each sparkline of a group show a column of the data range instead of a row, for
+   * {@link Worksheet.addSparklineGroup}
+   * @param enable - Off by default
+   * @example
+   * // B10 shows B2:B9, C10 shows C2:C9 and D10 shows D2:D9
+   * const sparkline = new Sparkline().setRange('B2:D9').setColumnOrder(true);
+   * worksheet.addSparklineGroup(9, 1, 9, 3, sparkline);
+   */
+  setColumnOrder(enable: boolean): this {
+    this._native.setColumnOrder(enable);
     return this;
   }
 
@@ -8471,6 +8814,37 @@ export class DocProperties {
     this._native.setHyperlinkBase(base);
     return this;
   }
+
+  /**
+   * Set the creation time of the document, which is the current time by default. A fixed time makes files with the same content identical.
+   * @param datetime - Date and time in UTC, without a fraction of a second
+   * @throws If the date is invalid or outside of the years 1900 to 9999
+   * @example
+   * props.setCreationDatetime(new Date('2026-01-25T12:30:00Z'));
+   */
+  setCreationDatetime(datetime: DatetimeValue): this {
+    this._native.setCreationDatetime(datetime);
+    return this;
+  }
+
+  /**
+   * Set a custom property, shown in the Custom tab of Excel's document properties. Setting a
+   * name again replaces its value; upper and lower case are the same.
+   * @param name - Name of up to 255 characters
+   * @param value - Text of up to 255 characters, number, boolean or date. A `Date` is its UTC
+   *   date and time, without a fraction of a second.
+   * @throws If the name is empty, or the name or the value is too long or invalid
+   * @example
+   * props
+   *   .setCustomProperty('Checked by', 'Admin')
+   *   .setCustomProperty('Document number', 55301)
+   *   .setCustomProperty('Approved', true)
+   *   .setCustomProperty('Due', new Date('2026-06-30'));
+   */
+  setCustomProperty(name: string, value: string | number | boolean | Date): this {
+    this._native.setCustomProperty(name, value);
+    return this;
+  }
 }
 
 /**
@@ -8610,6 +8984,9 @@ export type ShapePatternFillType =
   | 'outlinedDiamondGrid'
   | 'solidDiamondGrid';
 
+/** Shape of a {@link ShapeGradientFill}. */
+export type ShapeGradientFillType = 'linear' | 'radial' | 'rectangular' | 'path';
+
 /** Horizontal alignment of shape text; `default` leaves it to Excel (left). */
 export type ShapeTextHorizontalAlignment = 'default' | 'left' | 'center' | 'right';
 
@@ -8641,6 +9018,9 @@ export type ShapeTextDirection =
  * Fill and border line of a {@link Shape}. Without a fill or line setting the
  * shape gets Excel's defaults: a white fill and a thin theme-colored line.
  *
+ * Set one kind of fill. With several of them, no fill comes before a solid fill, then a pattern
+ * and then a gradient, in whatever order they were set.
+ *
  * @example
  * const format = new ShapeFormat()
  *   .setSolidFill(new ShapeSolidFill().setColor('yellow'))
@@ -8670,6 +9050,16 @@ export class ShapeFormat {
    */
   setPatternFill(fill: ShapePatternFill): this {
     this._native.setPatternFill(fill._native);
+    return this;
+  }
+
+  /**
+   * Fill the shape with a gradient. The format keeps a copy of `fill`.
+   * @param fill - Gradient fill
+   * @throws If the fill has no gradient stops
+   */
+  setGradientFill(fill: ShapeGradientFill): this {
+    this._native.setGradientFill(fill._native);
     return this;
   }
 
@@ -8816,6 +9206,70 @@ export class ShapePatternFill {
   }
 }
 
+/** Color at one position of a {@link ShapeGradientFill}. */
+export class ShapeGradientStop {
+  /** Internal native binding */
+  _native: RuscShapeGradientStop;
+
+  /**
+   * Create a gradient stop
+   * @param color - Color name, hex code or theme color
+   * @param position - Integer percentage of the way along the gradient, from 0 to 100
+   */
+  constructor(color: Color, position: number) {
+    this._native = new RuscShapeGradientStop(color, position);
+  }
+}
+
+/**
+ * Gradient fill of a shape: linear from top to bottom by default. It needs
+ * {@link setGradientStops}.
+ *
+ * @example
+ * new ShapeGradientFill()
+ *   .setGradientStops([
+ *     new ShapeGradientStop('#963735', 0),
+ *     new ShapeGradientStop('#F1DCDB', 100),
+ *   ])
+ *   .setAngle(45);
+ */
+export class ShapeGradientFill {
+  /** Internal native binding */
+  _native: RuscShapeGradientFill;
+
+  constructor() {
+    this._native = new RuscShapeGradientFill();
+  }
+
+  /**
+   * Set the shape of the gradient
+   * @param gradientType - Gradient type, `'linear'` by default
+   */
+  setType(gradientType: ShapeGradientFillType): this {
+    this._native.setType(gradientType);
+    return this;
+  }
+
+  /**
+   * Set the colors of the gradient. The fill keeps a copy of `stops`.
+   * @param stops - 2 to 10 gradient stops
+   */
+  setGradientStops(stops: ShapeGradientStop[]): this {
+    this._native.setGradientStops(stops.map((stop) => stop._native));
+    return this;
+  }
+
+  /**
+   * Set the angle of a linear gradient. The other types have no angle and ignore it.
+   * @param angle - Integer number of degrees clockwise, from 0 (left to right) to 359; 90
+   *   (top to bottom) by default
+   */
+  setAngle(angle: number): this {
+    this._native.setAngle(angle);
+    return this;
+  }
+}
+
 /**
  * Font of shape text, for {@link Shape.setFont}: the theme font at 11 pt by
  * default.
@@ -8852,6 +9306,12 @@ export class ShapeFont {
     return this;
   }
 
+  /** Make the text not bold */
+  unsetBold(): this {
+    this._native.unsetBold();
+    return this;
+  }
+
   /** Make the text italic */
   setItalic(): this {
     this._native.setItalic();
@@ -8876,6 +9336,26 @@ export class ShapeFont {
    */
   setColor(color: Color): this {
     this._native.setColor(color);
+    return this;
+  }
+
+  /**
+   * Set the pitch and family, by which a program that doesn't have the font finds a similar
+   * one. Rarely needed.
+   * @param family - Pitch (0 default, 1 fixed, 2 variable) plus 16 times the family (0 none,
+   *   1 Roman, 2 Swiss, 3 modern, 4 script, 5 decorative), e.g. 34 for Arial
+   */
+  setPitchFamily(family: number): this {
+    this._native.setPitchFamily(family);
+    return this;
+  }
+
+  /**
+   * Set the character set of the font. Rarely needed.
+   * @param characterSet - Windows character set from 0 to 127, e.g. 2 for symbol fonts
+   */
+  setCharacterSet(characterSet: number): this {
+    this._native.setCharacterSet(characterSet);
     return this;
   }
 }
@@ -8957,6 +9437,20 @@ export class Shape {
   }
 
   /**
+   * Show the text of a cell in the textbox. Excel updates it when the cell changes.
+   * @param cell - Cell, such as `'=Sheet1!$A$1'`, or `'=$A$1'` for the worksheet of the shape, or
+   *   a defined name. {@link Shape.setText} sets the text to show until Excel updates it.
+   * @throws If it isn't one cell or a name
+   * @example
+   * worksheet.write(0, 0, 'Total: 1,250');
+   * worksheet.insertShape(2, 0, Shape.textbox().setText('Total: 1,250').setTextLink('=$A$1'));
+   */
+  setTextLink(cell: Formula | string): this {
+    this._native.setTextLink(formulaText(cell));
+    return this;
+  }
+
+  /**
    * Set the shape width in pixels
    * @param width - Width in pixels
    */
@@ -8980,6 +9474,20 @@ export class Shape {
    */
   setAltText(altText: string): this {
     this._native.setAltText(altText);
+    return this;
+  }
+
+  /**
+   * Add a link to the shape
+   * @param url - URL string, or a {@link Url} with a tip; a `Url` with a text throws,
+   *   because shapes have none
+   * @throws If the URL is invalid, or is one of a website or a file with a `#` part, which can't be
+   *   written. Links to a place in the workbook, such as `'internal:Sheet1!A1'`, work.
+   * @example
+   * shape.setUrl(new Url('https://example.com').setTip('Open the website'));
+   */
+  setUrl(url: Url | string): this {
+    this._native.setUrl(urlData(url));
     return this;
   }
 
@@ -9041,6 +9549,10 @@ export class Workbook {
   /** Internal native binding */
   _native: RuscWorkbook;
 
+  /** The worksheet and chartsheet objects by their index, so that each sheet has one object. */
+  private readonly _worksheets = new Map<number, Worksheet>();
+  private readonly _chartsheets = new Map<number, Chartsheet>();
+
   /** Create a new workbook */
   constructor() {
     this._native = new RuscWorkbook();
@@ -9052,8 +9564,7 @@ export class Workbook {
    * @returns Worksheet instance
    */
   addWorksheet(name?: string): Worksheet {
-    const nativeWorksheet = this._native.addWorksheet(name);
-    return new Worksheet(nativeWorksheet);
+    return this.worksheetOf(this._native.addWorksheet(name));
   }
 
   /**
@@ -9063,8 +9574,7 @@ export class Workbook {
    * @returns Worksheet instance in constant memory mode
    */
   addWorksheetWithConstantMemory(name?: string): Worksheet {
-    const nativeWorksheet = this._native.addWorksheetWithConstantMemory(name);
-    return new Worksheet(nativeWorksheet);
+    return this.worksheetOf(this._native.addWorksheetWithConstantMemory(name));
   }
 
   /**
@@ -9074,8 +9584,101 @@ export class Workbook {
    * @returns Worksheet instance in low memory mode
    */
   addWorksheetWithLowMemory(name?: string): Worksheet {
-    const nativeWorksheet = this._native.addWorksheetWithLowMemory(name);
-    return new Worksheet(nativeWorksheet);
+    return this.worksheetOf(this._native.addWorksheetWithLowMemory(name));
+  }
+
+  /**
+   * Add a new chartsheet, a sheet that only has a chart
+   *
+   * The tab comes after those of the sheets added before. The data of the chart are in a
+   * worksheet.
+   * @param name - Optional name; the default names are `Chart1`, `Chart2`, etc.
+   * @returns Chartsheet instance, which needs a chart: {@link Chartsheet.insertChart}
+   * @throws If the name isn't valid
+   * @example
+   * const chart = new Chart('pie').pushSeries(
+   *   new ChartSeries().setCategories('Data!$A$2:$A$5').setValues('Data!$B$2:$B$5'),
+   * );
+   * workbook.addChartsheet('Shares').insertChart(chart).setActive(true);
+   */
+  addChartsheet(name?: string): Chartsheet {
+    return this.chartsheetOf(this._native.addChartsheet(name));
+  }
+
+  /**
+   * Get all worksheets and chartsheets, in the order of their tabs
+   * @returns New array with the objects that {@link addWorksheet} and {@link addChartsheet}
+   *   returned. Saving an empty workbook adds a worksheet to it.
+   * @example
+   * for (const sheet of workbook.worksheets()) {
+   *   sheet.setLandscape();
+   *   if (sheet instanceof Worksheet) sheet.autofit();
+   * }
+   */
+  worksheets(): (Worksheet | Chartsheet)[] {
+    return this._native
+      .worksheets()
+      .map((sheet) => (sheet.isChartsheet() ? this.chartsheetOf(sheet) : this.worksheetOf(sheet)));
+  }
+
+  /**
+   * Get a worksheet by its position
+   * @param index - Position among all sheets, chartsheets included (0-indexed)
+   * @returns The object that {@link addWorksheet} returned
+   * @throws If there is no such sheet or it is a chartsheet
+   * @example
+   * workbook.worksheetFromIndex(0).write(0, 0, 'First sheet');
+   */
+  worksheetFromIndex(index: number): Worksheet {
+    return this.worksheetOf(this._native.worksheetFromIndex(index));
+  }
+
+  /**
+   * Get a worksheet by its current name
+   * @param name - Name, in the same upper and lower case
+   * @returns The object that {@link addWorksheet} returned
+   * @throws If there is no such sheet or it is a chartsheet
+   * @example
+   * workbook.worksheetFromName('Data').write(0, 0, 'Name');
+   */
+  worksheetFromName(name: string): Worksheet {
+    return this.worksheetOf(this._native.worksheetFromName(name));
+  }
+
+  /**
+   * Get a chartsheet by its position
+   * @param index - Position among all sheets, worksheets included (0-indexed)
+   * @returns The object that {@link addChartsheet} returned
+   * @throws If there is no such sheet or it is a worksheet
+   */
+  chartsheetFromIndex(index: number): Chartsheet {
+    return this.chartsheetOf(this._native.chartsheetFromIndex(index));
+  }
+
+  /**
+   * Get a chartsheet by its current name
+   * @param name - Name, in the same upper and lower case
+   * @returns The object that {@link addChartsheet} returned
+   * @throws If there is no such sheet or it is a worksheet
+   */
+  chartsheetFromName(name: string): Chartsheet {
+    return this.chartsheetOf(this._native.chartsheetFromName(name));
+  }
+
+  /** The object of a worksheet, which is made for the first native one. */
+  private worksheetOf(native: RuscWorksheet): Worksheet {
+    const index = native.index();
+    const worksheet = this._worksheets.get(index) ?? new Worksheet(native);
+    this._worksheets.set(index, worksheet);
+    return worksheet;
+  }
+
+  /** The object of a chartsheet, which is made for the first native one. */
+  private chartsheetOf(native: RuscWorksheet): Chartsheet {
+    const index = native.index();
+    const chartsheet = this._chartsheets.get(index) ?? new Chartsheet(native);
+    this._chartsheets.set(index, chartsheet);
+    return chartsheet;
   }
 
   /**
@@ -9311,6 +9914,55 @@ export class Workbook {
   }
 
   /**
+   * Add a VBA macro file with its digital signature to the workbook
+   *
+   * Both files come from the same signed `.xlsm` file, which is a zip file: `xl/vbaProject.bin`
+   * and `xl/vbaProjectSignature.bin`. The signature isn't checked against the macros; Excel does
+   * that when it opens the file.
+   * @param project - Path to the vbaProject.bin file
+   * @param signature - Path to the vbaProjectSignature.bin file
+   * @throws If a file can't be read or isn't what it should be
+   * @example
+   * workbook.addVbaProjectWithSignature('./vbaProject.bin', './vbaProjectSignature.bin');
+   * workbook.save('macros.xlsm');
+   */
+  addVbaProjectWithSignature(project: string, signature: string): void {
+    return this._native.addVbaProjectWithSignature(bindingPath(project), bindingPath(signature));
+  }
+
+  /**
+   * Set the name that VBA macros use for the workbook, when it isn't the default one,
+   * `ThisWorkbook`. {@link Worksheet.setVbaName} sets the one of a worksheet.
+   * @param name - Name of at most 31 letters, digits and underscores that starts with a letter
+   * @throws If the name isn't valid
+   * @example
+   * workbook.setVbaName('MyWorkbook');
+   */
+  setVbaName(name: string): void {
+    return this._native.setVbaName(name);
+  }
+
+  /**
+   * Add a Custom UI XML file, which customizes the ribbon
+   *
+   * A workbook can have one file for Excel 2007, with the namespace
+   * `http://schemas.microsoft.com/office/2006/01/customui`, and one for Excel 2010 and later, with
+   * `http://schemas.microsoft.com/office/2009/07/customui`. Mostly the second one is enough.
+   * Controls that run macros also need {@link addVbaProject}, and then the name of the saved file
+   * must end with `.xlsm`.
+   * @param path - Path to the XML file, in UTF-8
+   * @throws If the file can't be read, its root element isn't `customUI` in one of the namespaces,
+   *   or the workbook already has a file with the same namespace
+   * @example
+   * workbook.addCustomUi('./customUI14.xml');
+   * workbook.addVbaProject('./vbaProject.bin');
+   * workbook.save('ribbon.xlsm');
+   */
+  addCustomUi(path: string): void {
+    return this._native.addCustomUi(bindingPath(path));
+  }
+
+  /**
    * Set document properties (metadata) for the workbook
    * @param properties - DocProperties instance with metadata
    * @example
@@ -9363,6 +10015,8 @@ export {
   RuscShapeLine,
   RuscShapeSolidFill,
   RuscShapePatternFill,
+  RuscShapeGradientFill,
+  RuscShapeGradientStop,
   RuscShapeFont,
   RuscShapeText,
   RuscConditionalFormat2ColorScale,

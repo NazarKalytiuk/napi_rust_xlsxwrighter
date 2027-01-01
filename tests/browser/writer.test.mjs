@@ -44,6 +44,8 @@ import {
   Shape,
   ShapeFont,
   ShapeFormat,
+  ShapeGradientFill,
+  ShapeGradientStop,
   ShapeSolidFill,
   ShapeText,
   Sparkline,
@@ -393,6 +395,63 @@ describe('Browser entry', () => {
     const vml = await commands.readXlsxPart(base64, 'xl/drawings/vmlDrawing1.vml');
     expect(vml).toContain('<v:shape id="LH"');
     expect(vml).toContain('<v:shape id="RF"');
+  });
+
+  test('writes chartsheets, checkboxes, table formats and custom properties', async () => {
+    const workbook = new Workbook();
+    workbook.setProperties(
+      new DocProperties()
+        .setCreationDatetime('2026-01-25T12:30:00')
+        .setCustomProperty('Checked', true),
+    );
+    const worksheet = workbook.addWorksheet('Data');
+    const column = new TableColumn()
+      .setTotalFunction(new Formula('=SUM([Value])*2'))
+      .setFormat(new Format().setNumFormat('0.000'));
+    worksheet
+      .writeRows(0, 0, [
+        ['Item', 'Value'],
+        ['a', 1],
+        ['b', 2],
+      ])
+      .addTable(0, 0, 3, 1, new Table().setTotalRow(true).setColumns([new TableColumn(), column]))
+      .write(5, 0, true, new Format().setBold().merge(new Format().setCheckbox()))
+      .insertShape(
+        8,
+        0,
+        Shape.textbox()
+          .setUrl('https://example.com')
+          .setFormat(
+            new ShapeFormat().setGradientFill(
+              new ShapeGradientFill().setGradientStops([
+                new ShapeGradientStop('red', 0),
+                new ShapeGradientStop('blue', 100),
+              ]),
+            ),
+          ),
+      );
+    const chart = new Chart('column').pushSeries(new ChartSeries().setValues('Data!$B$2:$B$3'));
+    const chartsheet = workbook.addChartsheet('Chart').insertChart(chart).setZoomToFit(true);
+
+    expect(workbook.worksheets()).toEqual([worksheet, chartsheet]);
+    expect(workbook.chartsheetFromName('Chart')).toBe(chartsheet);
+    expect(() => workbook.worksheetFromIndex(1)).toThrow(/is a chartsheet, not a worksheet/);
+    expect(() => workbook.addCustomUi('customUI.xml')).toThrow(/Failed to add custom UI/);
+    expect(() => workbook.addVbaProjectWithSignature('a.bin', 'b.bin')).toThrow(
+      /Failed to read the VBA project/,
+    );
+
+    const base64 = workbook.saveToBuffer().toString('base64');
+    for (const [part, element] of [
+      ['xl/chartsheets/sheet1.xml', 'zoomToFit="1"'],
+      ['xl/tables/table1.xml', 'totalsRowFunction="custom"'],
+      ['xl/styles.xml', 'xfComplement'],
+      ['xl/drawings/drawing1.xml', '<a:gradFill>'],
+      ['docProps/custom.xml', '<vt:bool>true</vt:bool>'],
+      ['docProps/core.xml', '2026-01-25T12:30:00Z'],
+    ]) {
+      expect(await commands.readXlsxPart(base64, part)).toContain(element);
+    }
   });
 
   test('returns a Buffer that browser APIs accept as a Uint8Array', async () => {

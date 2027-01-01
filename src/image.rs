@@ -5,8 +5,8 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{Image, XlsxError};
 
-use crate::url::{RuscUrlData, to_url};
-use crate::utils::{check_alt_text, invalid_arg, parse_object_movement};
+use crate::url::{RuscUrlData, has_external_fragment, to_object_url};
+use crate::utils::{check_alt_text, parse_object_movement};
 
 /// Wrapper for Image to insert images into worksheets
 #[napi]
@@ -145,14 +145,8 @@ impl RuscImage {
     #[napi]
     pub fn set_url(&mut self, url: Either<String, RuscUrlData>) -> Result<&Self> {
         let url = RuscUrlData::from(url);
-        if url.text.is_some() {
-            return Err(invalid_arg(
-                "The link of an image has no text: use a Url without setText()",
-            ));
-        }
-        let has_link_fragment =
-            !url.url.starts_with("internal:") && url.url.contains("://") && url.url.contains('#');
-        let url_obj = to_url(url)?;
+        let has_link_fragment = has_external_fragment(&url.url);
+        let url_obj = to_object_url("an image", url)?;
         // `set_url` drops the image when it rejects the URL, so it gets a copy.
         let image =
             self.get_image().clone().set_url(url_obj).map_err(|e| {

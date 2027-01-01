@@ -79,6 +79,25 @@ pub(crate) fn parse_cell(cell: &str) -> Result<(u32, u16), String> {
     parse_cell_reference(cell).map_err(|e| e.reason.to_string())
 }
 
+/// Parses a link to one cell, such as `=Sheet1!$A$1`, `=$A$1` or the name of a
+/// defined name, into the form that Excel stores: absolute and without the `=`.
+pub(crate) fn parse_cell_link(text: &str) -> Result<String, String> {
+    let link = text.strip_prefix('=').unwrap_or(text);
+    if link.contains('!') {
+        let range = SheetRange::parse(link)?;
+        return if range.first == range.last {
+            Ok(range.to_reference())
+        } else {
+            Err("It must be one cell".to_string())
+        };
+    }
+    match parse_cell_reference(link) {
+        Ok((row, col)) => Ok(utility::row_col_to_cell_absolute(row, col)),
+        Err(_) if utility::check_name(link).is_ok() => Ok(link.to_string()),
+        Err(error) => Err(error.reason.to_string()),
+    }
+}
+
 /// Takes a quoted name, without its first quote, from the start of `text`. A
 /// quote inside of the name is doubled.
 fn take_quoted(text: &str) -> Option<(String, &str)> {

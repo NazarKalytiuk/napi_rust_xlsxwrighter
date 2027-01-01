@@ -233,6 +233,8 @@ function noteParts(note) {
   };
 }
 
+const noteOfAnn = () => new Note('Check this').setAuthor('Ann');
+
 describe('Note XLSX output', () => {
   test('writes the font name and size of the note text', () => {
     const { comments } = noteParts(
@@ -258,5 +260,25 @@ describe('Note XLSX output', () => {
     expect(() => new Note('Theme').setBackgroundColor('theme:4:2')).toThrow(
       "Invalid color: theme:4:2. Theme colors aren't supported here; use a named or #RRGGBB color",
     );
+  });
+
+  test('starts the text with the author in bold, or without it', () => {
+    expect(noteParts(noteOfAnn()).comments).toContain('<t>Ann:</t>');
+    expect(noteParts(noteOfAnn().addAuthorPrefix(false)).comments).toContain('<t>Check this</t>');
+    expect(noteParts(noteOfAnn().addAuthorPrefix(false)).comments).not.toContain('Ann:');
+    expect(noteParts(noteOfAnn().addAuthorPrefix(false).addAuthorPrefix(true)).comments).toContain(
+      '<t>Ann:</t>',
+    );
+  });
+
+  test('replaces the text for a later note and leaves an inserted one alone', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+    const note = new Note('First').addAuthorPrefix(false).setFontSize(12);
+    worksheet.insertNote(0, 0, note);
+    worksheet.insertNote(1, 0, note.resetText('Second'));
+    const comments = readXlsxPart(workbook.saveToBuffer(), 'xl/comments1.xml');
+    expect(comments).toMatch(/ref="A1".*?<sz val="12"\/>.*?<t>First<\/t>/);
+    expect(comments).toMatch(/ref="A2".*?<sz val="12"\/>.*?<t>Second<\/t>/);
   });
 });

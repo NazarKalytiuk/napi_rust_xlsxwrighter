@@ -218,5 +218,10 @@ combinedChart.setWidth(640).setAltText('Revenue and margin by quarter');
 
 ws6.insertChart(6, 0, combinedChart);
 
+// --- Chartsheet: a sheet that only has a chart ---
+workbook.addChartsheet('Revenue and Margin').insertChart(combinedChart).setZoomToFit(true);
+
 workbook.save('charts.xlsx');
-console.log('Created charts.xlsx with column, line, pie, bar, scatter and combined charts');
+console.log(
+  'Created charts.xlsx with column, line, pie, bar, scatter and combined charts and a chartsheet',
+);

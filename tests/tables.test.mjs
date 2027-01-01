@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, test } from 'vitest';
-import { Workbook, Table, TableColumn } from '../wrapper.ts';
+import { Format, Formula, Workbook, Table, TableColumn } from '../wrapper.ts';
 import fs from 'node:fs';
-import { cleanupTestOutput, readXlsxPart } from './test-helpers.mjs';
+import { cleanupTestOutput, readCellStyle, readXlsxPart } from './test-helpers.mjs';
 
 describe('Tables', () => {
   let workbook, worksheet;
@@ -408,5 +408,105 @@ describe('Table XLSX output', () => {
     for (const cell of ['B2', 'B3']) {
       expect(sheet).toContain(`<c r="${cell}"><f>[[#This Row],Item]&amp;"!"</f>`);
     }
+  });
+
+  test.each(['none'])('%s removes a total function', (func) => {
+    const column = new TableColumn().setTotalFunction('sum').setTotalFunction(func);
+    const { table: xml, sheet } = tableXml(
+      new Table().setTotalRow(true).setColumns([new TableColumn(), column]),
+    );
+    expect(xml).toContain('<tableColumn id="2" name="Price"/>');
+    expect(sheet).not.toContain('SUBTOTAL');
+  });
+
+  test('writes a formula as total function, with its result', () => {
+    const column = new TableColumn().setTotalFunction(
+      new Formula('=SUM([Price])*1.2').setResult('2.4'),
+    );
+    const { table: xml, sheet } = tableXml(
+      new Table().setTotalRow(true).setColumns([new TableColumn(), column]),
+    );
+    expect(xml).toContain(
+      '<tableColumn id="2" name="Price" totalsRowFunction="custom"><totalsRowFormula>SUM([Price])*1.2</totalsRowFormula></tableColumn>',
+    );
+    expect(sheet).toContain('<c r="B3"><f>SUM([Price])*1.2</f><v>2.4</v></c>');
+  });
+
+  test('writes the label of a total', () => {
+    const columns = [new TableColumn().setTotalLabel('Total'), new TableColumn()];
+    const { table: xml } = tableXml(new Table().setTotalRow(true).setColumns(columns));
+    expect(xml).toContain('<tableColumn id="1" name="Item" totalsRowLabel="Total"/>');
+  });
+
+  test.each([
+    ['median', "Invalid table function: median. Use 'average'"],
+    ['', 'Invalid table function'],
+    [new Formula(''), 'a table total'],
+  ])('rejects the total function %o', (func, message) => {
+    expect(() => new TableColumn().setTotalFunction(func)).toThrow(
+      expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining(message) }),
+    );
+  });
+
+  test('writes the cached result of a calculated column', () => {
+    const column = new TableColumn().setFormula(new Formula('=1+1').setResult('2'));
+    const { table: xml, sheet } = tableXml(new Table().setColumns([new TableColumn(), column]));
+    expect(xml).toContain('<calculatedColumnFormula>1+1</calculatedColumnFormula>');
+    expect(sheet).toContain('<c r="B2"><f>1+1</f><v>2</v></c>');
+  });
+
+  test('turns the autofilter off and on', () => {
+    expect(tableXml(new Table()).table).toContain('<autoFilter ref="A1:B3"/>');
+    expect(tableXml(new Table().setAutofilter(false)).table).not.toContain('autoFilter');
+    expect(tableXml(new Table().setAutofilter(false).setAutofilter(true)).table).toContain(
+      '<autoFilter ref="A1:B3"/>',
+    );
+    expect(tableXml(new Table().setHeaderRow(false)).table).not.toContain('autoFilter');
+  });
+
+  test('rejects an autofilter without a header row', () => {
+    const table = new Table().setHeaderRow(false);
+    expect(() => table.setAutofilter(true)).toThrow(
+      expect.objectContaining({
+        code: 'InvalidArg',
+        message: 'The autofilter of a table needs the header row: call setHeaderRow(true) first',
+      }),
+    );
+    expect(tableXml(table.setAutofilter(false)).table).toContain('headerRowCount="0"');
+  });
+
+  test.each([
+    ['standard', (workbook) => workbook.addWorksheet()],
+    ['constant memory', (workbook) => workbook.addWorksheetWithConstantMemory()],
+    ['low memory', (workbook) => workbook.addWorksheetWithLowMemory()],
+  ])('formats the header, the cells and the total of a column on a %s worksheet', (_mode, add) => {
+    const format = new Format().setNumFormat('0.00');
+    const header = new Format().setBold();
+    const column = new TableColumn()
+      .setHeader('Price')
+      .setFormula('=ROW()')
+      .setTotalFunction('sum')
+      .setFormat(format)
+      .setHeaderFormat(header);
+    // The column keeps copies.
+    format.setNumFormat('0.000').setItalic();
+    header.unsetBold().setItalic();
+    const workbook = new Workbook();
+    const columns = [new TableColumn().setHeader('Item'), column];
+    add(workbook).addTable(0, 0, 3, 1, new Table().setTotalRow(true).setColumns(columns));
+    workbook.saveToBuffer();
+    const xlsx = workbook.saveToBuffer();
+
+    expect(readCellStyle(xlsx, 'B1').font).toContain('<b/>');
+    expect(readCellStyle(xlsx, 'B1').font).not.toContain('<i/>');
+    for (const cell of ['B2', 'B3', 'B4']) {
+      expect(readCellStyle(xlsx, cell).xf).toContain('numFmtId="164"');
+    }
+    const styles = readXlsxPart(xlsx, 'xl/styles.xml');
+    expect(styles).toContain(
+      '<dxfs count="1"><dxf><numFmt numFmtId="164" formatCode="0.00"/></dxf></dxfs>',
+    );
+    expect(readXlsxPart(xlsx, 'xl/tables/table1.xml')).toContain('name="Price"');
+    expect(readXlsxPart(xlsx, 'xl/tables/table1.xml')).toContain('dataDxfId="0"');
   });
 });

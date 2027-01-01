@@ -95,6 +95,7 @@ pub fn parse_validation_rule<T: IntoDataValidationValue>(
 /// Parses a `BorderStyle` of the JavaScript API.
 pub fn parse_border(border: &str) -> Result<FormatBorder> {
     Ok(match border {
+        "none" => FormatBorder::None,
         "thin" => FormatBorder::Thin,
         "medium" => FormatBorder::Medium,
         "thick" => FormatBorder::Thick,
@@ -166,6 +167,15 @@ pub fn parse_empty_cells(option: &str) -> Result<ChartEmptyCells> {
 /// with [`parse_rgb_color`].
 pub fn parse_color(color: &str) -> Result<Color> {
     parse_labeled_color("color", color)
+}
+
+/// Parses a color like [`parse_color`], or `default`, which stands for no color
+/// of its own.
+pub fn parse_color_or_default(color: &str) -> Result<Color> {
+    if color.eq_ignore_ascii_case("default") {
+        return Ok(Color::Default);
+    }
+    parse_color(color)
 }
 
 /// Parses a named or `#RRGGBB` color for a property that rust_xlsxwriter

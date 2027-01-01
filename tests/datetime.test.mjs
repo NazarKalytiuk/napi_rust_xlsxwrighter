@@ -418,6 +418,19 @@ describe('Dates as cell values', () => {
     expect(numFmtId(xlsx, 'A4')).toBe('22');
   });
 
+  it('reads times and datetimes with milliseconds from strings', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
+
+    worksheet.writeDatetimeFromString(0, 0, '06:00:00.250');
+    worksheet.writeDatetimeFromString(1, 0, '2023-01-25T06:00:00.250');
+
+    const xlsx = workbook.saveToBuffer();
+    const serial = (cell) => Number(/<v>(.*)<\/v>/.exec(cellXml(xlsx, cell))[1]);
+    expect(serial('A1')).toBeCloseTo(0.25 + 0.25 / 86_400, 9);
+    expect(serial('A2')).toBeCloseTo(44_951.25 + 0.25 / 86_400, 9);
+  });
+
   it("counts days across Excel's 1900 leap year", () => {
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheet();

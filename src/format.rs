@@ -7,7 +7,70 @@ use rust_xlsxwriter::{
     FormatScript, FormatUnderline,
 };
 
-use crate::utils::{parse_border, parse_color};
+use crate::utils::{invalid_arg, parse_border, parse_color_or_default, whole_number};
+
+/// The number format of a cell: a format string or the index of a built-in format.
+#[derive(Clone, PartialEq)]
+enum NumFormat {
+    Custom(String),
+    Index(u8),
+}
+
+/// A property of the four borders around a cell. A side without a value of its
+/// own has the one for all sides.
+#[derive(Clone, Copy, Default)]
+struct Sides<T> {
+    all: Option<T>,
+    top: Option<T>,
+    bottom: Option<T>,
+    left: Option<T>,
+    right: Option<T>,
+}
+
+impl<T: Copy + Default + PartialEq> Sides<T> {
+    /// Fills in the sides that have no value with those of `other`.
+    fn merge(self, other: Self) -> Self {
+        let all = own_or(&self.all, &other.all, T::default());
+        let side = |own: Option<T>, other_side: Option<T>| {
+            let value = own_or(&own.or(self.all), &other_side.or(other.all), T::default());
+            (value != all).then(|| value.unwrap_or_default())
+        };
+        Self {
+            all,
+            top: side(self.top, other.top),
+            bottom: side(self.bottom, other.bottom),
+            left: side(self.left, other.left),
+            right: side(self.right, other.right),
+        }
+    }
+}
+
+/// The value of `own`, or the one of `other` if `own` has none or Excel's
+/// default.
+fn own_or<T: Clone + PartialEq>(own: &Option<T>, other: &Option<T>, default: T) -> Option<T> {
+    [own, other]
+        .into_iter()
+        .flatten()
+        .find(|value| **value != default)
+        .cloned()
+}
+
+/// Parses a `CellColor` of the JavaScript API.
+fn parse_cell_color(color: &str) -> Result<Color> {
+    if color.eq_ignore_ascii_case("automatic") {
+        return Ok(Color::Automatic);
+    }
+    parse_color_or_default(color)
+}
+
+/// Parses a `CellColor` for the fill of a cell. Excel's automatic fill color is
+/// no color, which `rust_xlsxwriter` only takes as the default one.
+fn parse_fill_color(color: &str) -> Result<Color> {
+    Ok(match parse_cell_color(color)? {
+        Color::Automatic => Color::Default,
+        color => color,
+    })
+}
 
 /// The properties set on a format.
 #[derive(Clone, Default)]
@@ -17,37 +80,33 @@ struct FormatProperties {
     font_size: Option<f64>,
     font_name: Option<String>,
     font_scheme: Option<FontScheme>,
+    font_family: Option<u8>,
+    font_charset: Option<u8>,
     font_color: Option<Color>,
-    underline: Option<String>,
+    underline: Option<FormatUnderline>,
     strikethrough: bool,
     font_script: Option<FormatScript>,
     background_color: Option<Color>,
     foreground_color: Option<Color>,
     pattern: Option<FormatPattern>,
-    align: Option<String>,
-    vertical_align: Option<String>,
+    align: Option<FormatAlign>,
+    vertical_align: Option<FormatAlign>,
     text_wrap: bool,
     indent: Option<u8>,
     rotation: Option<i16>,
     shrink: bool,
     reading_direction: Option<u8>,
-    border: Option<FormatBorder>,
-    border_top: Option<FormatBorder>,
-    border_bottom: Option<FormatBorder>,
-    border_left: Option<FormatBorder>,
-    border_right: Option<FormatBorder>,
+    borders: Sides<FormatBorder>,
+    border_colors: Sides<Color>,
     border_diagonal: Option<FormatBorder>,
-    border_color: Option<Color>,
-    border_top_color: Option<Color>,
-    border_bottom_color: Option<Color>,
-    border_left_color: Option<Color>,
-    border_right_color: Option<Color>,
     border_diagonal_color: Option<Color>,
     border_diagonal_type: Option<FormatDiagonalBorder>,
-    num_format: Option<String>,
+    num_format: Option<NumFormat>,
     unlocked: bool,
     hidden: bool,
     quote_prefix: bool,
+    hyperlink: bool,
+    checkbox: bool,
 }
 
 #[napi]
@@ -84,10 +143,24 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Turn bold text off
+    #[napi]
+    pub fn unset_bold(&mut self) -> Result<()> {
+        self.properties_mut().bold = false;
+        Ok(())
+    }
+
     /// Set italic text
     #[napi]
     pub fn set_italic(&mut self) -> Result<()> {
         self.properties_mut().italic = true;
+        Ok(())
+    }
+
+    /// Turn italic text off
+    #[napi]
+    pub fn unset_italic(&mut self) -> Result<()> {
+        self.properties_mut().italic = false;
         Ok(())
     }
 
@@ -101,58 +174,77 @@ impl RuscFormat {
     /// Set font color
     #[napi]
     pub fn set_font_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().font_color = Some(parse_color(&color)?);
+        self.properties_mut().font_color = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
     /// Set background color
     #[napi]
     pub fn set_background_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().background_color = Some(parse_color(&color)?);
+        self.properties_mut().background_color = Some(parse_fill_color(&color)?);
         Ok(())
     }
 
     /// Set horizontal alignment
     #[napi]
     pub fn set_align(&mut self, align: String) -> Result<()> {
-        match align.as_str() {
-            "left" | "center" | "right" | "fill" | "justify" | "centerAcross" | "distributed" => {
-                self.properties_mut().align = Some(align);
-                Ok(())
-            }
-            _ => Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid alignment: {}", align),
-            )),
-        }
+        self.properties_mut().align = Some(match align.as_str() {
+            "general" => FormatAlign::General,
+            "left" => FormatAlign::Left,
+            "center" => FormatAlign::Center,
+            "right" => FormatAlign::Right,
+            "fill" => FormatAlign::Fill,
+            "justify" => FormatAlign::Justify,
+            "centerAcross" => FormatAlign::CenterAcross,
+            "distributed" => FormatAlign::Distributed,
+            _ => return Err(invalid_arg(format!("Invalid alignment: {align}"))),
+        });
+        Ok(())
     }
 
     /// Set vertical alignment
     #[napi]
     pub fn set_vertical_align(&mut self, align: String) -> Result<()> {
-        match align.as_str() {
-            "top" | "center" | "bottom" | "justify" | "distributed" => {
-                self.properties_mut().vertical_align = Some(align);
-                Ok(())
+        self.properties_mut().vertical_align = Some(match align.as_str() {
+            "general" => FormatAlign::General,
+            "top" => FormatAlign::Top,
+            "center" => FormatAlign::VerticalCenter,
+            "bottom" => FormatAlign::Bottom,
+            "justify" => FormatAlign::VerticalJustify,
+            "distributed" => FormatAlign::VerticalDistributed,
+            _ => {
+                return Err(invalid_arg(format!("Invalid vertical alignment: {align}")));
             }
-            _ => Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid vertical alignment: {}", align),
-            )),
-        }
+        });
+        Ok(())
     }
 
     /// Set border style
     #[napi]
     pub fn set_border(&mut self, border: String) -> Result<()> {
-        self.properties_mut().border = Some(parse_border(&border)?);
+        self.properties_mut().borders.all = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set number format
     #[napi]
     pub fn set_num_format(&mut self, num_format: String) -> Result<()> {
-        self.properties_mut().num_format = Some(num_format);
+        self.properties_mut().num_format = Some(NumFormat::Custom(num_format));
+        Ok(())
+    }
+
+    /// Set one of Excel's built-in number formats by its index
+    #[napi]
+    pub fn set_num_format_index(&mut self, index: f64) -> Result<()> {
+        // The indices between have no format that is the same in every language.
+        let built_in = index.fract() == 0.0
+            && ((0.0..=22.0).contains(&index) || (37.0..=49.0).contains(&index));
+        if !built_in {
+            return Err(invalid_arg(format!(
+                "The number format index must be a whole number from 0 to 22 or from 37 to 49, got {index}"
+            )));
+        }
+        self.properties_mut().num_format = Some(NumFormat::Index(index as u8));
         Ok(())
     }
 
@@ -162,6 +254,7 @@ impl RuscFormat {
         self.properties_mut().font_name = Some(font_name);
         Ok(())
     }
+
     /// Set whether the font uses a body, headings, or custom font scheme.
     #[napi]
     pub fn set_font_scheme(&mut self, scheme: String) -> Result<()> {
@@ -182,22 +275,38 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Set the font family number (0-14)
+    #[napi]
+    pub fn set_font_family(&mut self, family: f64) -> Result<()> {
+        let family = whole_number("The font family", family, 0.0, 14.0)?;
+        self.properties_mut().font_family = Some(family as u8);
+        Ok(())
+    }
+
+    /// Set the font character set (0-255)
+    #[napi]
+    pub fn set_font_charset(&mut self, charset: f64) -> Result<()> {
+        let charset = whole_number("The font character set", charset, 0.0, 255.0)?;
+        self.properties_mut().font_charset = Some(charset as u8);
+        Ok(())
+    }
+
     /// Set text underline style
     #[napi]
     pub fn set_underline(&mut self, underline: String) -> Result<()> {
-        match underline.as_str() {
-            "single" | "double" | "singleAccounting" | "doubleAccounting" => {
-                self.properties_mut().underline = Some(underline);
-                Ok(())
+        self.properties_mut().underline = Some(match underline.as_str() {
+            "none" => FormatUnderline::None,
+            "single" => FormatUnderline::Single,
+            "double" => FormatUnderline::Double,
+            "singleAccounting" => FormatUnderline::SingleAccounting,
+            "doubleAccounting" => FormatUnderline::DoubleAccounting,
+            _ => {
+                return Err(invalid_arg(format!(
+                    "Invalid underline style: {underline}. Valid values: 'none', 'single', 'double', 'singleAccounting', 'doubleAccounting'"
+                )));
             }
-            _ => Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Invalid underline style: {}. Valid values: 'single', 'double', 'singleAccounting', 'doubleAccounting'",
-                    underline
-                ),
-            )),
-        }
+        });
+        Ok(())
     }
 
     /// Set strikethrough text
@@ -207,10 +316,17 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Turn strikethrough text off
+    #[napi]
+    pub fn unset_strikethrough(&mut self) -> Result<()> {
+        self.properties_mut().strikethrough = false;
+        Ok(())
+    }
+
     /// Set foreground color (for patterns)
     #[napi]
     pub fn set_foreground_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().foreground_color = Some(parse_color(&color)?);
+        self.properties_mut().foreground_color = Some(parse_fill_color(&color)?);
         Ok(())
     }
 
@@ -218,6 +334,7 @@ impl RuscFormat {
     #[napi]
     pub fn set_pattern(&mut self, pattern: String) -> Result<()> {
         let pattern_enum = match pattern.as_str() {
+            "none" => FormatPattern::None,
             "solid" => FormatPattern::Solid,
             "mediumGray" => FormatPattern::MediumGray,
             "darkGray" => FormatPattern::DarkGray,
@@ -254,6 +371,13 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Turn text wrapping off
+    #[napi]
+    pub fn unset_text_wrap(&mut self) -> Result<()> {
+        self.properties_mut().text_wrap = false;
+        Ok(())
+    }
+
     /// Set text indentation level (0-15)
     #[napi]
     pub fn set_indent(&mut self, indent: u32) -> Result<()> {
@@ -287,66 +411,73 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Turn shrinking of text off
+    #[napi]
+    pub fn unset_shrink(&mut self) -> Result<()> {
+        self.properties_mut().shrink = false;
+        Ok(())
+    }
+
     /// Set top border style
     #[napi]
     pub fn set_border_top(&mut self, border: String) -> Result<()> {
-        self.properties_mut().border_top = Some(parse_border(&border)?);
+        self.properties_mut().borders.top = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set bottom border style
     #[napi]
     pub fn set_border_bottom(&mut self, border: String) -> Result<()> {
-        self.properties_mut().border_bottom = Some(parse_border(&border)?);
+        self.properties_mut().borders.bottom = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set left border style
     #[napi]
     pub fn set_border_left(&mut self, border: String) -> Result<()> {
-        self.properties_mut().border_left = Some(parse_border(&border)?);
+        self.properties_mut().borders.left = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set right border style
     #[napi]
     pub fn set_border_right(&mut self, border: String) -> Result<()> {
-        self.properties_mut().border_right = Some(parse_border(&border)?);
+        self.properties_mut().borders.right = Some(parse_border(&border)?);
         Ok(())
     }
 
     /// Set color for all borders
     #[napi]
     pub fn set_border_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_color = Some(parse_color(&color)?);
+        self.properties_mut().border_colors.all = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
     /// Set top border color
     #[napi]
     pub fn set_border_top_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_top_color = Some(parse_color(&color)?);
+        self.properties_mut().border_colors.top = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
     /// Set bottom border color
     #[napi]
     pub fn set_border_bottom_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_bottom_color = Some(parse_color(&color)?);
+        self.properties_mut().border_colors.bottom = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
     /// Set left border color
     #[napi]
     pub fn set_border_left_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_left_color = Some(parse_color(&color)?);
+        self.properties_mut().border_colors.left = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
     /// Set right border color
     #[napi]
     pub fn set_border_right_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_right_color = Some(parse_color(&color)?);
+        self.properties_mut().border_colors.right = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
@@ -371,17 +502,25 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Show formulas in cell again
+    #[napi]
+    pub fn unset_hidden(&mut self) -> Result<()> {
+        self.properties_mut().hidden = false;
+        Ok(())
+    }
+
     /// Set font script (superscript or subscript)
     #[napi]
     pub fn set_font_script(&mut self, script: String) -> Result<()> {
         self.properties_mut().font_script = Some(match script.to_lowercase().as_str() {
+            "none" => FormatScript::None,
             "superscript" => FormatScript::Superscript,
             "subscript" => FormatScript::Subscript,
             _ => {
                 return Err(Error::new(
                     Status::InvalidArg,
                     format!(
-                        "Invalid font script: {}. Use 'superscript' or 'subscript'",
+                        "Invalid font script: {}. Use 'superscript', 'subscript' or 'none'",
                         script
                     ),
                 ));
@@ -400,7 +539,7 @@ impl RuscFormat {
     /// Set diagonal border color
     #[napi]
     pub fn set_border_diagonal_color(&mut self, color: String) -> Result<()> {
-        self.properties_mut().border_diagonal_color = Some(parse_color(&color)?);
+        self.properties_mut().border_diagonal_color = Some(parse_cell_color(&color)?);
         Ok(())
     }
 
@@ -409,6 +548,7 @@ impl RuscFormat {
     pub fn set_border_diagonal_type(&mut self, border_type: String) -> Result<()> {
         self.properties_mut().border_diagonal_type =
             Some(match border_type.to_lowercase().as_str() {
+                "none" => FormatDiagonalBorder::None,
                 "up" => FormatDiagonalBorder::BorderUp,
                 "down" => FormatDiagonalBorder::BorderDown,
                 "both" | "updown" => FormatDiagonalBorder::BorderUpDown,
@@ -416,7 +556,7 @@ impl RuscFormat {
                     return Err(Error::new(
                         Status::InvalidArg,
                         format!(
-                            "Invalid diagonal border type: {}. Use 'up', 'down', or 'both'",
+                            "Invalid diagonal border type: {}. Use 'up', 'down', 'both' or 'none'",
                             border_type
                         ),
                     ));
@@ -445,6 +585,56 @@ impl RuscFormat {
         Ok(())
     }
 
+    /// Turn the quote prefix off
+    #[napi]
+    pub fn unset_quote_prefix(&mut self) -> Result<()> {
+        self.properties_mut().quote_prefix = false;
+        Ok(())
+    }
+
+    /// Show the boolean value of the cell as a checkbox
+    #[napi]
+    pub fn set_checkbox(&mut self) -> Result<()> {
+        self.properties_mut().checkbox = true;
+        Ok(())
+    }
+
+    /// Show the boolean value of the cell as text
+    #[napi]
+    pub fn unset_checkbox(&mut self) -> Result<()> {
+        self.properties_mut().checkbox = false;
+        Ok(())
+    }
+
+    /// Use the "Hyperlink" cell style, with its color and underline
+    #[napi]
+    pub fn set_hyperlink(&mut self) -> Result<()> {
+        let properties = self.properties_mut();
+        properties.hyperlink = true;
+        // The style brings the link color, which can't be set on its own.
+        properties.font_color = None;
+        properties.underline = Some(FormatUnderline::Single);
+        properties.font_scheme = Some(FontScheme::None);
+        Ok(())
+    }
+
+    /// Stop using the "Hyperlink" cell style and its color, but keep the underline
+    #[napi]
+    pub fn unset_hyperlink_style(&mut self) -> Result<()> {
+        self.properties_mut().hyperlink = false;
+        Ok(())
+    }
+
+    /// Create a format with the properties of this one and, where it has none,
+    /// those of `other`
+    #[napi]
+    pub fn merge(&self, other: &RuscFormat) -> RuscFormat {
+        RuscFormat {
+            properties: self.properties.merge(&other.properties),
+            built: OnceLock::new(),
+        }
+    }
+
     /// Whether the format sets a number format of its own.
     pub(crate) fn has_num_format(&self) -> bool {
         self.properties.num_format.is_some()
@@ -464,9 +654,93 @@ impl RuscFormat {
 }
 
 impl FormatProperties {
+    /// Fills in the properties that aren't set, or have Excel's default, with
+    /// those of `other`. What is turned on in either one stays on.
+    fn merge(&self, other: &Self) -> Self {
+        Self {
+            bold: self.bold || other.bold,
+            italic: self.italic || other.italic,
+            font_size: own_or(&self.font_size, &other.font_size, 11.0),
+            font_name: own_or(&self.font_name, &other.font_name, "Calibri".to_string()),
+            font_scheme: own_or(
+                &self.used_font_scheme(),
+                &other.used_font_scheme(),
+                FontScheme::Body,
+            ),
+            font_family: own_or(&self.font_family, &other.font_family, 2),
+            font_charset: own_or(&self.font_charset, &other.font_charset, 0),
+            font_color: if self.hyperlink && self.font_color.is_none() {
+                None
+            } else {
+                own_or(&self.font_color, &other.font_color, Color::Default)
+            },
+            underline: own_or(&self.underline, &other.underline, FormatUnderline::None),
+            strikethrough: self.strikethrough || other.strikethrough,
+            font_script: own_or(&self.font_script, &other.font_script, FormatScript::None),
+            background_color: own_or(
+                &self.background_color,
+                &other.background_color,
+                Color::Default,
+            ),
+            foreground_color: own_or(
+                &self.foreground_color,
+                &other.foreground_color,
+                Color::Default,
+            ),
+            pattern: own_or(&self.pattern, &other.pattern, FormatPattern::None),
+            align: own_or(&self.align, &other.align, FormatAlign::General),
+            vertical_align: own_or(
+                &self.vertical_align,
+                &other.vertical_align,
+                FormatAlign::General,
+            ),
+            text_wrap: self.text_wrap || other.text_wrap,
+            indent: own_or(&self.indent, &other.indent, 0),
+            rotation: own_or(&self.rotation, &other.rotation, 0),
+            shrink: self.shrink || other.shrink,
+            reading_direction: own_or(&self.reading_direction, &other.reading_direction, 0),
+            borders: self.borders.merge(other.borders),
+            border_colors: self.border_colors.merge(other.border_colors),
+            border_diagonal: own_or(
+                &self.border_diagonal,
+                &other.border_diagonal,
+                FormatBorder::None,
+            ),
+            border_diagonal_color: own_or(
+                &self.border_diagonal_color,
+                &other.border_diagonal_color,
+                Color::Default,
+            ),
+            border_diagonal_type: own_or(
+                &self.border_diagonal_type,
+                &other.border_diagonal_type,
+                FormatDiagonalBorder::None,
+            ),
+            num_format: own_or(&self.num_format, &other.num_format, NumFormat::Index(0)),
+            unlocked: self.unlocked || other.unlocked,
+            hidden: self.hidden || other.hidden,
+            quote_prefix: self.quote_prefix || other.quote_prefix,
+            hyperlink: self.hyperlink,
+            checkbox: self.checkbox || other.checkbox,
+        }
+    }
+
+    /// The font scheme. A font set by name doesn't belong to the theme unless
+    /// a scheme is set as well.
+    fn used_font_scheme(&self) -> Option<FontScheme> {
+        self.font_scheme
+            .or(self.font_name.as_ref().map(|_| FontScheme::None))
+    }
+
     /// Builds the `rust_xlsxwriter` format with these properties.
     fn build(&self) -> Format {
         let mut fmt = Format::new();
+
+        // The style comes with a color, an underline and a font scheme, which
+        // the properties below can change.
+        if self.hyperlink {
+            fmt = fmt.set_hyperlink();
+        }
 
         // Font properties
         if self.bold {
@@ -492,19 +766,21 @@ impl FormatProperties {
         if let Some(scheme) = self.font_scheme {
             fmt = fmt.set_font_scheme(scheme);
         }
+
+        if let Some(family) = self.font_family {
+            fmt = fmt.set_font_family(family);
+        }
+
+        if let Some(charset) = self.font_charset {
+            fmt = fmt.set_font_charset(charset);
+        }
+
         if let Some(color) = self.font_color {
             fmt = fmt.set_font_color(color);
         }
 
-        if let Some(ref underline) = self.underline {
-            let underline_enum = match underline.as_str() {
-                "single" => FormatUnderline::Single,
-                "double" => FormatUnderline::Double,
-                "singleAccounting" => FormatUnderline::SingleAccounting,
-                "doubleAccounting" => FormatUnderline::DoubleAccounting,
-                _ => FormatUnderline::Single,
-            };
-            fmt = fmt.set_underline(underline_enum);
+        if let Some(underline) = self.underline {
+            fmt = fmt.set_underline(underline);
         }
 
         // Fill/background properties
@@ -521,30 +797,13 @@ impl FormatProperties {
         }
 
         // Alignment properties
-        if let Some(ref align) = self.align {
-            let align_enum = match align.as_str() {
-                "left" => FormatAlign::Left,
-                "center" => FormatAlign::Center,
-                "right" => FormatAlign::Right,
-                "fill" => FormatAlign::Fill,
-                "justify" => FormatAlign::Justify,
-                "centerAcross" => FormatAlign::CenterAcross,
-                "distributed" => FormatAlign::Distributed,
-                _ => FormatAlign::Left,
-            };
-            fmt = fmt.set_align(align_enum);
-        }
-
-        if let Some(ref align) = self.vertical_align {
-            let align_enum = match align.as_str() {
-                "top" => FormatAlign::Top,
-                "center" => FormatAlign::VerticalCenter,
-                "bottom" => FormatAlign::Bottom,
-                "justify" => FormatAlign::VerticalJustify,
-                "distributed" => FormatAlign::VerticalDistributed,
-                _ => FormatAlign::Top,
-            };
-            fmt = fmt.set_align(align_enum);
+        // A new format has the general alignment in both directions.
+        for align in [self.align, self.vertical_align]
+            .into_iter()
+            .flatten()
+            .filter(|align| *align != FormatAlign::General)
+        {
+            fmt = fmt.set_align(align);
         }
 
         if self.text_wrap {
@@ -564,49 +823,51 @@ impl FormatProperties {
         }
 
         // Border properties
-        if let Some(border) = self.border {
+        if let Some(border) = self.borders.all {
             fmt = fmt.set_border(border);
         }
 
-        if let Some(border) = self.border_top {
+        if let Some(border) = self.borders.top {
             fmt = fmt.set_border_top(border);
         }
 
-        if let Some(border) = self.border_bottom {
+        if let Some(border) = self.borders.bottom {
             fmt = fmt.set_border_bottom(border);
         }
 
-        if let Some(border) = self.border_left {
+        if let Some(border) = self.borders.left {
             fmt = fmt.set_border_left(border);
         }
 
-        if let Some(border) = self.border_right {
+        if let Some(border) = self.borders.right {
             fmt = fmt.set_border_right(border);
         }
 
-        if let Some(color) = self.border_color {
+        if let Some(color) = self.border_colors.all {
             fmt = fmt.set_border_color(color);
         }
 
-        if let Some(color) = self.border_top_color {
+        if let Some(color) = self.border_colors.top {
             fmt = fmt.set_border_top_color(color);
         }
 
-        if let Some(color) = self.border_bottom_color {
+        if let Some(color) = self.border_colors.bottom {
             fmt = fmt.set_border_bottom_color(color);
         }
 
-        if let Some(color) = self.border_left_color {
+        if let Some(color) = self.border_colors.left {
             fmt = fmt.set_border_left_color(color);
         }
 
-        if let Some(color) = self.border_right_color {
+        if let Some(color) = self.border_colors.right {
             fmt = fmt.set_border_right_color(color);
         }
 
         // Number format
-        if let Some(ref num_format) = self.num_format {
-            fmt = fmt.set_num_format(num_format);
+        match &self.num_format {
+            Some(NumFormat::Custom(num_format)) => fmt = fmt.set_num_format(num_format),
+            Some(NumFormat::Index(index)) => fmt = fmt.set_num_format_index(*index),
+            None => {}
         }
 
         // Protection
@@ -644,6 +905,11 @@ impl FormatProperties {
         // Quote prefix
         if self.quote_prefix {
             fmt = fmt.set_quote_prefix();
+        }
+
+        // Checkbox
+        if self.checkbox {
+            fmt = fmt.set_checkbox();
         }
 
         fmt

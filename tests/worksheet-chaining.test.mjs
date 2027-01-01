@@ -195,9 +195,10 @@ const notChainable = ['name'];
 
 describe('Worksheet method chaining', () => {
   test('the tables above list every method of Worksheet', () => {
-    const methods = Object.getOwnPropertyNames(Worksheet.prototype).filter(
-      (name) => name !== 'constructor',
-    );
+    // The methods that a chartsheet also has are in the base class.
+    const methods = [Worksheet.prototype, Object.getPrototypeOf(Worksheet.prototype)]
+      .flatMap((prototype) => Object.getOwnPropertyNames(prototype))
+      .filter((name) => name !== 'constructor');
     const listed = [...Object.keys(chainable), ...chainableAfterSetup, ...notChainable];
     expect(listed.toSorted()).toEqual(methods.toSorted());
   });

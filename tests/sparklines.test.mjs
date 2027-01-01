@@ -633,3 +633,93 @@ describe('Sparkline color values', () => {
     }
   });
 });
+
+const invalidArg = (message) =>
+  expect.objectContaining({ code: 'InvalidArg', message: expect.stringContaining(message) });
+
+/** The sparkline groups of a worksheet named Data, to which `add` adds them. */
+function sparklineXml(add) {
+  const workbook = new Workbook();
+  const worksheet = workbook.addWorksheet('Data');
+  add(worksheet);
+  const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
+  return /<x14:sparklineGroups.*<\/x14:sparklineGroups>/.exec(sheet)[0];
+}
+
+const ofOne = (sparkline) => sparklineXml((worksheet) => worksheet.addSparkline(0, 0, sparkline));
+
+/** The cells of a sparkline group in B10:D10 with the ranges that they show. */
+const ranges = (sparkline) =>
+  [
+    ...sparklineXml((worksheet) => worksheet.addSparklineGroup(9, 1, 9, 3, sparkline)).matchAll(
+      /<xm:f>([^<]*)<\/xm:f><xm:sqref>([^<]*)</g,
+    ),
+  ].map(([, range, cell]) => [cell, range]);
+
+describe('Sparkline ranges XLSX output', () => {
+  it('takes the position of a range', () => {
+    expect(ofOne(new Sparkline().setRange('Data', 0, 1, 0, 5))).toContain(
+      '<xm:f>Data!B1:F1</xm:f>',
+    );
+    expect(ofOne(new Sparkline().setRange("It's", 2, 0, 6, 0))).toContain(
+      "<xm:f>'It''s'!A3:A7</xm:f>",
+    );
+    // The last call counts, in both forms.
+    expect(ofOne(new Sparkline().setRange('B1:F1').setRange('Other', 0, 0, 0, 3))).toContain(
+      '<xm:f>Other!A1:D1</xm:f>',
+    );
+    expect(ofOne(new Sparkline().setRange('Other', 0, 0, 0, 3).setRange('B1:F1'))).toContain(
+      '<xm:f>Data!B1:F1</xm:f>',
+    );
+  });
+
+  it.each([
+    [['A2:E2'], 'Data!A2:E2'],
+    [['$A$2:$E$2'], 'Data!A2:E2'],
+    [["'My dates'!A2:A6"], "'My dates'!A2:A6"],
+    [['My dates', 1, 0, 1, 4], "'My dates'!A2:E2"],
+  ])('writes the date range %j', (range, written) => {
+    const xml = ofOne(new Sparkline().setRange('A1:E1').setDateRange(...range));
+    expect(xml).toContain('<x14:sparklineGroup dateAxis="1"');
+    expect(xml).toContain(`<xm:f>${written}</xm:f><x14:sparklines>`);
+  });
+
+  it('writes no date axis by default', () => {
+    expect(ofOne(new Sparkline().setRange('A1:E1'))).not.toContain('dateAxis');
+  });
+
+  it.each([
+    [['A1:B2'], 'must be one row or one column'],
+    [['Data', 0, 0, 1, 1], 'must be one row or one column'],
+    [['nonsense'], 'Invalid sparkline date range: nonsense'],
+    [[''], 'Invalid sparkline date range'],
+    [['Data', -1, 0, 0, 4], ''],
+    [['Data', 0, 0, 0, 16_384], ''],
+    [['Data', 0, 0, 0, 1.5], ''],
+    [['Data', 0, 4, 0, 0], ''],
+    [['a/b', 0, 0, 0, 4], 'a/b'],
+  ])('rejects the date range %j', (range, message) => {
+    expect(() => new Sparkline().setDateRange(...range)).toThrow(invalidArg(message));
+  });
+
+  it.each([[['Data', 0, 0, 1_048_576, 0]], [['Data', 0, 0, 0, Number.NaN]], [['', 0, 0, 0, 4]]])(
+    'rejects the range %j',
+    (range) => {
+      expect(() => new Sparkline().setRange(...range)).toThrow(invalidArg(''));
+    },
+  );
+
+  it('gives a group the rows or the columns of the range', () => {
+    expect(ranges(new Sparkline().setRange('B2:D9').setColumnOrder(true))).toEqual([
+      ['B10', 'Data!B2:B9'],
+      ['C10', 'Data!C2:C9'],
+      ['D10', 'Data!D2:D9'],
+    ]);
+    const rows = new Sparkline().setRange('B2:F4').setColumnOrder(true).setColumnOrder(false);
+    expect(ranges(rows)).toEqual([
+      ['B10', 'Data!B2:F2'],
+      ['C10', 'Data!B3:F3'],
+      ['D10', 'Data!B4:F4'],
+    ]);
+  });
+});

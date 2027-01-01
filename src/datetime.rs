@@ -76,6 +76,11 @@ pub struct RuscTimeParts {
 /// The Excel datetime of a JavaScript `Date`, read as UTC. `name` names the value
 /// in errors, e.g. `"validation date"`.
 pub(crate) fn from_js_date(name: &str, date: &Unknown<'_>) -> Result<ExcelDateTime> {
+    from_js_time(js_date_time(name, date)?).map_err(|e| invalid_arg(format!("Invalid {name}: {e}")))
+}
+
+/// The milliseconds since the Unix epoch of a JavaScript `Date`.
+fn js_date_time(name: &str, date: &Unknown<'_>) -> Result<f64> {
     if !date.is_date()? {
         return Err(invalid_arg(format!("Unsupported {name}: expected a Date")));
     }
@@ -84,17 +89,31 @@ pub(crate) fn from_js_date(name: &str, date: &Unknown<'_>) -> Result<ExcelDateTi
     if time.is_nan() {
         return Err(invalid_arg(format!("Unsupported {name}: Invalid Date")));
     }
-    from_js_time(time).map_err(|e| invalid_arg(format!("Invalid {name}: {e}")))
+    Ok(time)
 }
 
 /// The Excel datetime of a JavaScript value in one of the forms that
 /// `writeDatetime()` takes: a `Date`, a Unix timestamp in seconds, an ISO 8601
 /// string or an object with the parts. Unlike there, every part is checked.
 pub(crate) fn datetime_from_js(name: &str, value: &Unknown<'_>) -> Result<ExcelDateTime> {
+    read_datetime(name, value, |seconds| seconds)
+}
+
+/// Like [`datetime_from_js()`], but without the fraction of a second. Document
+/// properties have whole seconds, and `rust_xlsxwriter` writes a wrong date for
+/// an `ExcelDateTime` made from a serial number, as one with milliseconds is.
+pub(crate) fn whole_second_from_js(name: &str, value: &Unknown<'_>) -> Result<ExcelDateTime> {
+    read_datetime(name, value, f64::floor)
+}
+
+/// Reads a datetime for [`datetime_from_js()`]. `round` rounds its seconds.
+fn read_datetime(name: &str, value: &Unknown<'_>, round: fn(f64) -> f64) -> Result<ExcelDateTime> {
+    let invalid = |e: XlsxError| invalid_arg(format!("Invalid {name}: {e}"));
     // SAFETY: each `cast` follows the `get_type()` check for its type.
     match value.get_type()? {
-        ValueType::Number => from_timestamp(unsafe { value.cast()? })
-            .map_err(|e| invalid_arg(format!("Invalid {name}: {e}"))),
+        ValueType::Number => {
+            from_timestamp(round(unsafe { value.cast::<f64>()? })).map_err(invalid)
+        }
         ValueType::String => {
             let text: String = unsafe { value.cast()? };
             let (date, time) = parse_datetime(&text).ok_or_else(|| {
@@ -102,16 +121,20 @@ pub(crate) fn datetime_from_js(name: &str, value: &Unknown<'_>) -> Result<ExcelD
                     "Invalid {name}: {text}. Use 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS'"
                 ))
             })?;
-            datetime_from_parts(name, date, time)
+            datetime_from_parts(name, date, time, round)
         }
-        ValueType::Object if value.is_date()? => from_js_date(name, value),
+        ValueType::Object if value.is_date()? => {
+            let time = js_date_time(name, value)?;
+            let millis = time.rem_euclid(1000.0);
+            from_js_time(time - millis + round(millis / 1000.0) * 1000.0).map_err(invalid)
+        }
         ValueType::Object if !value.is_array()? => {
             let parts: RuscDatetimeParts = unsafe { value.cast()? };
             let time = match (parts.hour, parts.min, parts.sec) {
                 (None, None, None) => None,
                 (hour, min, sec) => Some([hour, min, sec].map(Option::unwrap_or_default)),
             };
-            datetime_from_parts(name, [parts.year, parts.month, parts.day], time)
+            datetime_from_parts(name, [parts.year, parts.month, parts.day], time, round)
         }
         _ => Err(invalid_arg(format!(
             "Unsupported {name}. Use a Date, a Unix timestamp, an ISO 8601 string or an object with year, month and day"
@@ -154,6 +177,7 @@ fn datetime_from_parts(
     name: &str,
     [year, month, day]: [f64; 3],
     time: Option<[f64; 3]>,
+    round: fn(f64) -> f64,
 ) -> Result<ExcelDateTime> {
     let invalid = |e: XlsxError| invalid_arg(format!("Invalid {name}: {e}"));
     let year = whole_number(&format!("The year of a {name}"), year, 1900.0, 9999.0)?;
@@ -163,7 +187,7 @@ fn datetime_from_parts(
     match time {
         Some(time) => {
             let (hour, min, sec) = check_time(name, time)?;
-            date.and_hms(hour, min, sec).map_err(invalid)
+            date.and_hms(hour, min, round(sec)).map_err(invalid)
         }
         None => Ok(date),
     }

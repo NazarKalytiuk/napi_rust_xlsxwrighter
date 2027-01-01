@@ -252,11 +252,19 @@
 
 ### 8. Решта
 
-- [ ] **`Format` (49):** `unset*`, `setCheckbox`, `setNumFormatIndex`, `setFontCharset`, `setFontFamily`, `merge`; значення `None` для рамок, підкреслення, візерунка й script.
-- [ ] **`Shape` (19):** градієнт, `setUrl`, `setTextLink`, решта `ShapeFont`.
-- [ ] **`Workbook` (15):** `addChartsheet` (після етапу 6; разом із ним `Worksheet.setZoomToFit`, 1 рядок), `setVbaName`, `addVbaProjectWithSignature`, `addCustomUi`, доступ до аркушів за назвою чи індексом.
-- [ ] **`Table` (10):** формати колонок, вимкнення autofilter, власні формули підсумків.
-- [ ] **Дрібне (14):** `Note` (4), `DocProperties` – власні властивості й дата створення (3), `Sparkline` (3), `Color` (3), `Image.setUrl` (1).
+- [x] **`Format` (49):** `unset*`, `setCheckbox`, `setHyperlink`, `setNumFormatIndex`, `setFontCharset`, `setFontFamily`, `merge`; значення `'none'`, `'general'`, `'default'` і `'automatic'`.
+- [x] **`Shape` (19):** `ShapeGradientFill`, `setUrl`, `setTextLink`, решта `ShapeFont`, крім `setRightToLeft`: upstream його не записує.
+- [x] **`Workbook` (15):** `addChartsheet` і клас `Chartsheet` (`insertChart`, `setZoomToFit`), `setVbaName`, `addVbaProjectWithSignature`, `addCustomUi`, `worksheets`, `worksheetFromIndex`/`worksheetFromName` і такі самі методи для chartsheet.
+- [x] **`Table` (10):** формати колонок і заголовків, `setAutofilter`, власні формули підсумків, `setTotalFunction('none')`.
+- [x] **Дрібне (14):** `Note` (без object movement: upstream його не записує), власні властивості й дата створення в `DocProperties`, діапазони `Sparkline`, `Color`, `Image.setUrl`.
+
+Ухвалена поведінка:
+
+- `Chartsheet` має лише ті методи, які діють на такому аркуші: назва, вкладка, масштаб, друк, колонтитули, захист. Аркуш без діаграми дає помилку під час збереження.
+- Пошук за назвою чи індексом повертає той самий об'єкт, що й `add*`. Метод для worksheet відхиляє chartsheet і навпаки.
+- У `Format.merge()` перевагу мають властивості формату, на якому викликано метод. Інший формат не змінюється, і пізніші його зміни на результат не впливають.
+- Файли VBA й підпису перевіряються під час додавання: upstream приймає будь-який файл, а за відсутнього підпису лишає проєкт без нього.
+- `Shape.setUrl()` відхиляє зовнішнє посилання з `#`, а аркуш – фігуру з посиланням поруч із двома чи більше діаграмами: upstream 0.107.0 записує обидва випадки неправильно.
 
 ## Рішення, які треба ухвалити
 
@@ -267,7 +275,7 @@
 | Самостійні аркуші (`Worksheet::new`, `new_chartsheet`, `Worksheet::set_default_format`) | 3 | Не додавати: аркуші пакета завжди належать workbook. |
 | `IgnoreError::iterator`, `Comment` | 2 | Вирішено на етапі 0. `Comment` – N/A: публічна лише назва типу, без конструктора, полів і методів. `IgnoreError::iterator` лишається MISSING: це звичайна функція, яка під час виконання повертає всі варіанти, а в JavaScript такого переліку немає (`IgnoreErrorType` – лише тип). Відповідником був би експортований масив значень; поки не плануємо. |
 
-У `Workbook` (етап 8) так само під питанням `push_worksheet`, `new_worksheet_with_*` і `worksheets_mut`.
+Рекомендації прийнято. За тим самим правилом `push_worksheet` і `new_worksheet_with_*` не додано. Замість `worksheets_mut` є `worksheets()`: аркуші зі списку можна змінювати, але не переставляти чи видаляти.
 
 ## Правила для кожного PR
 
@@ -289,3 +297,28 @@ npm run coverage:sync && npm run check
 ## Релізи
 
 Усі етапи додають можливості без порушення сумісності, тому це minor-версії. Зручний поділ: етапи 0–3, етап 4, етап 5, діаграми, зведені таблиці, решта.
+
+## Підсумок
+
+| | Full | Partial | Missing | Denominator | Full % |
+|---|---:|---:|---:|---:|---:|
+| Старт | 592 | 274 | 731 | 1597 | 37,1% |
+| Після етапу 8 | 1436 | 143 | 17 | 1596 | 90,0% |
+
+Кожен із 160 незакритих рядків має в чеклісті пояснення. За причинами:
+
+| Причина | Рядки |
+|---|---:|
+| Немає структурованих помилок (`XlsxError`) | 72 |
+| Помилки й обмеження upstream 0.107.0: метод відхиляє такі випадки, описує їх у gap або його немає | 36 |
+| Інша форма в JavaScript: типи значень у `write*`, діапазони-рядки замість `ChartRange`, `saveToStream`, `IgnoreError::iterator` тощо | 19 |
+| Немає публічного класу `ExcelDateTime` | 12 |
+| Наявні методи не зроблено суворішими заради сумісності: від'ємні зсуви, `NaN` у валідації, `setIndent` понад 15 тощо | 11 |
+| Немає самостійних аркушів | 7 |
+| `Color`: скинути колір можна лише у форматі клітинки та на вкладці | 3 |
+
+Лишилося зробити:
+
+- [ ] Відкрити в Excel книги з новими можливостями (етапи 3–8): тести перевіряють лише XML.
+- [ ] Повідомити автора upstream про помилки, перелічені в gap-текстах.
+- [ ] Після оновлення `rust_xlsxwriter` переглянути рядки, у gap яких згадано `0.107.0`.

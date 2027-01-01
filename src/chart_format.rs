@@ -13,10 +13,11 @@ use rust_xlsxwriter::{
 };
 
 use crate::drawing::{
-    check_font_size, check_gradient_stops, check_line_width, parse_dash_type, parse_gradient_angle,
-    parse_gradient_stop, parse_gradient_type, parse_pattern, parse_transparency,
+    check_font_size, check_gradient_stops, check_line_width, parse_character_set, parse_dash_type,
+    parse_gradient_angle, parse_gradient_stop, parse_gradient_type, parse_pattern,
+    parse_pitch_family, parse_transparency,
 };
-use crate::utils::{invalid_arg, parse_color, whole_number};
+use crate::utils::{invalid_arg, parse_color};
 
 /// What the `setFormat()` methods of chart elements take: a format, or one
 /// line or fill as the whole format.
@@ -544,13 +545,7 @@ impl RuscChartFont {
     /// the pitch (0 to 2) plus the family (0 to 5) times 16
     #[napi]
     pub fn set_pitch_family(&mut self, family: f64) -> Result<&Self> {
-        // The values that DrawingML lists.
-        let family = whole_number("Chart font pitch family", family, 0.0, 255.0)? as u8;
-        if family % 16 > 2 || family / 16 > 5 {
-            return Err(invalid_arg(format!(
-                "Chart font pitch family must be a pitch from 0 to 2 plus 16 times a family from 0 to 5, got {family}"
-            )));
-        }
+        let family = parse_pitch_family("Chart font pitch family", family)?;
         self.font.set_pitch_family(family);
         Ok(self)
     }
@@ -558,10 +553,8 @@ impl RuscChartFont {
     /// Set the character set of the font, from 0 to 127
     #[napi]
     pub fn set_character_set(&mut self, character_set: f64) -> Result<&Self> {
-        // DrawingML stores the larger ones as negative numbers, but
-        // rust_xlsxwriter would write them unchanged.
-        let character_set = whole_number("Chart font character set", character_set, 0.0, 127.0)?;
-        self.font.set_character_set(character_set as u8);
+        let character_set = parse_character_set("Chart font character set", character_set)?;
+        self.font.set_character_set(character_set);
         Ok(self)
     }
 }

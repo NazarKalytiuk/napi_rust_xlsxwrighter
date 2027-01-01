@@ -8,6 +8,8 @@ use rust_xlsxwriter::{
     ConditionalFormatText, ConditionalFormatTop, ExcelDateTime, Format, Url,
 };
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::button::RuscButton;
@@ -32,17 +34,12 @@ use crate::sparkline::RuscSparkline;
 use crate::table::RuscTable;
 use crate::url::{RuscUrlData, to_url};
 use crate::utility::{col_index, row_index};
-use crate::utils::{invalid_arg, parse_color, parse_ignore_error, parse_rgb_color};
+use crate::utils::{invalid_arg, parse_color_or_default, parse_ignore_error, parse_rgb_color};
 use crate::validation::RuscDataValidation;
 
-/// Worksheet wrapper for Excel sheet manipulation
-#[napi]
-pub struct RuscWorksheet {
-    workbook: Arc<SharedWorkbook>,
-    index: usize,
-    /// Whether rows are written to disk as they are completed, in constant and
-    /// low memory mode.
-    writes_rows_to_disk: bool,
+/// What this package has to remember of a sheet, because `rust_xlsxwriter` has no
+/// getter for it. All `RuscWorksheet`s of a sheet share it.
+pub(crate) struct SheetState {
     /// The cell of the last `setFreezePanes()` call, `(0, 0)` without panes.
     freeze_cell: Cell<(u32, u16)>,
     header: RefCell<HeaderFooter>,
@@ -55,28 +52,82 @@ pub struct RuscWorksheet {
     /// The cells that pivot tables are known to have: a column with the first and
     /// the last row.
     pivot_table_cells: RefCell<Vec<(u16, u32, u32)>>,
+    objects: RefCell<DrawingObjects>,
+    is_chartsheet: bool,
 }
 
-impl RuscWorksheet {
-    pub(crate) fn new(
-        workbook: Arc<SharedWorkbook>,
-        index: usize,
-        writes_rows_to_disk: bool,
-    ) -> Self {
-        if writes_rows_to_disk {
-            workbook.note_disk_worksheet(index);
+/// The row, the column and the offsets of an object. Another object of the same kind
+/// at the same position replaces it.
+type Position = (u32, u16, u32, u32);
+
+/// The objects of a sheet that matter for the links of shapes: `rust_xlsxwriter` gives
+/// these links the id of another object if the sheet has more than one chart.
+#[derive(Default)]
+struct DrawingObjects {
+    charts: HashSet<Position>,
+    linked_shapes: HashSet<Position>,
+}
+
+impl DrawingObjects {
+    fn check_new_chart(&self, position: Position) -> Result<()> {
+        let is_new = !self.charts.contains(&position);
+        Self::check(
+            self.charts.len() + usize::from(is_new),
+            self.linked_shapes.len(),
+        )
+    }
+
+    fn check_new_linked_shape(&self) -> Result<()> {
+        Self::check(self.charts.len(), self.linked_shapes.len() + 1)
+    }
+
+    fn check(charts: usize, linked_shapes: usize) -> Result<()> {
+        if charts > 1 && linked_shapes > 0 {
+            return Err(invalid_arg(
+                "A worksheet that has a shape with a URL can only have one chart",
+            ));
         }
+        Ok(())
+    }
+}
+
+impl SheetState {
+    pub(crate) fn new(is_chartsheet: bool) -> Self {
         Self {
-            workbook,
-            index,
-            writes_rows_to_disk,
             freeze_cell: Cell::new((0, 0)),
             header: RefCell::new(HeaderFooter::new("header")),
             footer: RefCell::new(HeaderFooter::new("footer")),
             filter_automatic_off: Cell::new(false),
             hides_rows_after_saves: Cell::new(None),
             pivot_table_cells: RefCell::new(vec![]),
+            objects: RefCell::default(),
+            is_chartsheet,
         }
+    }
+}
+
+/// Worksheet wrapper for Excel sheet manipulation. It is also the one of a
+/// chartsheet, which has only a part of the methods in the public API.
+#[napi]
+pub struct RuscWorksheet {
+    workbook: Arc<SharedWorkbook>,
+    index: usize,
+    state: Rc<SheetState>,
+}
+
+impl RuscWorksheet {
+    pub(crate) fn new(workbook: Arc<SharedWorkbook>, index: usize, state: Rc<SheetState>) -> Self {
+        Self {
+            workbook,
+            index,
+            state,
+        }
+    }
+
+    /// Whether rows are written to disk as they are completed, in constant and
+    /// low memory mode.
+    fn writes_rows_to_disk(&self) -> bool {
+        self.workbook.is_disk_worksheet(self.index)
     }
 }
 
@@ -149,7 +200,7 @@ fn unsupported_cell_value(value: &Unknown<'_>, value_type: ValueType) -> Result<
 
 /// Converts the result of a fluent `rust_xlsxwriter` call into a JavaScript
 /// result, naming the failed action in the error.
-trait OrJsError {
+pub(crate) trait OrJsError {
     fn or_js_error(self, action: &str) -> Result<()>;
 }
 
@@ -232,6 +283,18 @@ fn page_breaks(breaks: &[f64], max: u32) -> Result<Vec<u32>> {
 
 #[napi]
 impl RuscWorksheet {
+    /// The position of the sheet in the workbook, from 0
+    #[napi]
+    pub fn index(&self) -> u32 {
+        self.index as u32
+    }
+
+    /// Whether the sheet is a chartsheet
+    #[napi]
+    pub fn is_chartsheet(&self) -> bool {
+        self.state.is_chartsheet
+    }
+
     /// Write a value to a cell (auto-detects type). `null` or `undefined`
     /// writes nothing, or a blank cell with the format when one is given. A
     /// `Date` is written as a UTC datetime; without a number format of its own it
@@ -1088,7 +1151,7 @@ impl RuscWorksheet {
         })?;
 
         // `rust_xlsxwriter` checks this only for a pivot table over merged cells.
-        let pivot_tables = self.pivot_table_cells.borrow();
+        let pivot_tables = self.state.pivot_table_cells.borrow();
         if let Some((col, row, _)) = pivot_tables.iter().find(|(col, first, last)| {
             (first_col..=last_col).contains(col) && first_row <= *last && last_row >= *first
         }) {
@@ -1335,7 +1398,7 @@ impl RuscWorksheet {
     pub fn set_formula_result(&self, row: u32, col: u16, result: String) -> Result<()> {
         // There `rust_xlsxwriter` looks for the formula in the row being
         // written, whatever `row` is.
-        if self.writes_rows_to_disk {
+        if self.writes_rows_to_disk() {
             return Err(Error::new(
                 Status::GenericFailure,
                 "Formula results can't be set after writing the formula in constant or low memory mode: set the result of the Formula before writing it",
@@ -1496,7 +1559,7 @@ impl RuscWorksheet {
             ws.autofilter(first_row, first_col, last_row, last_col)
                 .or_js_error("set autofilter")
         })?;
-        self.hides_rows_after_saves.set(None);
+        self.state.hides_rows_after_saves.set(None);
         Ok(())
     }
 
@@ -1505,9 +1568,9 @@ impl RuscWorksheet {
     /// constant and low memory mode need.
     #[napi]
     pub fn filter_column(&self, col: u16, condition: &RuscFilterCondition) -> Result<()> {
-        let automatic = !self.filter_automatic_off.get();
+        let automatic = !self.state.filter_automatic_off.get();
         // `rust_xlsxwriter` hides rows on saving, by the data it has in memory.
-        if automatic && self.writes_rows_to_disk {
+        if automatic && self.writes_rows_to_disk() {
             return Err(Error::new(
                 Status::GenericFailure,
                 "Filters can't hide rows that are already written to disk in constant or low memory mode: call filterAutomaticOff() first and hide each row that doesn't match with setRowHidden() before writing it",
@@ -1519,8 +1582,9 @@ impl RuscWorksheet {
             ws.filter_column(col, condition)
                 .or_js_error("filter column")
         })?;
-        if automatic && self.hides_rows_after_saves.get().is_none() {
-            self.hides_rows_after_saves
+        if automatic && self.state.hides_rows_after_saves.get().is_none() {
+            self.state
+                .hides_rows_after_saves
                 .set(Some(self.workbook.save_count()));
         }
         Ok(())
@@ -1535,8 +1599,8 @@ impl RuscWorksheet {
             ws.filter_automatic_off();
             Ok(())
         })?;
-        self.filter_automatic_off.set(true);
-        self.hides_rows_after_saves.set(None);
+        self.state.filter_automatic_off.set(true);
+        self.state.hides_rows_after_saves.set(None);
         Ok(())
     }
 
@@ -1550,7 +1614,7 @@ impl RuscWorksheet {
                 .and_then(|ws| ws.set_freeze_panes_top_cell(0, 0))
                 .or_js_error("set freeze panes")
         })?;
-        self.freeze_cell.set((row, col));
+        self.state.freeze_cell.set((row, col));
         Ok(())
     }
 
@@ -1558,7 +1622,7 @@ impl RuscWorksheet {
     /// Call it after `setFreezePanes`, which resets it.
     #[napi]
     pub fn set_freeze_panes_top_cell(&self, row: u32, col: u16) -> Result<()> {
-        let (freeze_row, freeze_col) = self.freeze_cell.get();
+        let (freeze_row, freeze_col) = self.state.freeze_cell.get();
         if (freeze_row, freeze_col) == (0, 0) {
             return Err(Error::new(
                 Status::GenericFailure,
@@ -1970,7 +2034,7 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_header(&self, header: String) -> Result<()> {
         self.with_worksheet(|ws| {
-            self.header.borrow_mut().set_text(&header)?;
+            self.state.header.borrow_mut().set_text(&header)?;
             ws.set_header(header);
             Ok(())
         })
@@ -1983,9 +2047,12 @@ impl RuscWorksheet {
     pub fn set_header_image(&self, image: &RuscImage, position: String) -> Result<()> {
         let section = Section::parse(&position)?;
         self.with_worksheet(|ws| {
-            self.header.borrow_mut().set_image(section, |position| {
-                ws.set_header_image(image.get_image(), position)
-            })
+            self.state
+                .header
+                .borrow_mut()
+                .set_image(section, |position| {
+                    ws.set_header_image(image.get_image(), position)
+                })
         })
     }
 
@@ -1993,7 +2060,7 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_footer(&self, footer: String) -> Result<()> {
         self.with_worksheet(|ws| {
-            self.footer.borrow_mut().set_text(&footer)?;
+            self.state.footer.borrow_mut().set_text(&footer)?;
             ws.set_footer(footer);
             Ok(())
         })
@@ -2006,9 +2073,12 @@ impl RuscWorksheet {
     pub fn set_footer_image(&self, image: &RuscImage, position: String) -> Result<()> {
         let section = Section::parse(&position)?;
         self.with_worksheet(|ws| {
-            self.footer.borrow_mut().set_image(section, |position| {
-                ws.set_footer_image(image.get_image(), position)
-            })
+            self.state
+                .footer
+                .borrow_mut()
+                .set_image(section, |position| {
+                    ws.set_footer_image(image.get_image(), position)
+                })
         })
     }
 
@@ -2286,7 +2356,7 @@ impl RuscWorksheet {
         Ok(())
     }
 
-    /// Set the worksheet tab color
+    /// Set the worksheet tab color; `default` removes it
     #[napi]
     pub fn set_tab_color(&self, color: String) -> Result<()> {
         let mut wb = self.workbook.lock()?;
@@ -2297,7 +2367,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        ws.set_tab_color(parse_color(&color)?);
+        ws.set_tab_color(parse_color_or_default(&color)?);
         Ok(())
     }
 
@@ -2408,6 +2478,18 @@ impl RuscWorksheet {
 
         ws.set_zoom(zoom);
         Ok(())
+    }
+
+    /// Let Excel fit the chart of a chartsheet to the window
+    #[napi]
+    pub fn set_zoom_to_fit(&self, enable: bool) -> Result<()> {
+        if !self.state.is_chartsheet {
+            return Err(invalid_arg("Only a chartsheet can be zoomed to fit"));
+        }
+        self.with_worksheet(|ws| {
+            ws.set_zoom_to_fit(enable);
+            Ok(())
+        })
     }
 
     /// Hide zero values in worksheet cells, the equivalent of turning off the
@@ -2579,24 +2661,7 @@ impl RuscWorksheet {
     /// Insert a chart at the specified cell position
     #[napi]
     pub fn insert_chart(&self, row: u32, col: u16, chart: &RuscChart) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        // Create a clone of the chart since rust_xlsxwriter takes by reference
-        // Note: This is a workaround. In the future, we might need to handle chart lifecycle differently
-        ws.insert_chart(row, col, chart.checked()?).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to insert chart: {}", e),
-            )
-        })?;
-
-        Ok(())
+        self.place_chart("insert chart", chart, (row, col, 0, 0))
     }
 
     /// Insert a chart at the specified cell position with pixel offsets
@@ -2609,23 +2674,11 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        ws.insert_chart_with_offset(row, col, chart.checked()?, x_offset, y_offset)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to insert chart with offset: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.place_chart(
+            "insert chart with offset",
+            chart,
+            (row, col, x_offset, y_offset),
+        )
     }
 
     /// Insert an image at the specified cell position
@@ -2826,7 +2879,8 @@ impl RuscWorksheet {
         wb.worksheet_from_index(self.index)
             .and_then(|ws| ws.add_pivot_table(row, col, &table).map(drop))
             .map_err(|e| invalid_arg(format!("Failed to add pivot table: {e}")))?;
-        self.pivot_table_cells
+        self.state
+            .pivot_table_cells
             .borrow_mut()
             .push((col, row, pivot_table.body_row(row)));
         Ok(())
@@ -2938,22 +2992,7 @@ impl RuscWorksheet {
     /// Insert a shape (textbox) at the specified cell position
     #[napi]
     pub fn insert_shape(&self, row: u32, col: u16, shape: &RuscShape) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        ws.insert_shape(row, col, shape.get_shape()).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to insert shape: {}", e),
-            )
-        })?;
-
-        Ok(())
+        self.place_shape("insert shape", shape, (row, col, 0, 0))
     }
 
     /// Insert a shape (textbox) at the specified cell position with pixel offsets
@@ -2966,27 +3005,46 @@ impl RuscWorksheet {
         x_offset: u32,
         y_offset: u32,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        ws.insert_shape_with_offset(row, col, shape.get_shape(), x_offset, y_offset)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to insert shape with offset: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.place_shape(
+            "insert shape with offset",
+            shape,
+            (row, col, x_offset, y_offset),
+        )
     }
 }
 
 impl RuscWorksheet {
+    fn place_chart(&self, action: &str, chart: &RuscChart, position: Position) -> Result<()> {
+        let (row, col, x_offset, y_offset) = position;
+        let chart = chart.checked()?;
+        let mut objects = self.state.objects.borrow_mut();
+        objects.check_new_chart(position)?;
+        self.with_worksheet(|ws| {
+            ws.insert_chart_with_offset(row, col, chart, x_offset, y_offset)
+                .or_js_error(action)
+        })?;
+        objects.charts.insert(position);
+        Ok(())
+    }
+
+    fn place_shape(&self, action: &str, shape: &RuscShape, position: Position) -> Result<()> {
+        let (row, col, x_offset, y_offset) = position;
+        let mut objects = self.state.objects.borrow_mut();
+        if shape.has_url() {
+            objects.check_new_linked_shape()?;
+        }
+        self.with_worksheet(|ws| {
+            ws.insert_shape_with_offset(row, col, shape.get_shape(), x_offset, y_offset)
+                .or_js_error(action)
+        })?;
+        if shape.has_url() {
+            objects.linked_shapes.insert(position);
+        } else {
+            objects.linked_shapes.remove(&position);
+        }
+        Ok(())
+    }
+
     /// Writes a URL, with the cell format when one is given.
     fn write_link(&self, row: u32, col: u16, url: &Url, format: Option<&RuscFormat>) -> Result<()> {
         self.with_worksheet(|ws| {
@@ -3001,7 +3059,7 @@ impl RuscWorksheet {
     /// Fails if a save has hidden rows for the filters of this worksheet.
     /// `rust_xlsxwriter` doesn't show them again when the filters change.
     fn check_filters_hid_no_rows(&self) -> Result<()> {
-        match self.hides_rows_after_saves.get() {
+        match self.state.hides_rows_after_saves.get() {
             Some(saves) if self.workbook.save_count() > saves => Err(Error::new(
                 Status::GenericFailure,
                 "The filters can't be changed after saving: the rows hidden by the earlier filters would stay hidden",

@@ -30,8 +30,8 @@
 - [ ] **MISSING / signature-changed** `rust_xlsxwriter::workbook::Workbook#struct::new_worksheet_with_constant_memory#function` — `(&mut Self)->rust_xlsxwriter::worksheet::Worksheet` → `(&mut Self)->core::result::Result<rust_xlsxwriter::worksheet::Worksheet,rust_xlsxwriter::error::XlsxError>`; the audited status was carried over and needs re-verification. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::new_worksheet_with_constant_memory#function -->
 - [ ] **MISSING / signature-changed** `rust_xlsxwriter::workbook::Workbook#struct::new_worksheet_with_low_memory#function` — `(&mut Self)->rust_xlsxwriter::worksheet::Worksheet` → `(&mut Self)->core::result::Result<rust_xlsxwriter::worksheet::Worksheet,rust_xlsxwriter::error::XlsxError>`; the audited status was carried over and needs re-verification. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::new_worksheet_with_low_memory#function -->
 - [x] **FULL / added** `rust_xlsxwriter::workbook::Workbook#struct::set_calculation_mode#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::set_calculation_mode#function -->
-- [ ] **PARTIAL / added** `rust_xlsxwriter::workbook::Workbook#struct::set_tab_ratio#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::set_tab_ratio#function -->
-- [ ] **PARTIAL / added** `rust_xlsxwriter::workbook::Workbook#struct::set_zip_compression_level#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::set_zip_compression_level#function -->
+- [x] **FULL / added** `rust_xlsxwriter::workbook::Workbook#struct::set_tab_ratio#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::set_tab_ratio#function -->
+- [x] **FULL / added** `rust_xlsxwriter::workbook::Workbook#struct::set_zip_compression_level#function` — Added upstream in `0.102.0`. <!-- coverage-drift:rust_xlsxwriter::workbook::Workbook#struct::set_zip_compression_level#function -->
 
 ## Worksheet (`worksheet`)
 

@@ -17,7 +17,13 @@ const props = new DocProperties()
   .setKeywords('sales, quarterly, 2025, Q4')
   .setComment('Auto-generated report from CRM data')
   .setStatus('Final')
-  .setHyperlinkBase('https://intranet.acme.com/reports/');
+  .setHyperlinkBase('https://intranet.acme.com/reports/')
+  .setCreationDatetime('2026-01-05T09:00:00')
+  // Custom properties are on the Custom tab of the advanced properties
+  .setCustomProperty('Checked by', 'Quality team')
+  .setCustomProperty('Report number', 42)
+  .setCustomProperty('Approved', true)
+  .setCustomProperty('Approved on', new Date('2026-01-07T00:00:00Z'));
 
 workbook.setProperties(props);
 

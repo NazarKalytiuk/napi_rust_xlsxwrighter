@@ -18,6 +18,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Borders (13 styles including hair, individual sides with colors, diagonal)
   - Fills (18 patterns, foreground/background colors)
   - Number formats (currency, percentage, dates, custom)
+  - Checkboxes, and formats merged from two others
   - Cell protection (locked/unlocked, hidden formulas)
 - **Layout**: Column widths, row heights, column/row formats, hidden rows and columns, merged cells
 - **Outlines**: Grouped rows and columns, nested and collapsed
@@ -38,7 +39,8 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Several ranges in one rule, Stop If True
 - **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), series with markers, points and data labels, axes with scales, units and gridlines, combined charts, legends and data tables, formatted titles and areas, gradients
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
-- **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
+- **Chartsheets**: Sheets that only have a chart
+- **Tables**: Excel tables with custom columns, column formats, total rows, styles (60 styles)
 - **Pivot Tables**: Row, column, filter and value fields, 11 functions, 3 layouts, 85 styles; Excel fills them when it opens the file
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
 - **Rich Text**: Multi-format strings within cells
@@ -49,10 +51,10 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
 
 ### Advanced Features
 - **Named Ranges**: Global and worksheet-scoped named ranges
-- **VBA Macros**: Add VBA projects from binary files
+- **VBA Macros**: Add VBA projects from binary files, also signed ones, and ribbons from custom UI files
 - **Form Controls**: Interactive buttons with macro assignments
-- **Shapes**: Textboxes with solid or pattern fills, border lines, fonts, alignment and rotated text
-- **Document Metadata**: Author, title, subject, company, manager, keywords, etc.
+- **Shapes**: Textboxes with solid, pattern or gradient fills, border lines, fonts, alignment, rotated text and links
+- **Document Metadata**: Author, title, subject, company, manager, keywords, creation date, custom properties, etc.
 - **Protection**: Worksheet protection with granular permissions
 - **Memory Modes**: Constant and low memory modes for massive datasets
 
@@ -144,7 +146,8 @@ What differs from Node.js:
 - Browsers have no file system: use `saveToBuffer()` instead of `save()` or
   `saveToStream()`, and `Image.fromBuffer(new Uint8Array(await response.arrayBuffer()))`
   instead of `new Image(path)`. Methods that take a path (`save`,
-  `useCustomTheme`, `addVbaProject`, `setTempdir`) throw, and so do
+  `useCustomTheme`, `addVbaProject`, `addVbaProjectWithSignature`,
+  `addCustomUi`, `setTempdir`) throw, and so do
   `addWorksheetWithConstantMemory()` and `addWorksheetWithLowMemory()`, which
   need temporary files; use the default mode.
 - Constant and low memory modes may come to browsers later, with their temporary
@@ -247,6 +250,9 @@ workbook.save('output.xlsx');
 - `addWorksheet([name])` - Add worksheet
 - `addWorksheetWithConstantMemory([name])` - Constant memory mode
 - `addWorksheetWithLowMemory([name])` - Low memory mode
+- `addChartsheet([name])` - Add a sheet that only has a chart (see [Chartsheet](#chartsheet))
+- `worksheets()` - All sheets in the order of their tabs, as the objects that were returned when they were added
+- `worksheetFromIndex(index)` / `worksheetFromName(name)` and `chartsheetFromIndex(index)` / `chartsheetFromName(name)` - One of them. The index counts all sheets, and the name must have the same upper and lower case
 - `setTempdir(path)` - Set temp directory for memory modes
 - `setDefaultFormat(format, rowHeight, columnWidth)` - Set workbook-wide default formatting before adding worksheets
 - `useExcel2023Theme()` / `useCustomTheme(path)` - Select the workbook theme before adding worksheets
@@ -261,6 +267,9 @@ workbook.save('output.xlsx');
 - `defineName(name, formula)` - Define named range
 - `readOnlyRecommended()` - Mark as read-only recommended
 - `addVbaProject(path)` - Add VBA macros
+- `addVbaProjectWithSignature(project, signature)` - Add VBA macros that are digitally signed
+- `setVbaName(name)` - Name of the workbook in VBA, `ThisWorkbook` by default
+- `addCustomUi(path)` - Customize the ribbon with a Custom UI XML file
 - `setProperties(props)` - Set document metadata
 
 ### Worksheet
@@ -293,6 +302,14 @@ worksheet
 - **Protection**: `protect()`, `protectWithPassword()`, `unprotectRange()`
 - **Compatibility**: `setVbaName()`, `useX14Extensions()`
 - **Rich Text**: `writeRichString()`
+
+#### Chartsheet
+```javascript
+workbook.addChartsheet('Sales chart').insertChart(chart).setZoomToFit(true).setActive(true);
+```
+
+- The chart fills the sheet, so its size and position aren't used. Its data are in a worksheet. Saving fails for a chartsheet without a chart; a second `insertChart()` replaces the first chart.
+- A chartsheet has no cells, tables, images or other objects. It has the methods of a worksheet for the tab, the zoom, the page (orientation, paper, margins, headers and footers with images) and the protection.
 
 #### Images
 ```javascript
@@ -387,14 +404,22 @@ workbook.addWorksheet('Report').addPivotTable(0, 0, pivotTable);
 - The size of a pivot table isn't known before Excel builds it. So `addPivotTable()` checks only the first column, down to the first row below the filters, for tables, merged cells, other pivot tables and the source data. Leave enough room around a pivot table: Excel reports an error if two of them overlap.
 - `PivotTableValueField` has `setFunction()`, `setCustomName()` and `setNumFormat()`; `PivotTable` also has `setLayout()`, `setRowGrandTotals()` and `setColumnGrandTotals()`. Both are copied, so they can be changed and used again.
 
-### Format (40 methods)
-- **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
+### Format (52 methods)
+- **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setFontFamily()`, `setFontCharset()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
 - **Alignment**: `setAlign()`, `setVerticalAlign()`, `setRotation()`, `setIndent()`, `setTextWrap()`, `setShrink()`
 - **Borders**: `setBorder()`, `setBorderTop/Bottom/Left/Right()`, `setBorderColor()`, `setBorderDiagonal()`
 - **Fill**: `setBackgroundColor()`, `setForegroundColor()`, `setPattern()`
-- **Number**: `setNumFormat()`
+- **Number**: `setNumFormat()`, or `setNumFormatIndex()` for one of Excel's built-in formats
 - **Protection**: `setLocked()`, `setUnlocked()`, `setHidden()`
-- **Other**: `setReadingDirection()`, `setQuotePrefix()`
+- **Other**: `setReadingDirection()`, `setQuotePrefix()`, `setCheckbox()`, `setHyperlink()`
+- **Undo a setting**: `unsetBold()`, `unsetItalic()`, `unsetStrikethrough()`, `unsetTextWrap()`, `unsetShrink()`, `unsetHidden()`, `unsetQuotePrefix()`, `unsetCheckbox()`, `unsetHyperlinkStyle()`, `setLocked()`; `'none'` for an underline, a font script, a border or a pattern, `'general'` for an alignment and `'default'` for a color
+- **Combine**: `merge(other)` returns a new format with the properties of both. Where both set a property, the one of the format itself counts
+
+```javascript
+const money = new Format().setNumFormat('#,##0.00').setFontColor('green');
+const total = new Format().setBold().setFontColor('red');
+worksheet.write(0, 0, 1234.5, total.merge(money)); // Bold, red, 1,234.50
+```
 
 ### Chart
 ```javascript
@@ -545,26 +570,28 @@ const scatter = new Chart('scatter').pushSeries(
 - **ChartFont**: name, size, bold, italic, underline, strikethrough, color, rotation, right-to-left text, pitch family and character set
 - **ChartLayout**: position and size as fractions of the chart, from 0 to 1. A title has only a position
 - **Image**: Load from a path or with `Image.fromBuffer()`; scaling, positioning, alt text, URLs; `width()`, `height()`, `widthDpi()` and `heightDpi()` of the file
-- **Table**: Custom columns, total rows, alternative text, 60 styles
+- **Table**: Custom columns, total rows, autofilter on or off, alternative text, 60 styles
+- **TableColumn**: `setHeader()`, `setFormula()`, `setTotalLabel()`, `setTotalFunction()` with one of 8 functions or a `Formula`, `setFormat()` and `setHeaderFormat()`
 - **PivotTable** / **PivotTableValueField**: fields, layout, style and grand totals; the function, name and number format of values (see [Pivot tables](#pivot-tables))
-- **Sparkline**: 3 types, markers, colors, 36 styles
+- **Sparkline**: 3 types, markers, colors, 36 styles, dates for the distance of the points (`setDateRange()`), groups by row or column (`setColumnOrder()`)
 - **DataValidation**: Lists, custom formulas, whole and decimal numbers, dates, times and text lengths, with messages and `setMultiRange()`. Each of the last five has the same methods, e.g. `allowDate()`, `allowDateBetween()`, `allowDateNotBetween()`, `allowDateFormula()`, `allowDateFormulaBetween()` and `allowDateFormulaNotBetween()`. Dates take the forms of `writeDatetime()`, times are `'09:30'` or `{ hour: 9, min: 30 }`
 - **FilterCondition**: list values and blanks, or one or two custom filters with 12 criteria
-- **Url**: a link with `setText()` and `setTip()`, for `writeUrl()`, `writeUrlWithText()` and `Image.setUrl()` (an image has no text)
+- **Url**: a link with `setText()` and `setTip()`, for `writeUrl()`, `writeUrlWithText()`, `Image.setUrl()` and `Shape.setUrl()` (images and shapes have no text)
 - **ConditionalFormatCell** / **Text** / **Top** / **Average** / **Date** / **Formula** / **Blank** / **Error** / **Duplicate**: rules that apply a `Format`, with `setRule()` or `invert()`, `setMultiRange()` and `setStopIfTrue()`
 - **ConditionalFormat2ColorScale** / **ConditionalFormat3ColorScale**: limits and colors
 - **ConditionalFormatDataBar**: limits, fill, border, negative and axis colors, direction, axis position, bars without values
 - **ConditionalFormatIconSet** / **ConditionalFormatCustomIcon**: 20 icon types, reversed icons, icons without values, a rule and an icon for each position
-- **Note**: Comments with author, size, color, font (`setFontName()`, `setFontSize()`), visibility
+- **Note**: Comments with author, size, color, font (`setFontName()`, `setFontSize()`), visibility; `addAuthorPrefix(false)` leaves the author out of the text
 - **Formula**: Standard, array, dynamic with preset results
 - **RichText**: Multi-format text segments
 - **ProtectionOptions**: 16 granular permissions
-- **DocProperties**: 10 metadata fields
+- **DocProperties**: 10 metadata fields, `setCreationDatetime()`, and `setCustomProperty(name, value)` for strings, numbers, booleans and `Date`s
 - **Button**: Form controls with VBA macros
-- **Shape**: Textboxes with `setFormat()`, `setFont()` and `setTextOptions()`
-- **ShapeFormat**: `setSolidFill()`, `setPatternFill()`, `setNoFill()`, `setLine()`, `setNoLine()`
+- **Shape**: Textboxes with `setFormat()`, `setFont()` and `setTextOptions()`. `setTextLink('=Sheet1!$A$1')` shows the text of a cell. `setUrl()` adds a link; then the worksheet can have only one chart, and a web or file link can't have a `#` part
+- **ShapeFormat**: `setSolidFill()`, `setPatternFill()`, `setGradientFill()`, `setNoFill()`, `setLine()`, `setNoLine()`
 - **ShapeSolidFill** / **ShapePatternFill** / **ShapeLine**: colors (named, `#RRGGBB`, `theme:<color>:<shade>`), transparency, 48 patterns, line width and 8 dash types
-- **ShapeFont**: name, size, bold, italic, underline, strikethrough, color
+- **ShapeGradientFill** / **ShapeGradientStop**: gradients as for charts
+- **ShapeFont**: name, size, bold, italic, underline, strikethrough, color, pitch family and character set
 - **ShapeText**: horizontal and vertical alignment, text direction (`rotate90`, `rotate270`, `stacked`, ...)
 
 ### Utility Functions
@@ -590,7 +617,7 @@ See the `examples/` directory for complete examples:
 - `multiple-sheets.js` - Working with multiple worksheets
 - `advanced-styling.js` - Fonts, borders, patterns, fills
 - `advanced-features.js` - Formulas, data validation, hyperlinks, freeze panes
-- `charts.js` - Column, line, pie, bar, and scatter charts
+- `charts.js` - Column, line, pie, bar, and scatter charts, a combined chart and a chartsheet
 - `tables.js` - Excel tables with totals, formulas, and styles
 - `pivot-tables.js` - Pivot tables with filters, several functions, layouts and styles
 - `images.js` - Inserting images from buffers with scaling and links

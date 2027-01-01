@@ -2,18 +2,24 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
-    Shape, ShapeFont, ShapeFormat, ShapeLine, ShapePatternFill, ShapeSolidFill, ShapeText,
-    ShapeTextDirection, ShapeTextHorizontalAlignment, ShapeTextVerticalAlignment,
+    Shape, ShapeFont, ShapeFormat, ShapeGradientFill, ShapeGradientStop, ShapeLine,
+    ShapePatternFill, ShapeSolidFill, ShapeText, ShapeTextDirection, ShapeTextHorizontalAlignment,
+    ShapeTextVerticalAlignment,
 };
 
 use crate::drawing::{
-    check_font_size, check_line_width, parse_dash_type, parse_pattern, parse_transparency,
+    check_font_size, check_gradient_stops, check_line_width, parse_character_set, parse_dash_type,
+    parse_gradient_angle, parse_gradient_stop, parse_gradient_type, parse_pattern,
+    parse_pitch_family, parse_transparency,
 };
-use crate::utils::{parse_color, parse_object_movement};
+use crate::sheet_range::parse_cell_link;
+use crate::url::{RuscUrlData, has_external_fragment, to_object_url};
+use crate::utils::{invalid_arg, parse_color, parse_object_movement};
 
 #[napi]
 pub struct RuscShape {
     pub(crate) shape: Shape,
+    has_url: bool,
 }
 
 #[napi]
@@ -23,6 +29,7 @@ impl RuscShape {
     pub fn textbox() -> Self {
         RuscShape {
             shape: Shape::textbox(),
+            has_url: false,
         }
     }
 
@@ -31,6 +38,35 @@ impl RuscShape {
     pub fn set_text(&mut self, text: String) -> &Self {
         self.shape = self.shape.clone().set_text(&text);
         self
+    }
+
+    /// Show the text of a cell, such as `=Sheet1!$A$1`, in the textbox
+    #[napi]
+    pub fn set_text_link(&mut self, cell: String) -> Result<&Self> {
+        let cell = parse_cell_link(&cell)
+            .map_err(|reason| invalid_arg(format!("Invalid text link: {cell}. {reason}")))?;
+        self.shape = self.shape.clone().set_text_link(cell.as_str());
+        Ok(self)
+    }
+
+    /// Add a link to the shape, with an optional tip but without a text
+    #[napi]
+    pub fn set_url(&mut self, url: Either<String, RuscUrlData>) -> Result<&Self> {
+        let url = RuscUrlData::from(url);
+        // `rust_xlsxwriter` would leave the part out.
+        if has_external_fragment(&url.url) {
+            return Err(invalid_arg(
+                "The link of a shape can't have a '#' part, except for an 'internal:' link",
+            ));
+        }
+        let url = to_object_url("a shape", url)?;
+        self.shape = self
+            .shape
+            .clone()
+            .set_url(url)
+            .map_err(|e| invalid_arg(format!("Failed to set URL: {e}")))?;
+        self.has_url = true;
+        Ok(self)
     }
 
     /// Set the width in pixels
@@ -89,6 +125,10 @@ impl RuscShape {
     pub(crate) fn get_shape(&self) -> &Shape {
         &self.shape
     }
+
+    pub(crate) fn has_url(&self) -> bool {
+        self.has_url
+    }
 }
 
 /// The fill and line of a shape.
@@ -125,6 +165,13 @@ impl RuscShapeFormat {
     pub fn set_pattern_fill(&mut self, fill: &RuscShapePatternFill) -> &Self {
         self.format = self.format.clone().set_pattern_fill(&fill.fill);
         self
+    }
+
+    /// Fill the shape with a gradient. The format keeps a copy.
+    #[napi]
+    pub fn set_gradient_fill(&mut self, fill: &RuscShapeGradientFill) -> Result<&Self> {
+        self.format = self.format.clone().set_gradient_fill(fill.checked()?);
+        Ok(self)
     }
 
     /// Give the shape no fill, so the cells behind it show through
@@ -302,6 +349,89 @@ impl RuscShapePatternFill {
     }
 }
 
+/// A color at one position of a shape gradient.
+#[napi]
+pub struct RuscShapeGradientStop {
+    stop: ShapeGradientStop,
+}
+
+#[napi]
+impl RuscShapeGradientStop {
+    /// Create a gradient stop from a color (a color name, `#RRGGBB` or
+    /// `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+    #[napi(constructor)]
+    pub fn new(color: String, position: f64) -> Result<Self> {
+        let (color, position) = parse_gradient_stop(&color, position)?;
+        Ok(RuscShapeGradientStop {
+            stop: ShapeGradientStop::new(color, position),
+        })
+    }
+}
+
+/// A gradient fill of a shape.
+#[napi]
+pub struct RuscShapeGradientFill {
+    fill: ShapeGradientFill,
+    has_stops: bool,
+}
+
+impl RuscShapeGradientFill {
+    /// The fill, if it has stops: DrawingML has no gradient without them, but
+    /// `rust_xlsxwriter` would write one.
+    fn checked(&self) -> Result<&ShapeGradientFill> {
+        if !self.has_stops {
+            return Err(invalid_arg(
+                "A shape gradient fill needs stops: call setGradientStops()",
+            ));
+        }
+        Ok(&self.fill)
+    }
+}
+
+impl Default for RuscShapeGradientFill {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[napi]
+impl RuscShapeGradientFill {
+    /// Create a linear gradient fill at 90 degrees, from top to bottom
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        RuscShapeGradientFill {
+            fill: ShapeGradientFill::new(),
+            has_stops: false,
+        }
+    }
+
+    /// Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+    /// 'path'
+    #[napi]
+    pub fn set_type(&mut self, gradient_type: String) -> Result<&Self> {
+        let gradient_type = parse_gradient_type("shape gradient fill type", &gradient_type)?;
+        self.fill = self.fill.clone().set_type(gradient_type);
+        Ok(self)
+    }
+
+    /// Set the 2 to 10 colors of the gradient. The fill keeps a copy.
+    #[napi]
+    pub fn set_gradient_stops(&mut self, stops: Vec<&RuscShapeGradientStop>) -> Result<&Self> {
+        check_gradient_stops(stops.len())?;
+        let stops: Vec<_> = stops.iter().map(|stop| stop.stop.clone()).collect();
+        self.fill = self.fill.clone().set_gradient_stops(&stops);
+        self.has_stops = true;
+        Ok(self)
+    }
+
+    /// Set the angle of a linear gradient in degrees, from 0 to 359
+    #[napi]
+    pub fn set_angle(&mut self, angle: f64) -> Result<&Self> {
+        self.fill = self.fill.clone().set_angle(parse_gradient_angle(angle)?);
+        Ok(self)
+    }
+}
+
 /// The font of shape text.
 #[napi]
 pub struct RuscShapeFont {
@@ -346,6 +476,13 @@ impl RuscShapeFont {
         self
     }
 
+    /// Make the text not bold
+    #[napi]
+    pub fn unset_bold(&mut self) -> &Self {
+        self.font = self.font.clone().unset_bold();
+        self
+    }
+
     /// Make the text italic
     #[napi]
     pub fn set_italic(&mut self) -> &Self {
@@ -371,6 +508,23 @@ impl RuscShapeFont {
     #[napi]
     pub fn set_color(&mut self, color: String) -> Result<&Self> {
         self.font = self.font.clone().set_color(parse_color(&color)?);
+        Ok(self)
+    }
+
+    /// Set the pitch and family of the font, for programs that don't have it:
+    /// the pitch (0 to 2) plus the family (0 to 5) times 16
+    #[napi]
+    pub fn set_pitch_family(&mut self, family: f64) -> Result<&Self> {
+        let family = parse_pitch_family("Shape font pitch family", family)?;
+        self.font = self.font.clone().set_pitch_family(family);
+        Ok(self)
+    }
+
+    /// Set the character set of the font, from 0 to 127
+    #[napi]
+    pub fn set_character_set(&mut self, character_set: f64) -> Result<&Self> {
+        let character_set = parse_character_set("Shape font character set", character_set)?;
+        self.font = self.font.clone().set_character_set(character_set);
         Ok(self)
     }
 }

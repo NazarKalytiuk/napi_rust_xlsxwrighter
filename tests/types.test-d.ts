@@ -29,6 +29,7 @@ import {
   type ChartTitle,
   ChartTrendline,
   type ChartTrendlineType,
+  type Chartsheet,
   type Color,
   type ConditionalFormat,
   ConditionalFormat2ColorScale,
@@ -37,6 +38,7 @@ import {
   ConditionalFormatDataBar,
   type ConditionalFormatIconSet,
   DataValidation,
+  DocProperties,
   type EmptyCells,
   FilterCondition,
   Format,
@@ -54,11 +56,16 @@ import {
   Shape,
   ShapeFont,
   ShapeFormat,
+  ShapeGradientFill,
+  ShapeGradientStop,
   ShapeLine,
   ShapePatternFill,
   type ShapePatternFillType,
   ShapeSolidFill,
   ShapeText,
+  Sparkline,
+  Table,
+  TableColumn,
   type UnprotectRangeOptions,
   Url,
   Workbook,
@@ -461,3 +468,85 @@ pivotTable.setStyle('dark29');
 pivotTable.setDataSource('Data', 0, 0, 8);
 // @ts-expect-error -- a value field is an object, as it has settings
 pivotTable.addValueField('Volume');
+
+// A chartsheet has the sheet methods of a worksheet, but no cells.
+const workbook = new Workbook();
+const chartsheet = workbook.addChartsheet('Chart');
+expectTypeOf(chartsheet).toEqualTypeOf<Chartsheet>();
+expectTypeOf(
+  chartsheet.insertChart(chart).setZoomToFit(true).setLandscape().setTabColor('default'),
+).toEqualTypeOf<Chartsheet>();
+// @ts-expect-error -- no cells
+chartsheet.write(0, 0, 'a');
+// @ts-expect-error -- only a chartsheet can be fitted
+worksheet.setZoomToFit(true);
+expectTypeOf(workbook.worksheets()).toEqualTypeOf<(Worksheet | Chartsheet)[]>();
+for (const sheet of workbook.worksheets()) {
+  if (sheet instanceof Worksheet) expectTypeOf(sheet).toEqualTypeOf<Worksheet>();
+}
+expectTypeOf(workbook.worksheetFromIndex(0)).toEqualTypeOf<Worksheet>();
+expectTypeOf(workbook.worksheetFromName('Data')).toEqualTypeOf<Worksheet>();
+expectTypeOf(workbook.chartsheetFromIndex(1)).toEqualTypeOf<Chartsheet>();
+expectTypeOf(workbook.chartsheetFromName('Chart')).toEqualTypeOf<Chartsheet>();
+// @ts-expect-error -- a name needs worksheetFromName()
+workbook.worksheetFromIndex('Data');
+expectTypeOf(workbook.addVbaProjectWithSignature).parameters.toEqualTypeOf<[string, string]>();
+expectTypeOf(workbook.addCustomUi).parameters.toEqualTypeOf<[string]>();
+
+// Cell colors can be reset, those of charts can't.
+expectTypeOf(
+  format
+    .setFontColor('automatic')
+    .setBackgroundColor('default')
+    .setUnderline('none')
+    .setBorder('none')
+    .setPattern('none')
+    .setAlign('general')
+    .setNumFormatIndex(14)
+    .merge(new Format()),
+).toEqualTypeOf<Format>();
+// @ts-expect-error -- a chart has no default color to reset to
+new ChartSolidFill().setColor('default');
+
+// Custom properties and the creation date.
+const properties = new DocProperties()
+  .setCreationDatetime(new Date())
+  .setCreationDatetime('2026-01-25')
+  .setCreationDatetime({ year: 2026, month: 1, day: 25 })
+  .setCustomProperty('Text', 'a')
+  .setCustomProperty('Number', 1.5)
+  .setCustomProperty('Boolean', true)
+  .setCustomProperty('Date', new Date());
+expectTypeOf(properties).toEqualTypeOf<DocProperties>();
+// @ts-expect-error -- not a property value
+properties.setCustomProperty('Empty', null);
+
+// Tables and sparklines.
+const column = new TableColumn()
+  .setTotalFunction('none')
+  .setTotalFunction(new Formula('=SUM([Price])'))
+  .setFormat(format)
+  .setHeaderFormat(format);
+expectTypeOf(new Table().setAutofilter(false).setColumns([column])).toEqualTypeOf<Table>();
+// @ts-expect-error -- a formula is a Formula, not a string
+column.setTotalFunction('=SUM([Price])');
+expectTypeOf(
+  new Sparkline()
+    .setRange('Data', 0, 0, 0, 4)
+    .setDateRange('A1:E1')
+    .setDateRange('Data', 1, 0, 1, 4)
+    .setColumnOrder(true),
+).toEqualTypeOf<Sparkline>();
+// @ts-expect-error -- a position has four numbers
+new Sparkline().setRange('Data', 0, 0);
+
+// Shapes.
+const gradient = new ShapeGradientFill()
+  .setType('radial')
+  .setGradientStops([new ShapeGradientStop('red', 0), new ShapeGradientStop('theme:4:0', 100)]);
+expectTypeOf(
+  Shape.textbox()
+    .setUrl(new Url('https://example.com'))
+    .setTextLink('=Sheet1!$A$1')
+    .setFormat(new ShapeFormat().setGradientFill(gradient)),
+).toEqualTypeOf<Shape>();
