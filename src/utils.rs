@@ -37,6 +37,17 @@ pub fn finite_number(name: &str, value: f64) -> Result<f64> {
     )))
 }
 
+/// Checks that a JavaScript number is finite and at least 0. `name` names the
+/// value in errors.
+pub fn non_negative_number(name: &str, value: f64) -> Result<f64> {
+    if finite_number(name, value)? >= 0.0 {
+        return Ok(value);
+    }
+    Err(invalid_arg(format!(
+        "{name} must not be negative, got {value}"
+    )))
+}
+
 /// The part of a formula string that Excel stores, without a leading `=` and
 /// array formula braces, which `Formula::new()` removes.
 pub fn formula_body(formula: &str) -> &str {

@@ -8,7 +8,7 @@ use rust_xlsxwriter::{ChartDataTable, ChartFormat, ChartLegendPosition, ChartTyp
 use crate::chart::RuscChart;
 use crate::chart_combine::CombinedChart;
 use crate::chart_format::{RuscChartFont, RuscChartFormatLike, RuscChartLayout, to_chart_format};
-use crate::chart_series::{Group, SeriesPlacement};
+use crate::chart_series::{Group, SeriesPlacement, TrendlineEntry};
 use crate::drawing::{FromName, impl_from_name};
 use crate::utils::{invalid_arg, whole_number};
 
@@ -48,12 +48,12 @@ impl LegendSettings {
             ));
         }
         let Some(last) = self.deleted_entries.last() else {
-            return Ok(());
+            return check_deleted_series(series, combined);
         };
         // It ignores them if there are deleted entries.
-        if series.iter().any(|series| series.deleted_from_legend) {
+        if series.iter().any(SeriesPlacement::is_deleted_from_legend) {
             return Err(invalid_arg(
-                "deleteEntries() of the legend replaces deleteFromLegend() of the series: use only one of them",
+                "deleteEntries() of the legend replaces deleteFromLegend() of the series and trendlines: use only one of them",
             ));
         }
         if let Some(count) = entry_count(chart_type, series, combined)
@@ -67,11 +67,42 @@ impl LegendSettings {
     }
 }
 
+/// Checks that `rust_xlsxwriter` 0.107.0 deletes the entries of the series and
+/// trendlines that were asked for, and not others.
+fn check_deleted_series(
+    series: &[SeriesPlacement],
+    combined: Option<&CombinedChart>,
+) -> Result<()> {
+    if combined.is_some() {
+        // It doesn't count the series of the second chart, which come before the
+        // trendlines.
+        if series
+            .iter()
+            .any(|series| series.trendline == TrendlineEntry::Deleted)
+        {
+            return Err(invalid_arg(
+                "deleteFromLegend() doesn't work for the trendlines of a combined chart: call legend().deleteEntries()",
+            ));
+        }
+    } else if has_single_series_with_points(series) && series[0].is_deleted_from_legend() {
+        return Err(invalid_arg(
+            "deleteFromLegend() doesn't work if the only series of a chart has formats for its points: the legend has the points then",
+        ));
+    }
+    Ok(())
+}
+
+/// Whether the legend has the points of a series because they have formats of
+/// their own, instead of the series and its trendline ([MS-XLS] 2.2.3.8).
+fn has_single_series_with_points(series: &[SeriesPlacement]) -> bool {
+    matches!(series, [series] if series.has_points)
+}
+
 /// How many entries the legend has, or `None` if that isn't known.
 ///
-/// It has one for each series, or one for each point in pie and doughnut charts
-/// and if the points of a single series have formats of their own
-/// ([MS-XLS] 2.2.3.8).
+/// It has one for each series and then one for each trendline, or one for each
+/// point in pie and doughnut charts and if the points of a single series have
+/// formats of their own.
 fn entry_count(
     chart_type: ChartType,
     series: &[SeriesPlacement],
@@ -80,16 +111,22 @@ fn entry_count(
     let has_points = |chart_type| matches!(Group::of(chart_type), Group::Pie | Group::Doughnut);
     let second = combined.map_or(&[][..], |combined| &combined.series);
     let all = || series.iter().chain(second);
-    let count = all().count();
     match combined {
         // Both kinds of entries.
         Some(combined) if has_points(chart_type) != has_points(combined.chart_type) => None,
-        _ if has_points(chart_type) || (count == 1 && series[0].has_points) => all()
-            .map(|series| series.point_count)
-            .collect::<Option<Vec<_>>>()?
-            .into_iter()
-            .max(),
-        _ => Some(count),
+        _ if has_points(chart_type)
+            || (second.is_empty() && has_single_series_with_points(series)) =>
+        {
+            all()
+                .map(|series| series.point_count)
+                .collect::<Option<Vec<_>>>()?
+                .into_iter()
+                .max()
+        }
+        _ => {
+            let trendlines = all().filter(|series| series.trendline != TrendlineEntry::None);
+            Some(all().count() + trendlines.count())
+        }
     }
 }
 

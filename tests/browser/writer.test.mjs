@@ -15,6 +15,7 @@ import {
   Chart,
   ChartDataLabel,
   ChartDataTable,
+  ChartErrorBars,
   ChartFont,
   ChartFormat,
   ChartGradientFill,
@@ -25,6 +26,7 @@ import {
   ChartPoint,
   ChartSeries,
   ChartSolidFill,
+  ChartTrendline,
   ConditionalFormatCell,
   ConditionalFormatCustomIcon,
   ConditionalFormatIconSet,
@@ -214,7 +216,11 @@ describe('Browser entry', () => {
           .setMarker(new ChartMarker().setType('diamond').setSize(9))
           .setPoints([new ChartPoint().setFormat(new ChartSolidFill().setColor('red'))])
           .setDataLabel(new ChartDataLabel().showValue().setPosition('above'))
-          .setCustomDataLabels([new ChartDataLabel().setValue('Start')]),
+          .setCustomDataLabels([new ChartDataLabel().setValue('Start')])
+          .setTrendline(new ChartTrendline().setType('movingAverage', 2).setName('Average'))
+          .setYErrorBars(
+            new ChartErrorBars().setType('custom', 'Data!$B$2:$B$7', 'Data!$B$2').setEndCap(false),
+          ),
       ),
     );
     data.insertImage(12, 8, Image.fromBuffer(await imageBytes()));
@@ -320,6 +326,8 @@ describe('Browser entry', () => {
       '<c:dPt><c:idx val="0"/>',
       '<a:t>Start</a:t>',
       '<c:dLblPos val="t"/><c:showVal val="1"/></c:dLbls>',
+      '<c:name>Average</c:name><c:trendlineType val="movingAvg"/><c:period val="2"/>',
+      '<c:errValType val="cust"/><c:noEndCap val="1"/><c:plus><c:numRef><c:f>Data!$B$2:$B$7</c:f>',
     ]) {
       expect(lineChartXml).toContain(element);
     }

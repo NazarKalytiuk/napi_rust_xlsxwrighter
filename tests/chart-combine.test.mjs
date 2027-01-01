@@ -431,7 +431,7 @@ describe('The legend and other settings of combined charts', () => {
   test('reject a deleted series of the second chart, which would stay', () => {
     const line = new Chart('line').pushSeries(newSeries().deleteFromLegend(true));
     expect(() => newChart('column').combine(line)).toThrow(
-      invalidArg("deleteFromLegend() doesn't work for the series of a second chart"),
+      invalidArg("deleteFromLegend() doesn't work for the series and trendlines of a second chart"),
     );
     const column = new Chart('column').pushSeries(newSeries().deleteFromLegend(true));
     expect(chartXml(column.combine(newChart('line')))).toContain('<c:legendEntry><c:idx val="0"/>');

@@ -160,9 +160,13 @@ impl RuscChart {
             ));
         }
         // rust_xlsxwriter 0.107.0 only looks for them in the first chart.
-        if chart.series.iter().any(|series| series.deleted_from_legend) {
+        if chart
+            .series
+            .iter()
+            .any(SeriesPlacement::is_deleted_from_legend)
+        {
             return Err(invalid_arg(
-                "deleteFromLegend() doesn't work for the series of a second chart: call legend().deleteEntries() of the first one",
+                "deleteFromLegend() doesn't work for the series and trendlines of a second chart: call legend().deleteEntries() of the first one",
             ));
         }
         check_gaps(chart.chart_type, &chart.series)?;

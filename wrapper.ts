@@ -11,6 +11,7 @@ import {
   RuscChart,
   RuscChartDataLabel,
   RuscChartDataTable,
+  RuscChartErrorBars,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,
@@ -22,6 +23,7 @@ import {
   RuscChartPoint,
   RuscChartSeries,
   RuscChartSolidFill,
+  RuscChartTrendline,
   type RuscConditionalFormat,
   RuscConditionalFormat2ColorScale,
   RuscConditionalFormat3ColorScale,
@@ -5330,8 +5332,8 @@ export class Chart {
    * @param chart - Second chart, with at least one series
    * @throws If Excel can't combine the charts; if this chart is a scatter chart, or a pie or
    *   doughnut chart and the second one isn't; if one of them is already combined; or if a series
-   *   of the second chart uses {@link ChartSeries.deleteFromLegend}, for which there is
-   *   {@link ChartLegend.deleteEntries}. Series that are added to this chart later are checked
+   *   or trendline of the second chart uses {@link ChartSeries.deleteFromLegend}, for which there
+   *   is {@link ChartLegend.deleteEntries}. Series that are added to this chart later are checked
    *   when it is inserted.
    * @example
    * const columns = new Chart('column').pushSeries(
@@ -5614,8 +5616,8 @@ export class Chart {
 export type ChartLegendPosition = 'right' | 'left' | 'top' | 'bottom' | 'topRight';
 
 /**
- * Legend of a chart, from {@link Chart.legend}. It names the series, or the points in a pie or
- * doughnut chart.
+ * Legend of a chart, from {@link Chart.legend}. It names the series and their trendlines, or the
+ * points in a pie or doughnut chart.
  *
  * @example
  * chart
@@ -5696,8 +5698,9 @@ export class ChartLegend {
    * Leave entries out of the legend. The series or points are still in the chart.
    * @param entries - Numbers of the entries, from 0; they replace those of an earlier call, and an
    *   empty array shows all entries again. A pie or doughnut chart has an entry for each point,
-   *   and others have one for each series: first those on the primary axis, then those on the
-   *   secondary axis, and then those of a combined chart in the same order.
+   *   and so has a chart whose only series has formats for its points. Others have one for each
+   *   series: first those on the primary axis, then those on the secondary axis, and then those
+   *   of a combined chart in the same order. The trendlines follow after all series.
    * @throws If a number isn't a whole number from 0. An entry that doesn't exist throws when the
    *   chart is inserted, and so do entries together with {@link ChartSeries.deleteFromLegend}.
    * @example
@@ -6632,13 +6635,286 @@ export class ChartSeries {
   }
 
   /**
-   * Leave the series out of the legend. Pie and doughnut charts don't take such a series:
-   * their legends have the points. In a chart with a secondary axis, add the series on that
-   * axis last.
+   * Add a trendline, such as a moving average. Area, bar, column, line, stock and scatter charts
+   * that aren't stacked take a series with one. The series keeps a copy of `trendline`, in place
+   * of an earlier one.
+   * @param trendline - Trendline with a type; the type `none` takes the trendline away
+   * @throws If the trendline has no type, or settings that its type can't have
+   * @example
+   * series.setTrendline(new ChartTrendline().setType('linear').displayEquation(true));
+   */
+  setTrendline(trendline: ChartTrendline): this {
+    this._native.setTrendline(trendline._native);
+    return this;
+  }
+
+  /**
+   * Add horizontal error bars. Only bar charts, whose values are horizontal, and scatter charts
+   * take a series with them. The series keeps a copy of `errorBars`, in place of earlier ones.
+   * @param errorBars - Error bars
+   * @example
+   * series.setXErrorBars(new ChartErrorBars().setType('fixedValue', 0.5));
+   */
+  setXErrorBars(errorBars: ChartErrorBars): this {
+    this._native.setXErrorBars(errorBars._native);
+    return this;
+  }
+
+  /**
+   * Add vertical error bars. Area, column, line, stock and scatter charts take a series with
+   * them, also stacked ones. The series keeps a copy of `errorBars`, in place of earlier ones.
+   * @param errorBars - Error bars
+   * @example
+   * series.setYErrorBars(new ChartErrorBars().setType('percentage', 5));
+   */
+  setYErrorBars(errorBars: ChartErrorBars): this {
+    this._native.setYErrorBars(errorBars._native);
+    return this;
+  }
+
+  /**
+   * Leave the series out of the legend. Its trendline has an entry of its own, see
+   * {@link ChartTrendline.deleteFromLegend}. Pie and doughnut charts don't take such a series:
+   * their legends have the points. So has the legend of a chart whose only series has
+   * {@link setPoints}. In a chart with a secondary axis, add the series on that axis last.
    * @param enable - True to leave it out; off by default
    */
   deleteFromLegend(enable: boolean): this {
     this._native.deleteFromLegend(enable);
+    return this;
+  }
+}
+
+/**
+ * Type of a {@link ChartTrendline}:
+ * - `none`: no trendline, to take one away from a series
+ * - `linear`, `exponential`, `logarithmic` and `power`: a curve of that form
+ * - `polynomial`: a curve with an order, from 2 to 6
+ * - `movingAverage`: the average of a period, from 2 to 255 values and less than the series has
+ */
+export type ChartTrendlineType =
+  | [type: 'none' | 'linear' | 'exponential' | 'logarithmic' | 'power']
+  | [type: 'polynomial', order: number]
+  | [type: 'movingAverage', period: number];
+
+/**
+ * Trendline of a series, for {@link ChartSeries.setTrendline}. It needs {@link setType}. Excel
+ * calculates it when it opens the file.
+ *
+ * @example
+ * const trendline = new ChartTrendline()
+ *   .setType('polynomial', 3)
+ *   .setName('Forecast')
+ *   .setForwardPeriod(2)
+ *   .setFormat(new ChartLine().setColor('red').setDashType('dash'))
+ *   .displayEquation(true)
+ *   .displayRSquared(true);
+ * series.setTrendline(trendline);
+ */
+export class ChartTrendline {
+  /** Internal native binding */
+  _native: RuscChartTrendline;
+
+  constructor() {
+    this._native = new RuscChartTrendline();
+  }
+
+  /**
+   * Set the type
+   * @param type - Trendline type, with the order of a polynomial or the period of a moving
+   *   average
+   * @throws If the order or period is missing, or not a whole number in its range
+   * @example
+   * trendline.setType('linear');
+   * trendline.setType('polynomial', 3);
+   * trendline.setType('movingAverage', 4);
+   */
+  setType(...type: ChartTrendlineType): this {
+    const [name, value] = type;
+    this._native.setType(name, value);
+    return this;
+  }
+
+  /**
+   * Set the format of the line. The trendline keeps a copy of `format`.
+   * @param format - Line, or a chart format without a fill
+   * @throws If the format has a fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the fill and border of the label. The trendline keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill. It needs {@link displayEquation}:
+   *   `rust_xlsxwriter` can't format a label with only the R-squared value, so a series doesn't
+   *   take such a trendline.
+   */
+  setLabelFormat(format: ChartFormatLike): this {
+    this._native.setLabelFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the font of the label. The trendline keeps a copy of `font`.
+   * @param font - Chart font. It needs {@link displayEquation}, see {@link setLabelFormat}.
+   */
+  setLabelFont(font: ChartFont): this {
+    this._native.setLabelFont(font._native);
+    return this;
+  }
+
+  /**
+   * Set the name that the legend shows
+   * @param name - Name, which is always a text and never a cell reference. An empty string goes
+   *   back to the one of Excel, such as `Linear (Sales)`.
+   */
+  setName(name: string): this {
+    this._native.setName(name);
+    return this;
+  }
+
+  /**
+   * Extend the trendline beyond the last value. Not for a moving average.
+   * @param period - Number of categories, or the distance on the X axis of a scatter chart; 0
+   *   by default. It can have a fraction.
+   * @throws If the number is negative
+   */
+  setForwardPeriod(period: number): this {
+    this._native.setForwardPeriod(period);
+    return this;
+  }
+
+  /**
+   * Extend the trendline before the first value. Not for a moving average.
+   * @param period - Number of categories, or the distance on the X axis of a scatter chart; 0
+   *   by default. It can have a fraction.
+   * @throws If the number is negative
+   */
+  setBackwardPeriod(period: number): this {
+    this._native.setBackwardPeriod(period);
+    return this;
+  }
+
+  /**
+   * Show the equation in a label. Not for a moving average.
+   * @param enable - True to show it; off by default
+   */
+  displayEquation(enable: boolean): this {
+    this._native.displayEquation(enable);
+    return this;
+  }
+
+  /**
+   * Show the R-squared value, which tells how well the trendline fits, in a label. Not for a
+   * moving average.
+   * @param enable - True to show it; off by default
+   */
+  displayRSquared(enable: boolean): this {
+    this._native.displayRSquared(enable);
+    return this;
+  }
+
+  /**
+   * Set where the trendline crosses the Y axis. Only for linear, polynomial and exponential
+   * trendlines.
+   * @param intercept - Value on the Y axis, which must be above 0 for an exponential trendline
+   */
+  setIntercept(intercept: number): this {
+    this._native.setIntercept(intercept);
+    return this;
+  }
+
+  /**
+   * Leave the trendline out of the legend. See {@link ChartSeries.deleteFromLegend} for when
+   * this doesn't work; in a combined chart it never does.
+   * @param enable - True to leave it out; off by default
+   */
+  deleteFromLegend(enable: boolean): this {
+    this._native.deleteFromLegend(enable);
+    return this;
+  }
+}
+
+/**
+ * Type of {@link ChartErrorBars}, which says how long they are:
+ * - `standardError`: the standard error of the values, the default
+ * - `fixedValue`: a number above 0
+ * - `percentage`: a percentage of each value, from 0
+ * - `standardDeviation`: a number of standard deviations, from 0
+ * - `custom`: the ranges with the plus and the minus values, each with one cell for all points or
+ *   a cell for each point
+ */
+export type ChartErrorBarsType =
+  | [type: 'standardError']
+  | [type: 'fixedValue' | 'percentage' | 'standardDeviation', value: number]
+  | [type: 'custom', plus: string, minus: string];
+
+/** Direction of {@link ChartErrorBars}: to larger values, to smaller ones, or both. */
+export type ChartErrorBarsDirection = 'both' | 'minus' | 'plus';
+
+/**
+ * Error bars of a series, for {@link ChartSeries.setYErrorBars} and
+ * {@link ChartSeries.setXErrorBars}. New ones show the standard error in both directions.
+ *
+ * @example
+ * const errorBars = new ChartErrorBars()
+ *   .setType('percentage', 5)
+ *   .setDirection('plus')
+ *   .setEndCap(false)
+ *   .setFormat(new ChartLine().setColor('gray'));
+ * series.setYErrorBars(errorBars);
+ */
+export class ChartErrorBars {
+  /** Internal native binding */
+  _native: RuscChartErrorBars;
+
+  constructor() {
+    this._native = new RuscChartErrorBars();
+  }
+
+  /**
+   * Set the type
+   * @param type - Error bars type, with its number, or the two ranges of custom error bars in
+   *   the form that {@link ChartSeries.setValues} takes
+   * @throws If the number or a range is missing or invalid
+   * @example
+   * errorBars.setType('standardError');
+   * errorBars.setType('fixedValue', 2.5);
+   * errorBars.setType('custom', 'Sheet1!$C$2:$C$7', 'Sheet1!$D$2:$D$7');
+   */
+  setType(...type: ChartErrorBarsType): this {
+    const [name, value, minus] = type;
+    this._native.setType(name, value, minus);
+    return this;
+  }
+
+  /**
+   * Set the direction
+   * @param direction - `both` by default
+   */
+  setDirection(direction: ChartErrorBarsDirection): this {
+    this._native.setDirection(direction);
+    return this;
+  }
+
+  /**
+   * Show a cap at the end of each error bar
+   * @param enable - False for bars without caps; on by default
+   */
+  setEndCap(enable: boolean): this {
+    this._native.setEndCap(enable);
+    return this;
+  }
+
+  /**
+   * Set the format of the lines. The error bars keep a copy of `format`.
+   * @param format - Line, or a chart format without a fill
+   * @throws If the format has a fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
     return this;
   }
 }
@@ -8732,6 +9008,7 @@ export {
   RuscChart,
   RuscChartDataLabel,
   RuscChartDataTable,
+  RuscChartErrorBars,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,
@@ -8743,6 +9020,7 @@ export {
   RuscChartPoint,
   RuscChartSeries,
   RuscChartSolidFill,
+  RuscChartTrendline,
   RuscWorkbook,
   RuscWorksheet,
   RuscProtectionOptions,

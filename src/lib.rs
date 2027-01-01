@@ -3,10 +3,12 @@ mod button;
 mod chart;
 mod chart_axis;
 mod chart_combine;
+mod chart_error_bars;
 mod chart_format;
 mod chart_legend;
 mod chart_range;
 mod chart_series;
+mod chart_trendline;
 mod conditional_format;
 mod datetime;
 mod drawing;
@@ -35,12 +37,14 @@ mod worksheet;
 // Re-export public API
 pub use button::RuscButton;
 pub use chart::RuscChart;
+pub use chart_error_bars::RuscChartErrorBars;
 pub use chart_format::{
     RuscChartFont, RuscChartFormat, RuscChartGradientFill, RuscChartGradientStop, RuscChartLayout,
     RuscChartLine, RuscChartPatternFill, RuscChartSolidFill,
 };
 pub use chart_legend::RuscChartDataTable;
 pub use chart_series::{RuscChartDataLabel, RuscChartMarker, RuscChartPoint, RuscChartSeries};
+pub use chart_trendline::RuscChartTrendline;
 pub use conditional_format::{
     RuscConditionalFormat2ColorScale, RuscConditionalFormat3ColorScale,
     RuscConditionalFormatAverage, RuscConditionalFormatBlank, RuscConditionalFormatCell,

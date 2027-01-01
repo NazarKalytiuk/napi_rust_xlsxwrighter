@@ -463,9 +463,33 @@ columns.legend().setPosition('bottom');
 columns.setWidth(640).setHeight(360).setAltText('Revenue and margin by quarter');
 ```
 
+A series can have a trendline and error bars:
+
+```javascript
+const scatter = new Chart('scatter').pushSeries(
+  new ChartSeries()
+    .setCategories('Sales!$A$2:$A$7')
+    .setValues('Sales!$B$2:$B$7')
+    .setTrendline(
+      new ChartTrendline()
+        .setType('polynomial', 2)
+        .setName('Forecast')
+        .setForwardPeriod(1)
+        .setFormat(new ChartLine().setColor('red').setDashType('dash'))
+        .displayEquation(true),
+    )
+    .setXErrorBars(new ChartErrorBars().setType('fixedValue', 0.5))
+    .setYErrorBars(
+      new ChartErrorBars().setType('custom', 'Sales!$C$2:$C$7', 'Sales!$D$2:$D$7').setEndCap(false),
+    ),
+);
+```
+
 - **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels only work with `addSeries()`, and need data in each row: saving ends the process otherwise.
 - **Chart types**: `pushSeries()` throws if Excel couldn't open a chart of that type with the series: markers are for line, scatter, radar and stock charts, `setInvertIfNegative()` for bar and column charts, and label positions depend on the type. Settings without an effect, such as `setSmooth()` in a column chart, are ignored.
 - **Points and custom labels** are lists that start at the first point, and can't be longer than the values. A new `ChartPoint` or `ChartDataLabel` leaves its point as it is.
+- **Trendlines** are for area, bar, column, line, stock and scatter charts that aren't stacked. The types are `'linear'`, `'exponential'`, `'logarithmic'`, `'power'`, `('polynomial', order)` with an order from 2 to 6, and `('movingAverage', period)` with a period of at least 2 and less than the number of values; `'none'` removes a trendline. A moving average has no equation, R-squared value, forward or backward period, and only linear, polynomial and exponential trendlines have an intercept. `setLabelFormat()` and `setLabelFont()` need `displayEquation(true)`.
+- **Error bars** are vertical with `setYErrorBars()` in area, column, line and stock charts, horizontal with `setXErrorBars()` in bar charts, and both in scatter charts. The types are `'standardError'`, `('fixedValue', number)`, `('percentage', number)`, `('standardDeviation', number)`, and `('custom', plusRange, minusRange)`.
 - **Whole chart**: `setGap()` and `setOverlap()` count for all series on the same axis. At least one series must be on the primary axis.
 - **Axes**: one axis has the categories and the other one the values. In bar charts the X axis has the values, in scatter charts both axes have, and pie and doughnut charts have no axes. An axis method throws if the axis can't have the setting in a chart of this type, and `insertChart()` throws if settings don't go together.
   - Value axes: `setMin()`, `setMax()`, `setMajorUnit()`, `setMinorUnit()`, `setLogBase()`, `setDisplayUnitType()` and `setDisplayUnitsVisible()`
@@ -473,7 +497,7 @@ columns.setWidth(640).setHeight(360).setAltText('Revenue and margin by quarter')
   - All axes: `setName()`, `setNameFont()`, `setNameFormat()`, `setLabelLayout()` (the position of the name), `setFont()`, `setFormat()`, `setNumFormat()`, `setLabelPosition()`, gridlines, tick marks, `setReverse()`, `setHidden()` and `setCrossing()`, the point where the other axis crosses: `'automatic'`, `'min'`, `'max'`, `('categoryNumber', 3)` or `('axisValue', 20)`
   - The secondary axes are for series with `setSecondaryAxis(true)`, and ignored without one. The secondary category axis is hidden: show it with `setHidden(false).setLabelPosition('nextTo')`. It is a date axis if the primary one is.
 - **Combined charts** use the series of the second chart and its up-down bars, high-low lines, drop lines, rotation and hole size. Everything else, such as the title, the legend and both pairs of axes, comes from the first chart. One area, one column, one line or stock, and one scatter chart can share their axes, and so can a pie and a doughnut chart. Other types, and two charts of the same type, need `setSecondaryAxis(true)` for all series of the second chart. `combine()` throws if Excel can't show the charts together. A scatter chart can only be the second one, and so can a pie or doughnut chart next to one with axes.
-- **Legend**: `legend()` with `setPosition()`, `setLayout()`, `setFont()`, `setFormat()`, `setOverlay()`, `setHidden()` and `deleteEntries([0, 2])`, which counts the series, or the points of pie and doughnut charts. A legend can't have both an overlay and a format.
+- **Legend**: `legend()` with `setPosition()`, `setLayout()`, `setFont()`, `setFormat()`, `setOverlay()`, `setHidden()` and `deleteEntries([0, 2])`, which counts the series and then the trendlines, or the points of pie and doughnut charts. `deleteFromLegend()` of a series or trendline does the same in a chart that isn't combined. A legend can't have both an overlay and a format.
 - **Data table**: `setDataTable(new ChartDataTable())` for area, bar, column, line and stock charts, with `showHorizontalBorders()`, `showVerticalBorders()`, `showOutlineBorders()`, `showLegendKeys()`, `setFont()` and `setFormat()`
 - **Extras of some types**: `setRotation()` for pie and doughnut charts, `setHoleSize()` for doughnut charts, `setUpDownBars()`, `setUpBarFormat()`, `setDownBarFormat()`, `setHighLowLines()` and `setHighLowLinesFormat()` for line and stock charts, and `setDropLines()` and `setDropLinesFormat()` for area, line and stock charts
 - **Missing data**: `showEmptyCellsAs()` with `'gaps'`, `'zero'` or `'connected'`, `showNaAsEmptyCell()` and `showHiddenData()`
@@ -486,7 +510,9 @@ columns.setWidth(640).setHeight(360).setAltText('Revenue and margin by quarter')
 
 ### Supporting Classes
 - **Chart**: 25 chart types with series, titles, axes, legends, data tables and 48 styles, alone or combined (see [Chart](#chart))
-- **ChartSeries**: `setValues()`, `setCategories()`, `setName()`, `setFormat()`, `setMarker()`, `setDataLabel()`, `setCustomDataLabels()`, `setPoints()`, `setPointColors()`, `setSecondaryAxis()`, `setGap()`, `setOverlap()`, `setSmooth()`, `setInvertIfNegative()`, `setInvertIfNegativeColor()`, `deleteFromLegend()`
+- **ChartSeries**: `setValues()`, `setCategories()`, `setName()`, `setFormat()`, `setMarker()`, `setDataLabel()`, `setCustomDataLabels()`, `setPoints()`, `setPointColors()`, `setSecondaryAxis()`, `setGap()`, `setOverlap()`, `setSmooth()`, `setInvertIfNegative()`, `setInvertIfNegativeColor()`, `setTrendline()`, `setXErrorBars()`, `setYErrorBars()`, `deleteFromLegend()`
+- **ChartTrendline**: 7 types, name, line format, forward and backward period, intercept, equation and R-squared value with a label format and font, `deleteFromLegend()`
+- **ChartErrorBars**: 5 types, 3 directions, end cap and line format
 - **ChartAxis**: title, scale, units, dates, labels, tick marks, gridlines and crossing of an axis, from `xAxis()`, `yAxis()`, `x2Axis()` or `y2Axis()`
 - **ChartLegend**: position, layout, font, format, overlay and deleted entries, from `legend()`
 - **ChartDataTable**: borders, legend keys, font and format of the table below a chart

@@ -8,6 +8,9 @@ import {
   ChartDataLabel,
   type ChartDataLabelPosition,
   ChartDataTable,
+  ChartErrorBars,
+  type ChartErrorBarsDirection,
+  type ChartErrorBarsType,
   ChartFont,
   ChartFormat,
   type ChartFormatLike,
@@ -24,6 +27,8 @@ import {
   ChartSeries,
   ChartSolidFill,
   type ChartTitle,
+  ChartTrendline,
+  type ChartTrendlineType,
   type Color,
   type ConditionalFormat,
   ConditionalFormat2ColorScale,
@@ -376,6 +381,44 @@ const series = new ChartSeries()
 expectTypeOf(series).toEqualTypeOf<ChartSeries>();
 expectTypeOf(chart.pushSeries(series)).toEqualTypeOf<Chart>();
 expectTypeOf(new ChartDataLabel().setPosition).parameter(0).toEqualTypeOf<ChartDataLabelPosition>();
+// Trendlines and error bars take only the values that their type has.
+const trendline = new ChartTrendline()
+  .setType('polynomial', 3)
+  .setType('movingAverage', 2)
+  .setType('linear')
+  .setName('Trend')
+  .setFormat(new ChartLine())
+  .setLabelFormat(new ChartSolidFill())
+  .setLabelFont(new ChartFont())
+  .setForwardPeriod(1)
+  .setBackwardPeriod(0.5)
+  .setIntercept(0)
+  .displayEquation(true)
+  .displayRSquared(true)
+  .deleteFromLegend(true);
+expectTypeOf(trendline).toEqualTypeOf<ChartTrendline>();
+expectTypeOf(trendline.setType).parameters.toEqualTypeOf<ChartTrendlineType>();
+// @ts-expect-error -- a polynomial needs its order
+trendline.setType('polynomial');
+// @ts-expect-error -- a linear trendline has no value
+trendline.setType('linear', 2);
+const errorBars = new ChartErrorBars()
+  .setType('standardError')
+  .setType('fixedValue', 1)
+  .setType('custom', 'Sheet1!$C$2:$C$7', 'Sheet1!$D$2:$D$7')
+  .setDirection('plus')
+  .setEndCap(false)
+  .setFormat(new ChartLine());
+expectTypeOf(errorBars).toEqualTypeOf<ChartErrorBars>();
+expectTypeOf(errorBars.setType).parameters.toEqualTypeOf<ChartErrorBarsType>();
+expectTypeOf(errorBars.setDirection).parameter(0).toEqualTypeOf<ChartErrorBarsDirection>();
+// @ts-expect-error -- a percentage is a number
+errorBars.setType('percentage', 'Sheet1!$C$2');
+// @ts-expect-error -- custom error bars need both ranges
+errorBars.setType('custom', 'Sheet1!$C$2:$C$7');
+expectTypeOf(
+  series.setTrendline(trendline).setXErrorBars(errorBars).setYErrorBars(errorBars),
+).toEqualTypeOf<ChartSeries>();
 // @ts-expect-error -- addSeries() takes options, and pushSeries() a ChartSeries
 chart.addSeries(series);
 // @ts-expect-error -- not a marker type

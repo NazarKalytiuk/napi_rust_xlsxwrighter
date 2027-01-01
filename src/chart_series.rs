@@ -10,11 +10,13 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
     ChartDataLabel, ChartDataLabelPosition, ChartFormat, ChartMarker, ChartMarkerType, ChartPoint,
-    ChartSeries, ChartSolidFill, ChartType,
+    ChartSeries, ChartSolidFill, ChartTrendlineType, ChartType,
 };
 
+use crate::chart_error_bars::{RuscChartErrorBars, check_error_bars};
 use crate::chart_format::{RuscChartFont, RuscChartFormatLike, has_solid_fill, to_chart_format};
 use crate::chart_range::{ElementName, parse_data_range};
+use crate::chart_trendline::{RuscChartTrendline, can_have_trendline};
 use crate::drawing::{FromName, impl_from_name};
 use crate::utils::{invalid_arg, parse_color, whole_number};
 
@@ -90,7 +92,7 @@ impl Group {
     }
 
     /// The name of the chart types in errors.
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Area => "area",
             Self::Bar => "bar and column",
@@ -546,6 +548,16 @@ impl RuscChartDataLabel {
     }
 }
 
+/// The entry of a trendline in the legend.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum TrendlineEntry {
+    /// There is no trendline.
+    #[default]
+    None,
+    Shown,
+    Deleted,
+}
+
 /// The settings of a series that affect the other series of its chart.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SeriesPlacement {
@@ -556,6 +568,14 @@ pub(crate) struct SeriesPlacement {
     pub(crate) point_count: Option<usize>,
     /// Whether points have formats of their own.
     pub(crate) has_points: bool,
+    pub(crate) trendline: TrendlineEntry,
+}
+
+impl SeriesPlacement {
+    /// Whether the series or its trendline is deleted from the legend.
+    pub(crate) fn is_deleted_from_legend(&self) -> bool {
+        self.deleted_from_legend || self.trendline == TrendlineEntry::Deleted
+    }
 }
 
 /// Checks that `rust_xlsxwriter` 0.107.0 writes the settings of each series for
@@ -572,9 +592,9 @@ pub(crate) fn check_series_placement(
 
     // It counts the legend entries in the order in which the series were added.
     let is_sorted = series.is_sorted_by_key(|series| series.on_secondary_axis);
-    if !is_sorted && series.iter().any(|series| series.deleted_from_legend) {
+    if !is_sorted && series.iter().any(SeriesPlacement::is_deleted_from_legend) {
         return Err(invalid_arg(
-            "To delete a series from the legend, add the series on the secondary axis after the others",
+            "To delete a series or trendline from the legend, add the series on the secondary axis after the others",
         ));
     }
 
@@ -621,6 +641,9 @@ pub struct RuscChartSeries {
     has_solid_fill: bool,
     is_inverted: bool,
     has_inverted_color: bool,
+    trend_type: ChartTrendlineType,
+    has_x_error_bars: bool,
+    has_y_error_bars: bool,
 }
 
 impl RuscChartSeries {
@@ -667,8 +690,28 @@ impl RuscChartSeries {
         {
             group.check_label_position(position)?;
         }
+        self.check_trendline(chart_type)?;
+        check_error_bars(chart_type, self.has_x_error_bars, self.has_y_error_bars)?;
         self.check_points()?;
         Ok(&self.series)
+    }
+
+    fn check_trendline(&self, chart_type: ChartType) -> Result<()> {
+        if self.trend_type != ChartTrendlineType::None && !can_have_trendline(chart_type) {
+            return Err(invalid_arg(
+                "Only the series of area, bar, column, line, stock and scatter charts that aren't stacked can have a trendline",
+            ));
+        }
+        // Excel doesn't show it otherwise ([MS-OI29500] 2.1.1515).
+        if let ChartTrendlineType::MovingAverage(period) = self.trend_type
+            && let Some(point_count) = self.placement.point_count
+            && usize::from(period) >= point_count
+        {
+            return Err(invalid_arg(format!(
+                "The period of a moving average trendline must be less than the number of values of its chart series: it is {period}, and there are {point_count}"
+            )));
+        }
+        Ok(())
     }
 
     fn replace_points(&mut self, points: &[ChartPoint]) {
@@ -718,6 +761,9 @@ impl RuscChartSeries {
             has_solid_fill: false,
             is_inverted: false,
             has_inverted_color: false,
+            trend_type: ChartTrendlineType::None,
+            has_x_error_bars: false,
+            has_y_error_bars: false,
         }
     }
 
@@ -873,6 +919,38 @@ impl RuscChartSeries {
         self.is_inverted = true;
         self.has_inverted_color = true;
         Ok(self)
+    }
+
+    /// Add a trendline. The series keeps a copy.
+    #[napi]
+    pub fn set_trendline(&mut self, trendline: &RuscChartTrendline) -> Result<&Self> {
+        let (copy, trend_type) = trendline.checked()?;
+        self.series.set_trendline(copy);
+        self.trend_type = trend_type;
+        self.placement.trendline = match trend_type {
+            ChartTrendlineType::None => TrendlineEntry::None,
+            _ if trendline.deleted_from_legend => TrendlineEntry::Deleted,
+            _ => TrendlineEntry::Shown,
+        };
+        Ok(self)
+    }
+
+    /// Add horizontal error bars, in a bar or scatter chart. The series keeps a
+    /// copy.
+    #[napi]
+    pub fn set_x_error_bars(&mut self, error_bars: &RuscChartErrorBars) -> &Self {
+        self.series.set_x_error_bars(&error_bars.to_error_bars());
+        self.has_x_error_bars = true;
+        self
+    }
+
+    /// Add vertical error bars, in an area, column, line, stock or scatter chart.
+    /// The series keeps a copy.
+    #[napi]
+    pub fn set_y_error_bars(&mut self, error_bars: &RuscChartErrorBars) -> &Self {
+        self.series.set_y_error_bars(&error_bars.to_error_bars());
+        self.has_y_error_bars = true;
+        self
     }
 
     /// Leave the series out of the legend, or show it again

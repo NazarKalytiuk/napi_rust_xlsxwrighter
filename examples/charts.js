@@ -7,6 +7,8 @@ const {
   Format,
   Chart,
   ChartSeries,
+  ChartTrendline,
+  ChartErrorBars,
   ChartFont,
   ChartFormat,
   ChartGradientFill,
@@ -167,10 +169,19 @@ scatterChart.setTitle('X vs Y (Quadratic)');
 scatterChart.setXAxisName('X');
 scatterChart.setYAxisName('Y');
 scatterChart.setLegendHidden();
-scatterChart.addSeries({
-  categories: "'Scatter Chart'!$A$2:$A$11",
-  values: "'Scatter Chart'!$B$2:$B$11",
-});
+scatterChart.pushSeries(
+  new ChartSeries()
+    .setCategories("'Scatter Chart'!$A$2:$A$11")
+    .setValues("'Scatter Chart'!$B$2:$B$11")
+    .setTrendline(
+      new ChartTrendline()
+        .setType('polynomial', 2)
+        .setForwardPeriod(1)
+        .setFormat(new ChartLine().setColor('red').setDashType('dash'))
+        .displayEquation(true),
+    )
+    .setYErrorBars(new ChartErrorBars().setType('percentage', 10)),
+);
 
 ws5.insertChart(12, 0, scatterChart);
 

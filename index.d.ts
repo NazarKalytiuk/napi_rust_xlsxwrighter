@@ -340,6 +340,29 @@ export declare class RuscChartDataTable {
   setFont(font: RuscChartFont): this
 }
 
+/**
+ * The error bars of a series in one direction.
+ *
+ * A `ChartErrorBars` keeps custom ranges when it gets another type, and saving
+ * reads them, so it is only built for a series.
+ */
+export declare class RuscChartErrorBars {
+  /** Create error bars with the standard error in both directions */
+  constructor()
+  /**
+   * Set the type: 'standardError', 'fixedValue', 'percentage' or
+   * 'standardDeviation' with a number, or 'custom' with the ranges of the plus
+   * and the minus values
+   */
+  setType(errorType: string, value?: number | string | undefined | null, minus?: string | undefined | null): this
+  /** Set the direction: 'both', 'minus' or 'plus' */
+  setDirection(direction: string): this
+  /** Show the caps at the ends of the error bars, or not */
+  setEndCap(enable: boolean): this
+  /** Set the line format of the error bars, which keep a copy */
+  setFormat(format: RuscChartFormatLike): this
+}
+
 /** The font of a chart element. */
 export declare class RuscChartFont {
   /** Create a chart font with Excel's defaults for the element */
@@ -573,6 +596,18 @@ export declare class RuscChartSeries {
    * `#RRGGBB` or `theme:<color>:<shade>`. The series needs a solid fill.
    */
   setInvertIfNegativeColor(color: string): this
+  /** Add a trendline. The series keeps a copy. */
+  setTrendline(trendline: RuscChartTrendline): this
+  /**
+   * Add horizontal error bars, in a bar or scatter chart. The series keeps a
+   * copy.
+   */
+  setXErrorBars(errorBars: RuscChartErrorBars): this
+  /**
+   * Add vertical error bars, in an area, column, line, stock or scatter chart.
+   * The series keeps a copy.
+   */
+  setYErrorBars(errorBars: RuscChartErrorBars): this
   /** Leave the series out of the legend, or show it again */
   deleteFromLegend(enable: boolean): this
 }
@@ -585,6 +620,47 @@ export declare class RuscChartSolidFill {
   setColor(color: string): this
   /** Set the fill transparency in percent, from 0 (opaque) to 100 */
   setTransparency(transparency: number): this
+}
+
+/** The trendline of a series. */
+export declare class RuscChartTrendline {
+  /** Create a trendline, which needs a type */
+  constructor()
+  /**
+   * Set the type: 'none', 'exponential', 'linear', 'logarithmic', 'power',
+   * 'polynomial' with its order from 2 to 6, or 'movingAverage' with its
+   * period from 2 to 255
+   */
+  setType(trendType: string, value?: number | undefined | null): this
+  /** Set the line format of the trendline. The trendline keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /**
+   * Set the fill and border of the label with the equation. The trendline
+   * keeps a copy.
+   */
+  setLabelFormat(format: RuscChartFormatLike): this
+  /** Set the font of the label with the equation. The trendline keeps a copy. */
+  setLabelFont(font: RuscChartFont): this
+  /**
+   * Set the name that the legend shows, which is always a text. An empty
+   * string goes back to the one of Excel.
+   */
+  setName(name: string): this
+  /** Set how far the trendline goes on after the data. 0 is off. */
+  setForwardPeriod(period: number): this
+  /** Set how far the trendline starts before the data. 0 is off. */
+  setBackwardPeriod(period: number): this
+  /** Show the equation of the trendline, or not */
+  displayEquation(enable: boolean): this
+  /** Show the R-squared value of the trendline, or not */
+  displayRSquared(enable: boolean): this
+  /**
+   * Set the value at which an exponential, linear or polynomial trendline
+   * crosses the Y axis
+   */
+  setIntercept(intercept: number): this
+  /** Leave the trendline out of the legend, or show it again */
+  deleteFromLegend(enable: boolean): this
 }
 
 /** A conditional format that colors cells on a scale of two colors. */

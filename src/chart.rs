@@ -14,8 +14,9 @@
 //!   nothing to share, lock or finalize.
 //! - Everything else is a value class with a constructor: the formats, fonts
 //!   and layouts in `chart_format.rs`, the series with their markers, points and
-//!   data labels in `chart_series.rs`, and the data table in `chart_legend.rs`.
-//!   They are copied when they are passed on.
+//!   data labels in `chart_series.rs`, their trendlines and error bars in
+//!   `chart_trendline.rs` and `chart_error_bars.rs`, and the data table in
+//!   `chart_legend.rs`. They are copied when they are passed on.
 //!
 //! What a setting needs is checked as soon as it is known: a value in its
 //! setter, a series when a chart of some type takes it, and how the series and
