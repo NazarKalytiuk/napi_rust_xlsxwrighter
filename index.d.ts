@@ -71,6 +71,113 @@ export declare class RuscChart {
   setPlotAreaFormat(format: RuscChartFormatLike): void
   /** Set the position and size of the plot area. The chart keeps a copy. */
   setPlotAreaLayout(layout: RuscChartLayout): void
+  /**
+   * Set the title of an axis to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setAxisName(axis: string, name: string): void
+  /** Set the font of the title of an axis. The chart keeps a copy. */
+  setAxisNameFont(axis: string, font: RuscChartFont): void
+  /** Set the fill and border of the title of an axis. The chart keeps a copy. */
+  setAxisNameFormat(axis: string, format: RuscChartFormatLike): void
+  /**
+   * Set the position of the title of an axis, with a layout that has no
+   * dimensions. The chart keeps a copy.
+   */
+  setAxisLabelLayout(axis: string, layout: RuscChartLayout): void
+  /** Set the font of the labels of an axis. The chart keeps a copy. */
+  setAxisFont(axis: string, font: RuscChartFont): void
+  /** Set the line of an axis and the fill of its labels. The chart keeps a copy. */
+  setAxisFormat(axis: string, format: RuscChartFormatLike): void
+  /**
+   * Set the number format of the labels of an axis, e.g. "0.00". An empty
+   * string goes back to the one of the cells.
+   */
+  setAxisNumFormat(axis: string, numFormat: string): void
+  /** Make a category axis a date axis, or a text axis */
+  setDateAxis(axis: string, enable: boolean): void
+  /** Make a category axis a text axis, or let Excel choose */
+  setTextAxis(axis: string, enable: boolean): void
+  /** Let Excel choose whether a date axis has dates or texts, or not */
+  setAutomaticAxis(axis: string, enable: boolean): void
+  /**
+   * Set where the other axis crosses this one: 'automatic', 'min', 'max',
+   * 'categoryNumber' with a number from 1, or 'axisValue' with a number or Date
+   */
+  setAxisCrossing(axis: string, crossing: string, value?: number | Date): void
+  /** Reverse the direction of an axis */
+  setAxisReverse(axis: string): void
+  /** Set the largest value of a value or date axis */
+  setAxisMax(axis: string, max: number): void
+  /** Set the smallest value of a value or date axis */
+  setAxisMin(axis: string, min: number): void
+  /**
+   * Set the last date of a date axis, or of a value axis with dates: a `Date`
+   * read as UTC, a Unix timestamp in seconds, an ISO 8601 string or the parts
+   * of a date
+   */
+  setAxisMaxDate(axis: string, date: Date | number | string | RuscDatetimeParts): void
+  /** Set the first date of a date axis, in the forms of `setAxisMaxDate()` */
+  setAxisMinDate(axis: string, date: Date | number | string | RuscDatetimeParts): void
+  /** Set the distance between the major units of a value or date axis */
+  setAxisMajorUnit(axis: string, unit: number): void
+  /** Set the distance between the minor units of a value or date axis */
+  setAxisMinorUnit(axis: string, unit: number): void
+  /**
+   * Set whether the major unit of a date axis is in 'days', 'months' or
+   * 'years'
+   */
+  setAxisMajorUnitDateType(axis: string, unitType: string): void
+  /**
+   * Set whether the minor unit of a date axis is in 'days', 'months' or
+   * 'years'
+   */
+  setAxisMinorUnitDateType(axis: string, unitType: string): void
+  /**
+   * Show the numbers of a value axis in a unit such as 'millions', with a
+   * label that names it
+   */
+  setAxisDisplayUnitType(axis: string, unitType: string): void
+  /**
+   * Show or hide the label with the display units, after
+   * `setAxisDisplayUnitType()`
+   */
+  setAxisDisplayUnitsVisible(axis: string, enable: boolean): void
+  /** Show or hide the major gridlines of an axis */
+  setAxisMajorGridlines(axis: string, enable: boolean): void
+  /** Show or hide the minor gridlines of an axis */
+  setAxisMinorGridlines(axis: string, enable: boolean): void
+  /** Show the major gridlines of an axis with a line. The chart keeps a copy. */
+  setAxisMajorGridlinesLine(axis: string, line: RuscChartLine): void
+  /** Show the minor gridlines of an axis with a line. The chart keeps a copy. */
+  setAxisMinorGridlinesLine(axis: string, line: RuscChartLine): void
+  /** Set where the labels of an axis are: 'nextTo', 'high', 'low' or 'none' */
+  setAxisLabelPosition(axis: string, position: string): void
+  /**
+   * Set the alignment of the labels of a text axis: 'center', 'left' or
+   * 'right'
+   */
+  setAxisLabelAlignment(axis: string, alignment: string): void
+  /** Place the categories between the tick marks of a category axis, or on them */
+  setAxisPositionBetweenTicks(axis: string, enable: boolean): void
+  /** Set how many categories of a text axis have one label, from 1 to 65535 */
+  setAxisLabelInterval(axis: string, interval: number): void
+  /** Set how many categories of a text axis have one tick mark, from 1 to 65535 */
+  setAxisTickInterval(axis: string, interval: number): void
+  /**
+   * Set the major tick marks of an axis: 'none', 'inside', 'outside' or
+   * 'cross'
+   */
+  setAxisMajorTickType(axis: string, tickType: string): void
+  /**
+   * Set the minor tick marks of an axis: 'none', 'inside', 'outside' or
+   * 'cross'
+   */
+  setAxisMinorTickType(axis: string, tickType: string): void
+  /** Give a value axis a logarithmic scale with a base from 2 to 1000 */
+  setAxisLogBase(axis: string, base: number): void
+  /** Hide an axis with its labels, or show it */
+  setAxisHidden(axis: string, enable: boolean): void
 }
 
 /** The data labels of a series, or the custom label of one of its points. */

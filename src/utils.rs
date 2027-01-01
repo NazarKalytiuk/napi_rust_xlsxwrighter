@@ -26,6 +26,17 @@ pub fn whole_number(name: &str, value: f64, min: f64, max: f64) -> Result<f64> {
     )))
 }
 
+/// Checks that a JavaScript number is neither infinite nor NaN. `name` names the
+/// value in errors.
+pub fn finite_number(name: &str, value: f64) -> Result<f64> {
+    if value.is_finite() {
+        return Ok(value);
+    }
+    Err(invalid_arg(format!(
+        "{name} must be a finite number, got {value}"
+    )))
+}
+
 /// The part of a formula string that Excel stores, without a leading `=` and
 /// array formula braces, which `Formula::new()` removes.
 pub fn formula_body(formula: &str) -> &str {

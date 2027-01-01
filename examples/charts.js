@@ -65,6 +65,15 @@ colChart
       .setBorder(new ChartLine().setColor('gray')),
   );
 
+// Show the amounts in thousands, from 0 to 80,000
+colChart
+  .yAxis()
+  .setMin(0)
+  .setMax(80000)
+  .setMajorUnit(20000)
+  .setDisplayUnitType('thousands')
+  .setMajorGridlinesLine(new ChartLine().setColor('silver').setDashType('dash'));
+
 ws1.insertChart(6, 0, colChart);
 
 // --- Line Chart ---

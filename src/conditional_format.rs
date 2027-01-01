@@ -22,7 +22,8 @@ use crate::datetime::from_js_date;
 use crate::format::RuscFormat;
 use crate::formula::RuscFormulaData;
 use crate::utils::{
-    check_formula, formula_body, invalid_arg, parse_multi_range, parse_rgb_color, whole_number,
+    check_formula, finite_number, formula_body, invalid_arg, parse_multi_range, parse_rgb_color,
+    whole_number,
 };
 
 /// The longest text that Excel accepts in a formula, in UTF-16 units. Excel
@@ -72,13 +73,8 @@ impl RuleValue {
         match value.get_type()? {
             ValueType::String => Ok(Self::Text(unsafe { value.cast()? })),
             ValueType::Number => {
-                let number: f64 = unsafe { value.cast()? };
-                if !number.is_finite() {
-                    return Err(invalid_arg(format!(
-                        "A conditional format value must be a finite number, got {number}"
-                    )));
-                }
-                Ok(Self::Number(number))
+                let number = unsafe { value.cast()? };
+                finite_number("A conditional format value", number).map(Self::Number)
             }
             ValueType::Boolean => Ok(Self::Boolean(unsafe { value.cast()? })),
             ValueType::Object if value.is_date()? => {

@@ -185,6 +185,14 @@ describe('Browser entry', () => {
           )
           .setBorder(new ChartLine().setColor('gray').setDashType('dash')),
       );
+    chart.xAxis().setName('Month').setLabelInterval(2).setCrossing('categoryNumber', 2);
+    chart
+      .yAxis()
+      .setMin(0)
+      .setMax(800)
+      .setMajorUnit(200)
+      .setDisplayUnitType('hundreds')
+      .setMajorGridlinesLine(new ChartLine().setColor('silver'));
     data.insertChart(12, 0, chart);
     data.insertChart(
       12,
@@ -282,6 +290,12 @@ describe('Browser entry', () => {
       '<c:x val="0.1"/><c:y val="0.05"/>',
       '<a:gs pos="0"><a:srgbClr val="FFFF00"/></a:gs>',
       '<a:prstDash val="dash"/>',
+      '<a:t>Month</a:t>',
+      '<c:tickLblSkip val="2"/>',
+      '<c:crossesAt val="2"/>',
+      '<c:max val="800"/><c:min val="0"/>',
+      '<c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="C0C0C0"/>',
+      '<c:majorUnit val="200"/><c:dispUnits><c:builtInUnit val="hundreds"/>',
     ]) {
       expect(chartXml).toContain(element);
     }

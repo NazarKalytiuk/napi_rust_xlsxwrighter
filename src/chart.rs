@@ -6,7 +6,8 @@
 //! - `RuscChart` owns the chart and has one flat method per setting of such an
 //!   element: `setTitleFont(font)`. Elements of which a chart has several, the
 //!   axes, take a selector as the first argument. The methods can be in other
-//!   modules, in a `#[napi] impl RuscChart` block of their own.
+//!   modules, in a `#[napi] impl RuscChart` block of their own, as those of the
+//!   axes in `chart_axis.rs`.
 //! - `wrapper.ts` gives them the shape of `rust_xlsxwriter`: `chart.title()`
 //!   returns a small object around the same `RuscChart`, whose `setFont()`
 //!   calls `setTitleFont()`. There is no native object per element, and so
@@ -17,8 +18,8 @@
 //!   on.
 //!
 //! What a setting needs is checked as soon as it is known: a value in its
-//! setter, a series when a chart of some type takes it, and how the series of a
-//! chart go together when the chart is inserted.
+//! setter, a series when a chart of some type takes it, and how the series and
+//! the axis settings of a chart go together when the chart is inserted.
 //!
 //! A chart needs no lock either: inserting it copies it into the worksheet, so
 //! only the JavaScript thread uses a `RuscChart`, also during a background save.
@@ -27,6 +28,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{Chart, ChartType};
 
+use crate::chart_axis::ChartAxes;
 use crate::chart_format::{RuscChartFont, RuscChartFormatLike, RuscChartLayout, to_chart_format};
 use crate::chart_range::ElementName;
 use crate::chart_series::{RuscChartSeries, SeriesPlacement, check_series_placement};
@@ -35,9 +37,10 @@ use crate::utils::parse_chart_type;
 /// Chart wrapper for Excel charts
 #[napi]
 pub struct RuscChart {
-    chart: Chart,
-    chart_type: ChartType,
+    pub(crate) chart: Chart,
+    pub(crate) chart_type: ChartType,
     title_name: ElementName,
+    pub(crate) axes: ChartAxes,
     /// The placement of each series.
     series: Vec<SeriesPlacement>,
 }
@@ -46,6 +49,8 @@ impl RuscChart {
     /// The chart, for inserting it into a worksheet.
     pub(crate) fn checked(&self) -> Result<&Chart> {
         check_series_placement(self.chart_type, &self.series)?;
+        let has_secondary_axes = self.series.iter().any(|series| series.on_secondary_axis);
+        self.axes.check(self.chart_type, has_secondary_axes)?;
         Ok(&self.chart)
     }
 }
@@ -60,6 +65,7 @@ impl RuscChart {
             chart: Chart::new(chart_type),
             chart_type,
             title_name: ElementName::default(),
+            axes: ChartAxes::default(),
             series: Vec::new(),
         })
     }
@@ -108,6 +114,7 @@ impl RuscChart {
     /// Set the X-axis label
     #[napi]
     pub fn set_x_axis_name(&mut self, name: String) -> Result<()> {
+        self.axes.x.name.note(&name);
         self.chart.x_axis().set_name(&name);
         Ok(())
     }
@@ -115,6 +122,7 @@ impl RuscChart {
     /// Set the Y-axis label
     #[napi]
     pub fn set_y_axis_name(&mut self, name: String) -> Result<()> {
+        self.axes.y.name.note(&name);
         self.chart.y_axis().set_name(&name);
         Ok(())
     }

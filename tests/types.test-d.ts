@@ -3,6 +3,8 @@ import { expectTypeOf } from 'vitest';
 import {
   type CellValue,
   Chart,
+  type ChartAxis,
+  type ChartAxisCrossing,
   ChartDataLabel,
   type ChartDataLabelPosition,
   ChartFont,
@@ -253,6 +255,38 @@ expectTypeOf(
     .setHidden(),
 ).toEqualTypeOf<ChartTitle>();
 chart.plotArea().setLayout(new ChartLayout().setDimensions(0.5, 0.5)).setFormat(new ChartFormat());
+
+// The axes of a chart share a class.
+expectTypeOf(chart.xAxis).returns.toEqualTypeOf<ChartAxis>();
+expectTypeOf(chart.yAxis).returns.toEqualTypeOf<ChartAxis>();
+expectTypeOf(chart.x2Axis).returns.toEqualTypeOf<ChartAxis>();
+expectTypeOf(chart.y2Axis).returns.toEqualTypeOf<ChartAxis>();
+expectTypeOf(
+  chart
+    .xAxis()
+    .setName('Month')
+    .setNameFont(new ChartFont())
+    .setNameFormat(new ChartSolidFill())
+    .setLabelLayout(new ChartLayout())
+    .setDateAxis(true)
+    .setMinDate('2026-01-01')
+    .setMaxDate({ year: 2026, month: 6, day: 30 })
+    .setMajorUnit(1)
+    .setMajorUnitDateType('months')
+    .setLabelPosition('low')
+    .setMajorTickType('cross'),
+).toEqualTypeOf<ChartAxis>();
+// Only some crossings have a value.
+expectTypeOf(chart.yAxis().setCrossing).parameters.toEqualTypeOf<ChartAxisCrossing>();
+chart.xAxis().setCrossing('max').setCrossing('categoryNumber', 3).setCrossing('axisValue', 1.5);
+// @ts-expect-error -- needs the number
+chart.xAxis().setCrossing('categoryNumber');
+// @ts-expect-error -- takes no value
+chart.xAxis().setCrossing('min', 3);
+// @ts-expect-error -- a date needs setMinDate()
+chart.xAxis().setMin('2026-01-01');
+// @ts-expect-error -- not a display unit
+chart.yAxis().setDisplayUnitType('dozens');
 
 // A chart element takes a whole format, or one line or fill.
 expectTypeOf(chart.chartArea().setFormat).parameters.toEqualTypeOf<[ChartFormatLike]>();

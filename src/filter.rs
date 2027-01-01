@@ -7,7 +7,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{FilterCondition, FilterCriteria};
 
-use crate::utils::invalid_arg;
+use crate::utils::{finite_number, invalid_arg};
 
 /// How many custom conditions Excel has for a column.
 const MAX_CUSTOM_CONDITIONS: u32 = 2;
@@ -29,10 +29,7 @@ impl FilterValue {
                 }
                 _ => Self::Text(text),
             }),
-            Either::B(number) if number.is_finite() => Ok(Self::Number(number)),
-            Either::B(number) => Err(invalid_arg(format!(
-                "A filter value must be a finite number, got {number}"
-            ))),
+            Either::B(number) => finite_number("A filter value", number).map(Self::Number),
         }
     }
 }

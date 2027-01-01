@@ -6,7 +6,8 @@ use rust_xlsxwriter::{
 
 use crate::datetime::{datetime_from_js, time_from_js};
 use crate::utils::{
-    check_formula, invalid_arg, parse_multi_range, parse_validation_rule, whole_number,
+    check_formula, finite_number, invalid_arg, parse_multi_range, parse_validation_rule,
+    whole_number,
 };
 
 #[napi]
@@ -95,8 +96,8 @@ impl RuscDataValidation {
     #[napi]
     pub fn allow_decimal_number_not_between(&mut self, min: f64, max: f64) -> Result<()> {
         let rule = DataValidationRule::NotBetween(
-            finite_value("The minimum", min)?,
-            finite_value("The maximum", max)?,
+            finite_number("The minimum", min)?,
+            finite_number("The maximum", max)?,
         );
         self.validation = self.validation.clone().allow_decimal_number(rule);
         Ok(())
@@ -457,16 +458,6 @@ fn parse_formula_rule(
 /// whole number rules. `name` names the value in errors.
 fn whole_value(name: &str, value: f64) -> Result<i32> {
     whole_number(name, value, f64::from(i32::MIN), f64::from(i32::MAX)).map(|value| value as i32)
-}
-
-/// Checks a number for a decimal rule. `name` names the value in errors.
-fn finite_value(name: &str, value: f64) -> Result<f64> {
-    if !value.is_finite() {
-        return Err(invalid_arg(format!(
-            "{name} must be a finite number, got {value}"
-        )));
-    }
-    Ok(value)
 }
 
 /// Converts a JavaScript number to a text length, which Excel stores as a

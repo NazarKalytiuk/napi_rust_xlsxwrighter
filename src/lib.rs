@@ -1,6 +1,7 @@
 // Module declarations
 mod button;
 mod chart;
+mod chart_axis;
 mod chart_format;
 mod chart_range;
 mod chart_series;

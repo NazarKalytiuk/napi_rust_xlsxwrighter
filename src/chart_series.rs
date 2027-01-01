@@ -46,9 +46,9 @@ impl_from_name!([ChartDataLabelPosition], {
     "bestFit" => BestFit,
 });
 
-/// The chart types that differ in the settings of their series.
+/// The chart types that differ in the settings of their series or axes.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Group {
+pub(crate) enum Group {
     Area,
     /// Bar and column charts
     Bar,
@@ -62,7 +62,7 @@ enum Group {
 }
 
 impl Group {
-    fn of(chart_type: ChartType) -> Self {
+    pub(crate) fn of(chart_type: ChartType) -> Self {
         match chart_type {
             ChartType::Area | ChartType::AreaStacked | ChartType::AreaPercentStacked => Self::Area,
             ChartType::Bar | ChartType::Column => Self::Bar,
@@ -549,7 +549,7 @@ impl RuscChartDataLabel {
 /// The settings of a series that affect the other series of its chart.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SeriesPlacement {
-    on_secondary_axis: bool,
+    pub(crate) on_secondary_axis: bool,
     gap: Option<u16>,
     deleted_from_legend: bool,
 }
