@@ -1874,10 +1874,6 @@ export declare class RuscWorkbook {
  * chartsheet, which has only a part of the methods in the public API.
  */
 export declare class RuscWorksheet {
-  /** The position of the sheet in the workbook, from 0 */
-  index(): number
-  /** Whether the sheet is a chartsheet */
-  isChartsheet(): boolean
   /**
    * Write a value to a cell (auto-detects type). `null` or `undefined`
    * writes nothing, or a blank cell with the format when one is given. A
@@ -1953,6 +1949,233 @@ export declare class RuscWorksheet {
    * a blank cell with the format
    */
   writeWithFormat(row: number, col: number, value: string | number | boolean | Date | null | undefined, format: RuscFormat): void
+  /** Set the format of a cell, keeping its data, or of an empty cell */
+  setCellFormat(row: number, col: number, format: RuscFormat): void
+  /** Set the format of every cell in a range, keeping their data */
+  setRangeFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, format: RuscFormat): void
+  /**
+   * Set the format of every cell in a range, keeping their data, and draw the
+   * border of `borderFormat` around the range
+   */
+  setRangeFormatWithBorder(firstRow: number, firstCol: number, lastRow: number, lastCol: number, cellFormat: RuscFormat, borderFormat: RuscFormat): void
+  /** Remove the data and format of a cell */
+  clearCell(row: number, col: number): void
+  /** Remove the format of a cell, keeping its data */
+  clearCellFormat(row: number, col: number): void
+  /**
+   * Turn off an Excel warning, such as "number stored as text", for a cell.
+   * Excel allows one rule per cell or range.
+   */
+  ignoreError(row: number, col: number, errorType: string): void
+  /**
+   * Turn off an Excel warning for a range of cells. Excel allows one rule per
+   * cell or range.
+   */
+  ignoreErrorRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, errorType: string): void
+  /** Merge a range of cells */
+  mergeRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format?: RuscFormat | undefined | null): void
+  /** Merge a range of cells with formatting */
+  mergeRangeWithFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format: RuscFormat): void
+  /** Write a formula to a cell */
+  writeFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /** Write a dynamic array formula to a cell (Excel 365) */
+  writeDynamicFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /** Write an array formula to a range of cells */
+  writeArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /** Write a dynamic array formula to a range of cells (Excel 365) */
+  writeDynamicArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /**
+   * Set the result of a formula that is already written, for applications
+   * that don't recalculate. Not available in constant and low memory mode.
+   */
+  setFormulaResult(row: number, col: number, result: string): void
+  /**
+   * Set the result of formulas that are written afterwards without one; it is
+   * 0 by default
+   */
+  setFormulaResultDefault(result: string): void
+  /** Set the string that is written for NaN; it is the error #NUM! by default */
+  setNanValue(value: string): void
+  /** Set the string that is written for Infinity; it is the error #DIV/0! by default */
+  setInfinityValue(value: string): void
+  /** Set the string that is written for -Infinity; it is the error #DIV/0! by default */
+  setNegInfinityValue(value: string): void
+  /** Insert a checkbox, a boolean that Excel 365 shows as a checkbox */
+  insertCheckbox(row: number, col: number, checked: boolean, format?: RuscFormat | undefined | null): void
+  /** Write a URL to a cell */
+  writeUrl(row: number, col: number, url: string | RuscUrlData, format?: RuscFormat | undefined | null): void
+  /**
+   * Write a URL to a cell with custom display text, which replaces the text
+   * of the URL if it has one
+   */
+  writeUrlWithText(row: number, col: number, url: string | RuscUrlData, text: string, format?: RuscFormat | undefined | null): void
+  /**
+   * Add a conditional format of any type. The worksheet keeps a copy, so the
+   * conditional format can be added again and changed.
+   */
+  addConditionalFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, conditionalFormat: RuscConditionalFormat): void
+  /** Add 2-color scale conditional formatting */
+  addConditionalFormat2ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, maxColor: string): void
+  /** Add 3-color scale conditional formatting */
+  addConditionalFormat3ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, midColor: string, maxColor: string): void
+  /** Add data bar conditional formatting */
+  addConditionalFormatDataBar(firstRow: number, firstCol: number, lastRow: number, lastCol: number, barColor: string): void
+  /** Add cell-based conditional formatting (greater than, less than, etc.) */
+  addConditionalFormatCell(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, value: number, format: RuscFormat): void
+  /** Add text-based conditional formatting */
+  addConditionalFormatText(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, text: string, format: RuscFormat): void
+  /** Add average/standard deviation conditional formatting */
+  addConditionalFormatAverage(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, format: RuscFormat): void
+  /** Add top/bottom N conditional formatting */
+  addConditionalFormatTop(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, value: number, format: RuscFormat): void
+  /** Add duplicate/unique values conditional formatting */
+  addConditionalFormatDuplicate(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
+  /** Add blank/non-blank conditional formatting */
+  addConditionalFormatBlank(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
+  /** Add error/non-error conditional formatting */
+  addConditionalFormatError(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
+  /** Add date-based conditional formatting */
+  addConditionalFormatDate(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, format: RuscFormat): void
+  /** Add formula-based conditional formatting */
+  addConditionalFormatFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: string, format: RuscFormat): void
+  /** Add icon set conditional formatting */
+  addConditionalFormatIconSet(firstRow: number, firstCol: number, lastRow: number, lastCol: number, iconType: string): void
+  /** Add data validation to a cell or range */
+  addDataValidation(firstRow: number, firstCol: number, lastRow: number, lastCol: number, validation: RuscDataValidation): void
+  /**
+   * Set autofilter on a range. It replaces an earlier range and removes its
+   * filter conditions.
+   */
+  autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
+  /**
+   * Set the filter condition of a column in the autofilter range. Saving hides
+   * the rows that don't match, unless `filterAutomaticOff()` was called, which
+   * constant and low memory mode need.
+   */
+  filterColumn(col: number, condition: RuscFilterCondition): void
+  /**
+   * Leave it to the caller to hide the rows that don't match the filter
+   * conditions
+   */
+  filterAutomaticOff(): void
+  /** Add a table to the worksheet */
+  addTable(firstRow: number, firstCol: number, lastRow: number, lastCol: number, table: RuscTable): void
+  /**
+   * Add a pivot table whose top left cell is at the position. The worksheet
+   * keeps a copy.
+   */
+  addPivotTable(row: number, col: number, pivotTable: RuscPivotTable): void
+  /** Insert a note (post-it style comment) to a cell */
+  insertNote(row: number, col: number, note: RuscNote): void
+  /** Set the default author name for all notes in the worksheet */
+  setDefaultNoteAuthor(name: string): void
+  /**
+   * Show all notes of the worksheet, except those hidden with
+   * `setVisible(false)`
+   */
+  showAllNotes(enable: boolean): void
+  /** Insert a chart at the specified cell position */
+  insertChart(row: number, col: number, chart: RuscChart): void
+  /** Insert a chart at the specified cell position with pixel offsets */
+  insertChartWithOffset(row: number, col: number, chart: RuscChart, xOffset: number, yOffset: number): void
+  /** Insert an image at the specified cell position */
+  insertImage(row: number, col: number, image: RuscImage): void
+  /** Insert an image at the specified cell position with pixel offsets */
+  insertImageWithOffset(row: number, col: number, image: RuscImage, xOffset: number, yOffset: number): void
+  /** Insert an image that fits to a cell */
+  insertImageFitToCell(row: number, col: number, image: RuscImage, keepAspectRatio: boolean): void
+  /** Insert an image scaled proportionally and centered within a cell. */
+  insertImageFitToCellCentered(row: number, col: number, image: RuscImage): void
+  /** Embed an image in a cell, scaled to the size of the cell */
+  embedImage(row: number, col: number, image: RuscImage, format?: RuscFormat | undefined | null): void
+  /** Set an image as the background of the worksheet */
+  insertBackgroundImage(image: RuscImage): void
+  /** Add a sparkline to a single cell */
+  addSparkline(row: number, col: number, sparkline: RuscSparkline): void
+  /** Add a sparkline group to a range of cells */
+  addSparklineGroup(firstRow: number, firstCol: number, lastRow: number, lastCol: number, sparkline: RuscSparkline): void
+  /** Insert a button at the specified cell position */
+  insertButton(row: number, col: number, button: RuscButton): void
+  /** Insert a button at the specified cell position with pixel offsets */
+  insertButtonWithOffset(row: number, col: number, button: RuscButton, xOffset: number, yOffset: number): void
+  /** Insert a shape (textbox) at the specified cell position */
+  insertShape(row: number, col: number, shape: RuscShape): void
+  /** Insert a shape (textbox) at the specified cell position with pixel offsets */
+  insertShapeWithOffset(row: number, col: number, shape: RuscShape, xOffset: number, yOffset: number): void
+  /** Set page margins (in inches); -1 keeps a margin as it is */
+  setMargins(left: number, right: number, top: number, bottom: number, header: number, footer: number): void
+  /** Set page orientation to portrait */
+  setPortrait(): void
+  /** Set page orientation to landscape */
+  setLandscape(): void
+  /** Set paper size (1=Letter, 9=A4, etc.) */
+  setPaperSize(paperSize: number): void
+  /** Set header text */
+  setHeader(header: string): void
+  /**
+   * Set an image in a section of the header: 'left', 'center' or 'right'.
+   * The header text needs a `&[Picture]` or `&G` in the section, so call
+   * `setHeader` first.
+   */
+  setHeaderImage(image: RuscImage, position: string): void
+  /** Set footer text */
+  setFooter(footer: string): void
+  /**
+   * Set an image in a section of the footer: 'left', 'center' or 'right'.
+   * The footer text needs a `&[Picture]` or `&G` in the section, so call
+   * `setFooter` first.
+   */
+  setFooterImage(image: RuscImage, position: string): void
+  /** Set print area */
+  setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
+  /** Set print gridlines */
+  setPrintGridlines(enable: boolean): void
+  /** Center content horizontally on the page when printing */
+  setPrintCenterHorizontally(enable: boolean): void
+  /** Center content vertically on the page when printing */
+  setPrintCenterVertically(enable: boolean): void
+  /** Fit worksheet to N pages wide by M pages tall when printing */
+  setPrintFitToPages(width: number, height: number): void
+  /** Set print scale as a percentage (10-400) */
+  setPrintScale(scale: number): void
+  /** Set the first page number for printing */
+  setPrintFirstPageNumber(pageNumber: number): void
+  /** Enable/disable black and white printing */
+  setPrintBlackAndWhite(enable: boolean): void
+  /** Enable/disable draft quality printing */
+  setPrintDraft(enable: boolean): void
+  /** Enable/disable printing of row and column headings */
+  setPrintHeadings(enable: boolean): void
+  /** Repeat rows at the top of each printed page */
+  setRepeatRows(firstRow: number, lastRow: number): void
+  /** Repeat columns at the left of each printed page */
+  setRepeatColumns(firstCol: number, lastCol: number): void
+  /** Set the rows to start a new printed page at, in place of earlier ones */
+  setPageBreaks(rows: Array<number>): void
+  /** Set the columns to start a new printed page at, in place of earlier ones */
+  setVerticalPageBreaks(cols: Array<number>): void
+  /**
+   * Set the order of printed pages: `true`, the default, is down then over and
+   * `false` is over then down
+   */
+  setPageOrder(enable: boolean): void
+  /** Scale header and footer with document */
+  setHeaderFooterScaleWithDoc(enable: boolean): void
+  /** Align header and footer with page margins */
+  setHeaderFooterAlignWithPage(enable: boolean): void
+  /** Protect the worksheet from editing */
+  protect(): void
+  /** Protect the worksheet with a password */
+  protectWithPassword(password: string): void
+  /** Protect the worksheet with granular protection options */
+  protectWithOptions(options: RuscProtectionOptions): void
+  /** Protect the worksheet with a password and granular protection options */
+  protectWithPasswordAndOptions(password: string, options: RuscProtectionOptions): void
+  /**
+   * Let users edit a range of a protected worksheet, optionally only with a
+   * password. Without a name the range is named "Range1", "Range2", etc.
+   */
+  unprotectRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, name?: string | undefined | null, password?: string | undefined | null): void
   /** Set the width of a column */
   setColumnWidth(col: number, width: number): void
   /** Set the height of a row */
@@ -2018,103 +2241,12 @@ export declare class RuscWorksheet {
    * instead of to the right
    */
   groupSymbolsToLeft(enable: boolean): void
-  /** Set the format of a cell, keeping its data, or of an empty cell */
-  setCellFormat(row: number, col: number, format: RuscFormat): void
-  /** Set the format of every cell in a range, keeping their data */
-  setRangeFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, format: RuscFormat): void
-  /**
-   * Set the format of every cell in a range, keeping their data, and draw the
-   * border of `borderFormat` around the range
-   */
-  setRangeFormatWithBorder(firstRow: number, firstCol: number, lastRow: number, lastCol: number, cellFormat: RuscFormat, borderFormat: RuscFormat): void
-  /** Remove the data and format of a cell */
-  clearCell(row: number, col: number): void
-  /** Remove the format of a cell, keeping its data */
-  clearCellFormat(row: number, col: number): void
-  /**
-   * Turn off an Excel warning, such as "number stored as text", for a cell.
-   * Excel allows one rule per cell or range.
-   */
-  ignoreError(row: number, col: number, errorType: string): void
-  /**
-   * Turn off an Excel warning for a range of cells. Excel allows one rule per
-   * cell or range.
-   */
-  ignoreErrorRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, errorType: string): void
   /** Set the exclusive upper row bound inspected by autofit. */
   setAutofitMaxRow(maxRow: number): void
   /** Limit the autofitted column width in pixels. */
   setAutofitMaxWidth(maxWidth: number): void
   /** Autofit worksheet columns based on their cell contents. */
   autofit(): void
-  /** Set the name of the worksheet */
-  setName(name: string): void
-  /** The name of the worksheet */
-  name(): string
-  /** Merge a range of cells */
-  mergeRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format?: RuscFormat | undefined | null): void
-  /** Merge a range of cells with formatting */
-  mergeRangeWithFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format: RuscFormat): void
-  /** Insert a note (post-it style comment) to a cell */
-  insertNote(row: number, col: number, note: RuscNote): void
-  /** Set the default author name for all notes in the worksheet */
-  setDefaultNoteAuthor(name: string): void
-  /**
-   * Show all notes of the worksheet, except those hidden with
-   * `setVisible(false)`
-   */
-  showAllNotes(enable: boolean): void
-  /** Write a formula to a cell */
-  writeFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
-  /** Write a dynamic array formula to a cell (Excel 365) */
-  writeDynamicFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
-  /** Write an array formula to a range of cells */
-  writeArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
-  /** Write a dynamic array formula to a range of cells (Excel 365) */
-  writeDynamicArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
-  /**
-   * Set the result of a formula that is already written, for applications
-   * that don't recalculate. Not available in constant and low memory mode.
-   */
-  setFormulaResult(row: number, col: number, result: string): void
-  /**
-   * Set the result of formulas that are written afterwards without one; it is
-   * 0 by default
-   */
-  setFormulaResultDefault(result: string): void
-  /** Set the string that is written for NaN; it is the error #NUM! by default */
-  setNanValue(value: string): void
-  /** Set the string that is written for Infinity; it is the error #DIV/0! by default */
-  setInfinityValue(value: string): void
-  /** Set the string that is written for -Infinity; it is the error #DIV/0! by default */
-  setNegInfinityValue(value: string): void
-  /** Insert a checkbox, a boolean that Excel 365 shows as a checkbox */
-  insertCheckbox(row: number, col: number, checked: boolean, format?: RuscFormat | undefined | null): void
-  /** Add data validation to a cell or range */
-  addDataValidation(firstRow: number, firstCol: number, lastRow: number, lastCol: number, validation: RuscDataValidation): void
-  /** Write a URL to a cell */
-  writeUrl(row: number, col: number, url: string | RuscUrlData, format?: RuscFormat | undefined | null): void
-  /**
-   * Write a URL to a cell with custom display text, which replaces the text
-   * of the URL if it has one
-   */
-  writeUrlWithText(row: number, col: number, url: string | RuscUrlData, text: string, format?: RuscFormat | undefined | null): void
-  /**
-   * Set autofilter on a range. It replaces an earlier range and removes its
-   * filter conditions.
-   */
-  autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
-  /**
-   * Set the filter condition of a column in the autofilter range. Saving hides
-   * the rows that don't match, unless `filterAutomaticOff()` was called, which
-   * constant and low memory mode need.
-   */
-  filterColumn(col: number, condition: RuscFilterCondition): void
-  /**
-   * Leave it to the caller to hide the rows that don't match the filter
-   * conditions
-   */
-  filterAutomaticOff(): void
   /** Freeze panes at the specified row and column */
   setFreezePanes(row: number, col: number): void
   /**
@@ -2122,100 +2254,8 @@ export declare class RuscWorksheet {
    * Call it after `setFreezePanes`, which resets it.
    */
   setFreezePanesTopCell(row: number, col: number): void
-  /**
-   * Add a conditional format of any type. The worksheet keeps a copy, so the
-   * conditional format can be added again and changed.
-   */
-  addConditionalFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, conditionalFormat: RuscConditionalFormat): void
-  /** Add 2-color scale conditional formatting */
-  addConditionalFormat2ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, maxColor: string): void
-  /** Add 3-color scale conditional formatting */
-  addConditionalFormat3ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, midColor: string, maxColor: string): void
-  /** Add data bar conditional formatting */
-  addConditionalFormatDataBar(firstRow: number, firstCol: number, lastRow: number, lastCol: number, barColor: string): void
-  /** Add cell-based conditional formatting (greater than, less than, etc.) */
-  addConditionalFormatCell(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, value: number, format: RuscFormat): void
-  /** Add text-based conditional formatting */
-  addConditionalFormatText(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, text: string, format: RuscFormat): void
-  /** Add average/standard deviation conditional formatting */
-  addConditionalFormatAverage(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, format: RuscFormat): void
-  /** Add top/bottom N conditional formatting */
-  addConditionalFormatTop(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, value: number, format: RuscFormat): void
-  /** Add duplicate/unique values conditional formatting */
-  addConditionalFormatDuplicate(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
-  /** Add blank/non-blank conditional formatting */
-  addConditionalFormatBlank(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
-  /** Add error/non-error conditional formatting */
-  addConditionalFormatError(firstRow: number, firstCol: number, lastRow: number, lastCol: number, invert: boolean, format: RuscFormat): void
-  /** Add date-based conditional formatting */
-  addConditionalFormatDate(firstRow: number, firstCol: number, lastRow: number, lastCol: number, rule: string, format: RuscFormat): void
-  /** Add formula-based conditional formatting */
-  addConditionalFormatFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: string, format: RuscFormat): void
-  /** Add icon set conditional formatting */
-  addConditionalFormatIconSet(firstRow: number, firstCol: number, lastRow: number, lastCol: number, iconType: string): void
-  /** Set page margins (in inches); -1 keeps a margin as it is */
-  setMargins(left: number, right: number, top: number, bottom: number, header: number, footer: number): void
-  /** Set page orientation to portrait */
-  setPortrait(): void
-  /** Set page orientation to landscape */
-  setLandscape(): void
-  /** Set paper size (1=Letter, 9=A4, etc.) */
-  setPaperSize(paperSize: number): void
-  /** Set header text */
-  setHeader(header: string): void
-  /**
-   * Set an image in a section of the header: 'left', 'center' or 'right'.
-   * The header text needs a `&[Picture]` or `&G` in the section, so call
-   * `setHeader` first.
-   */
-  setHeaderImage(image: RuscImage, position: string): void
-  /** Set footer text */
-  setFooter(footer: string): void
-  /**
-   * Set an image in a section of the footer: 'left', 'center' or 'right'.
-   * The footer text needs a `&[Picture]` or `&G` in the section, so call
-   * `setFooter` first.
-   */
-  setFooterImage(image: RuscImage, position: string): void
-  /** Set print area */
-  setPrintArea(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
-  /** Set print gridlines */
-  setPrintGridlines(enable: boolean): void
   /** Show or hide the gridlines of the worksheet on screen */
   setScreenGridlines(enable: boolean): void
-  /** Center content horizontally on the page when printing */
-  setPrintCenterHorizontally(enable: boolean): void
-  /** Center content vertically on the page when printing */
-  setPrintCenterVertically(enable: boolean): void
-  /** Fit worksheet to N pages wide by M pages tall when printing */
-  setPrintFitToPages(width: number, height: number): void
-  /** Set print scale as a percentage (10-400) */
-  setPrintScale(scale: number): void
-  /** Set the first page number for printing */
-  setPrintFirstPageNumber(pageNumber: number): void
-  /** Enable/disable black and white printing */
-  setPrintBlackAndWhite(enable: boolean): void
-  /** Enable/disable draft quality printing */
-  setPrintDraft(enable: boolean): void
-  /** Enable/disable printing of row and column headings */
-  setPrintHeadings(enable: boolean): void
-  /** Repeat rows at the top of each printed page */
-  setRepeatRows(firstRow: number, lastRow: number): void
-  /** Repeat columns at the left of each printed page */
-  setRepeatColumns(firstCol: number, lastCol: number): void
-  /** Set the rows to start a new printed page at, in place of earlier ones */
-  setPageBreaks(rows: Array<number>): void
-  /** Set the columns to start a new printed page at, in place of earlier ones */
-  setVerticalPageBreaks(cols: Array<number>): void
-  /**
-   * Set the order of printed pages: `true`, the default, is down then over and
-   * `false` is over then down
-   */
-  setPageOrder(enable: boolean): void
-  /** Scale header and footer with document */
-  setHeaderFooterScaleWithDoc(enable: boolean): void
-  /** Align header and footer with page margins */
-  setHeaderFooterAlignWithPage(enable: boolean): void
   /** Set the worksheet tab color; `default` removes it */
   setTabColor(color: string): void
   /** Hide or show the worksheet */
@@ -2249,58 +2289,18 @@ export declare class RuscWorksheet {
   setSelection(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
   /** Set which cell appears in the top-left corner when opening the worksheet */
   setTopLeftCell(row: number, col: number): void
-  /** Protect the worksheet from editing */
-  protect(): void
-  /** Protect the worksheet with a password */
-  protectWithPassword(password: string): void
-  /** Protect the worksheet with granular protection options */
-  protectWithOptions(options: RuscProtectionOptions): void
-  /** Protect the worksheet with a password and granular protection options */
-  protectWithPasswordAndOptions(password: string, options: RuscProtectionOptions): void
-  /**
-   * Let users edit a range of a protected worksheet, optionally only with a
-   * password. Without a name the range is named "Range1", "Range2", etc.
-   */
-  unprotectRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, name?: string | undefined | null, password?: string | undefined | null): void
+  /** The position of the sheet in the workbook, from 0 */
+  index(): number
+  /** Whether the sheet is a chartsheet */
+  isChartsheet(): boolean
+  /** Set the name of the worksheet */
+  setName(name: string): void
+  /** The name of the worksheet */
+  name(): string
   /** Set the name that VBA macros use for the worksheet */
   setVbaName(name: string): void
   /** Write the `x14ac` row attributes of Excel 2010 and later */
   useX14Extensions(enable: boolean): void
-  /** Insert a chart at the specified cell position */
-  insertChart(row: number, col: number, chart: RuscChart): void
-  /** Insert a chart at the specified cell position with pixel offsets */
-  insertChartWithOffset(row: number, col: number, chart: RuscChart, xOffset: number, yOffset: number): void
-  /** Insert an image at the specified cell position */
-  insertImage(row: number, col: number, image: RuscImage): void
-  /** Insert an image at the specified cell position with pixel offsets */
-  insertImageWithOffset(row: number, col: number, image: RuscImage, xOffset: number, yOffset: number): void
-  /** Insert an image that fits to a cell */
-  insertImageFitToCell(row: number, col: number, image: RuscImage, keepAspectRatio: boolean): void
-  /** Insert an image scaled proportionally and centered within a cell. */
-  insertImageFitToCellCentered(row: number, col: number, image: RuscImage): void
-  /** Embed an image in a cell, scaled to the size of the cell */
-  embedImage(row: number, col: number, image: RuscImage, format?: RuscFormat | undefined | null): void
-  /** Set an image as the background of the worksheet */
-  insertBackgroundImage(image: RuscImage): void
-  /** Add a table to the worksheet */
-  addTable(firstRow: number, firstCol: number, lastRow: number, lastCol: number, table: RuscTable): void
-  /**
-   * Add a pivot table whose top left cell is at the position. The worksheet
-   * keeps a copy.
-   */
-  addPivotTable(row: number, col: number, pivotTable: RuscPivotTable): void
-  /** Add a sparkline to a single cell */
-  addSparkline(row: number, col: number, sparkline: RuscSparkline): void
-  /** Add a sparkline group to a range of cells */
-  addSparklineGroup(firstRow: number, firstCol: number, lastRow: number, lastCol: number, sparkline: RuscSparkline): void
-  /** Insert a button at the specified cell position */
-  insertButton(row: number, col: number, button: RuscButton): void
-  /** Insert a button at the specified cell position with pixel offsets */
-  insertButtonWithOffset(row: number, col: number, button: RuscButton, xOffset: number, yOffset: number): void
-  /** Insert a shape (textbox) at the specified cell position */
-  insertShape(row: number, col: number, shape: RuscShape): void
-  /** Insert a shape (textbox) at the specified cell position with pixel offsets */
-  insertShapeWithOffset(row: number, col: number, shape: RuscShape, xOffset: number, yOffset: number): void
 }
 
 /**
