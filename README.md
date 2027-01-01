@@ -190,7 +190,7 @@ const worksheet = workbook.addWorksheetWithConstantMemory('Large');
 
 - **Use when**: Millions of rows with memory constraints
 - **Memory**: Constant ~0.02 MB (regardless of size!)
-- **Limitations**: Sequential row writing only, no tables; group rows before writing them
+- **Limitations**: Sequential row writing only, no tables; group rows before writing them. To write columns, use one `writeColumnMatrix()` call instead of several `writeColumn()` calls. `setFormulaResult()` throws: use `Formula.setResult()`
 
 > **Important:** For large exports, use `save(filename)` or `await saveToStream(writable)` instead of `saveToBuffer()`. `saveToStream()` is temp-file-backed: it saves to the operating system's temporary directory, pipes the file into the writable, waits for completion, and removes the temporary file. It avoids buffering the entire XLSX file in JavaScript memory, but it does use temporary disk I/O.
 
@@ -217,7 +217,7 @@ const worksheet = workbook.addWorksheetWithLowMemory('Sales');
 - **Use when**: Large datasets with repeated strings
 - **Memory**: Scales with unique strings
 - **Best for**: Categorical data, status fields, repeated names
-- **Limitations**: Sequential row writing only; group rows before writing them
+- **Limitations**: Sequential row writing only; group rows before writing them. Columns and formula results are written as in constant memory mode
 
 ## TypeScript Support
 
@@ -262,7 +262,7 @@ workbook.save('output.xlsx');
 - `setProperties(props)` - Set document metadata
 
 ### Worksheet
-Every method returns the worksheet, so calls can be chained:
+Every method except `name()` returns the worksheet, so calls can be chained:
 
 ```javascript
 worksheet
@@ -272,20 +272,22 @@ worksheet
   .setFreezePanes(1, 0);
 ```
 
-- **Writing**: `write()`, `writeRow()`, `writeRows()` (strings, numbers, booleans and `Date`s), `writeString()`, `writeNumber()`, `writeBoolean()`, `writeBlank()`
+- **Writing**: `write()`, `writeRow()`, `writeRows()`, `writeColumn()`, `writeColumnMatrix()` (strings, numbers, booleans and `Date`s), `writeString()`, `writeNumber()`, `writeBoolean()`, `writeBlank()`, `insertCheckbox()`. Excel has no `NaN` or infinite numbers, so they are written as the strings `NAN`, `INF` and `-INF`, or those set with `setNanValue()`, `setInfinityValue()` and `setNegInfinityValue()`
 - **DateTime**: `writeDatetime()`, `writeDatetimeFromTimestamp()`, `writeDatetimeFromYmd()`, etc. A datetime written without a number format is shown with Excel's built-in date, date-time or time format, in the viewer's locale
-- **Formulas**: `writeFormula()`, `writeArrayFormula()`, `writeDynamicFormula()`
-- **Layout**: `setColumnWidth()`, `setColumnWidthPixels()`, `setColumnRangeWidth()`, `setColumnAutofitWidth()`, `setRowHeight()`, `setRowHeightPixels()`, `setDefaultRowHeight()`, `mergeRange()`, `setName()`, `autofit()`, `setAutofitMaxRow()`, `setAutofitMaxWidth()`
+- **Formulas**: `writeFormula()`, `writeArrayFormula()`, `writeDynamicFormula()`, `writeDynamicArrayFormula()`. For applications that don't recalculate, `setFormulaResult()` sets the result of a written formula and `setFormulaResultDefault()` the one of formulas without their own
+- **Layout**: `setColumnWidth()`, `setColumnWidthPixels()`, `setColumnRangeWidth()`, `setColumnAutofitWidth()`, `setRowHeight()`, `setRowHeightPixels()`, `setDefaultRowHeight()`, `mergeRange()`, `setName()`, `name()`, `autofit()`, `setAutofitMaxRow()`, `setAutofitMaxWidth()`
 - **Rows & columns**: `setColumnFormat()`, `setColumnRangeFormat()`, `setColumnHidden()`, `setColumnRangeHidden()`, `setRowFormat()`, `setRowHidden()`, `setRowUnhidden()`, `hideUnusedRows()`
 - **Outlines**: `groupRows()`, `groupRowsCollapsed()`, `groupColumns()`, `groupColumnsCollapsed()`, `groupSymbolsAbove()`, `groupSymbolsToLeft()`
 - **Cell formatting**: `setCellFormat()`, `setRangeFormat()`, `setRangeFormatWithBorder()`, `clearCell()`, `clearCellFormat()`
-- **Features**: `insertNote()`, `addDataValidation()`, `insertChart()`, `insertImage()`, `insertImageFitToCellCentered()`, `addTable()`, `insertButton()`, `insertShape()`
+- **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `insertImage()`, `insertImageFitToCellCentered()`, `addTable()`, `insertButton()`, `insertShape()`
 - **Conditional Formatting**: 14 methods for all rule types
-- **Page Setup**: 26 methods for printing, margins, headers, etc.
-- **View**: `autofilter()`, `setFreezePanes()`, `setZoom()`, `setTabColor()`, `setScreenGridlines()`, `setHiddenZeroes()`, `setHidden()`
+- **Page Setup**: 29 methods for printing, margins, headers, page breaks (`setPageBreaks()`, `setVerticalPageBreaks()`), page order (`setPageOrder()`), etc.
+- **View**: `autofilter()`, `setFreezePanes()`, `setFreezePanesTopCell()`, `setZoom()`, `setViewNormal()`, `setViewPageLayout()`, `setViewPageBreakPreview()`, `setRightToLeft()`, `setScreenGridlines()`, `setHiddenZeroes()`
+- **Tabs**: `setTabColor()`, `setActive()`, `setSelected()`, `setFirstTab()`, `setHidden()`, `setVeryHidden()`
 - **Hyperlinks**: `writeUrl()`
 - **Warnings**: `ignoreError()`, `ignoreErrorRange()` turn off Excel warnings such as "number stored as text"
-- **Protection**: `protect()`, `protectWithPassword()`
+- **Protection**: `protect()`, `protectWithPassword()`, `unprotectRange()`
+- **Compatibility**: `setVbaName()`, `useX14Extensions()`
 - **Rich Text**: `writeRichString()`
 
 ### Format (40 methods)

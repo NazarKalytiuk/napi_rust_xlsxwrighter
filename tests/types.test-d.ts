@@ -15,6 +15,7 @@ import {
   ShapePatternFill,
   ShapeSolidFill,
   ShapeText,
+  type UnprotectRangeOptions,
   Workbook,
   Worksheet,
   rustMemoryStats,
@@ -29,11 +30,15 @@ expectTypeOf(format.setBold().setItalic()).toEqualTypeOf<Format>();
 // Allocator diagnostics are a [currentBytes, peakBytes] pair.
 expectTypeOf(rustMemoryStats).returns.toEqualTypeOf<[number, number]>();
 
-// Every Worksheet method returns the worksheet, as `this`: a chain keeps the
-// type it started with.
-type WorksheetMethod = {
-  [Key in keyof Worksheet]: Worksheet[Key] extends (...args: never) => unknown ? Key : never;
-}[keyof Worksheet];
+// Every Worksheet method but the name reader returns the worksheet, as `this`: a
+// chain keeps the type it started with.
+type WorksheetMethod = Exclude<
+  {
+    [Key in keyof Worksheet]: Worksheet[Key] extends (...args: never) => unknown ? Key : never;
+  }[keyof Worksheet],
+  'name'
+>;
+expectTypeOf(worksheet.name()).toEqualTypeOf<string>();
 expectTypeOf<ReturnType<Worksheet[WorksheetMethod]>>().toEqualTypeOf<Worksheet>();
 expectTypeOf(worksheet.setScreenGridlines(false).write(0, 0, 'a')).toEqualTypeOf<Worksheet>();
 type LabeledWorksheet = Worksheet & { readonly label: string };
@@ -48,6 +53,14 @@ expectTypeOf(new Workbook().saveToBufferAsync).toEqualTypeOf<() => Promise<Buffe
 expectTypeOf(worksheet.write).toBeCallableWith(0, 0, new Date());
 expectTypeOf(worksheet.writeRow).toBeCallableWith(0, 0, ['a', 1, true, new Date(), null]);
 expectTypeOf<CellValue>().toEqualTypeOf<string | number | boolean | Date | null | undefined>();
+
+expectTypeOf(worksheet.writeColumn).toBeCallableWith(0, 0, ['a', 1, true, new Date(), null]);
+expectTypeOf(worksheet.writeColumnMatrix).toBeCallableWith(0, 0, [['a'], [1, null]], format);
+
+// An unprotected range may have a name, a password, both or neither.
+expectTypeOf(worksheet.unprotectRange).toBeCallableWith(0, 0, 1, 1);
+expectTypeOf(worksheet.unprotectRange).toBeCallableWith(0, 0, 1, 1, { password: 'secret' });
+expectTypeOf<UnprotectRangeOptions>().toEqualTypeOf<{ name?: string; password?: string }>();
 
 // Formula writers take a Formula or a formula string.
 expectTypeOf(worksheet.writeFormula).toBeCallableWith(0, 0, '=A1+B1');

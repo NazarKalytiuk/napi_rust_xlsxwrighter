@@ -19,4 +19,4 @@
 ## Worksheet (`worksheet`)
 
 - **N/A / added** `rust_xlsxwriter::worksheet::Worksheet#struct::set_used_range#function` — Added upstream in `0.107.0`. <!-- coverage-drift:rust_xlsxwriter::worksheet::Worksheet#struct::set_used_range#function -->
-- [ ] **MISSING / added** `rust_xlsxwriter::worksheet::Worksheet#struct::use_x14_extensions#function` — Added upstream in `0.107.0`. <!-- coverage-drift:rust_xlsxwriter::worksheet::Worksheet#struct::use_x14_extensions#function -->
+- [x] **FULL / added** `rust_xlsxwriter::worksheet::Worksheet#struct::use_x14_extensions#function` — Added upstream in `0.107.0`. <!-- coverage-drift:rust_xlsxwriter::worksheet::Worksheet#struct::use_x14_extensions#function -->

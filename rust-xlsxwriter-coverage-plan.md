@@ -22,13 +22,13 @@
 |---:|---|---:|---|
 | 0 | Уточнення статусів | 9 | – |
 | 1 | Fluent `Worksheet` | 75 | – |
-| 2 | Прості методи `Worksheet` | 31 | 1 |
+| 2 | Прості методи `Worksheet` | 30 | 1 |
 | 3 | Зображення | 13 | 1 |
 | 4 | Умовне форматування | 134 | 1 |
 | 5 | Фільтри, валідація, URL, утиліти | 55 | 1 |
 | 6 | Діаграми (5 PR) | 374 | – |
 | 7 | Зведені таблиці | 120 | 1 |
-| 8 | Решта | 107 | 6 (лише chartsheet) |
+| 8 | Решта | 108 | 6 (лише chartsheet) |
 | – | Потребує рішення | 87 | – |
 | | **Разом** | **1005** | |
 
@@ -58,15 +58,21 @@
 
 ### 2. Прості методи `Worksheet`
 
-- [ ] **Запис:** `writeColumn` (з необов'язковим форматом), `writeColumnMatrix`, `writeDynamicArrayFormula` для діапазону, `insertCheckbox` (з необов'язковим форматом).
-- [ ] **Вкладки й вигляд:** `setActive`, `setSelected`, `setFirstTab`, `setVeryHidden`, `setRightToLeft`, три режими `setView*`, `setZoomToFit`, `setFreezePanesTopCell`.
-- [ ] **Друк:** `setPageBreaks`, `setVerticalPageBreaks`, `setPageOrder`.
-- [ ] **Решта:** `name`, `showAllNotes`, `unprotectRange` (з options), `setFormulaResult`, `setFormulaResultDefault`, `setNanValue`, `setInfinityValue`, `setNegInfinityValue`, `setVbaName`, `useX14Extensions`.
+- [x] **Запис:** `writeColumn` (з необов'язковим форматом), `writeColumnMatrix`, `writeDynamicArrayFormula` для діапазону, `insertCheckbox` (з необов'язковим форматом).
+- [x] **Вкладки й вигляд:** `setActive`, `setSelected`, `setFirstTab`, `setVeryHidden`, `setRightToLeft`, три режими `setView*`, `setFreezePanesTopCell`.
+- [x] **Друк:** `setPageBreaks`, `setVerticalPageBreaks`, `setPageOrder`.
+- [x] **Решта:** `name`, `showAllNotes`, `unprotectRange` (з options), `setFormulaResult`, `setFormulaResultDefault`, `setNanValue`, `setInfinityValue`, `setNegInfinityValue`, `setVbaName`, `useX14Extensions`.
 
-На що зважати:
+Зачеплено 30 рядків: 26 стали FULL, 4 – PARTIAL. `setZoomToFit` перенесено до етапу 8: upstream застосовує його лише до chartsheet, а на звичайному аркуші він мовчки нічого не робить.
 
-- `set_formula_result()` у constant/low memory mode шукає клітинку в поточному рядку й ігнорує переданий `row`; для клітинки без формули upstream лише друкує попередження. Потрібні зрозуміла помилка або документоване обмеження.
-- `set_page_breaks([])` нічого не робить, тобто не скидає попередні розриви.
+Ухвалена поведінка:
+
+- `writeColumnMatrix` пише рядок за рядком, тому працює і в constant/low memory mode. Другий `writeColumn` поруч із першим там втрачає вже записані рядки, як і решта методів запису; це описано в TSDoc і README.
+- `setFormulaResult` у constant/low memory mode кидає помилку, бо upstream шукає клітинку в поточному рядку й ігнорує переданий `row`; там є `Formula.setResult`. Клітинка без формули теж дає помилку, а не лише попередження.
+- `setPageBreaks` і `setVerticalPageBreaks` не приймають порожнього списку (upstream його ігнорує й не скидає попередніх розривів) та `0`. Для списку лише з `0` upstream панікує, тому перевірка в binding обов'язкова.
+- `setFreezePanesTopCell` викликається після `setFreezePanes` і не приймає закріпленої клітинки.
+
+Лишилися PARTIAL: `write_column*` (3), які не приймають `Formula` і `Url`, та `set_formula_result`.
 
 ### 3. Зображення
 
@@ -140,7 +146,7 @@
 
 - [ ] **`Format` (49):** `unset*`, `setCheckbox`, `setNumFormatIndex`, `setFontCharset`, `setFontFamily`, `merge`; значення `None` для рамок, підкреслення, візерунка й script.
 - [ ] **`Shape` (19):** градієнт, `setUrl`, `setTextLink`, решта `ShapeFont`.
-- [ ] **`Workbook` (15):** `addChartsheet` (після етапу 6), `setVbaName`, `addVbaProjectWithSignature`, `addCustomUi`, доступ до аркушів за назвою чи індексом.
+- [ ] **`Workbook` (15):** `addChartsheet` (після етапу 6; разом із ним `Worksheet.setZoomToFit`, 1 рядок), `setVbaName`, `addVbaProjectWithSignature`, `addCustomUi`, доступ до аркушів за назвою чи індексом.
 - [ ] **`Table` (10):** формати колонок, вимкнення autofilter, власні формули підсумків.
 - [ ] **Дрібне (14):** `Note` (4), `DocProperties` – власні властивості й дата створення (3), `Sparkline` (3), `Color` (3), `Image.setUrl` (1).
 

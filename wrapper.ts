@@ -1163,9 +1163,17 @@ export class RichText {
   }
 }
 
+/** Options of {@link Worksheet.unprotectRange}. */
+export interface UnprotectRangeOptions {
+  /** Name of the range, unique in the worksheet (default: `Range1`, `Range2`, etc.) */
+  name?: string;
+  /** Password that users need to edit the range (default: none) */
+  password?: string;
+}
+
 /**
  * Worksheet class for Excel sheet manipulation
- * All methods return `this` for method chaining
+ * All methods except `name()` return `this` for method chaining
  *
  * @example
  * const worksheet = workbook
@@ -1261,6 +1269,68 @@ export class Worksheet {
    */
   writeRows(startRow: number, startCol: number, rows: CellValue[][], format?: Format): this {
     this._native.writeRows(startRow, startCol, rows, format ? format._native : undefined);
+    return this;
+  }
+
+  /**
+   * Write an array of values as a column starting at the given row, in a single
+   * native call. Each value is written as {@link Worksheet.write} writes it: `null`,
+   * `undefined` and array holes leave the cell empty, or write a blank cell when a
+   * format is given.
+   *
+   * In constant and low memory mode, values for rows above the last written one are
+   * dropped, as with every other writer. A second column beside the first one is
+   * therefore lost except for its end: write such columns together with
+   * {@link Worksheet.writeColumnMatrix}.
+   *
+   * @param startRow - Starting row number (0-indexed)
+   * @param col - Column number (0-indexed)
+   * @param values - Array of values to write
+   * @param format - Optional format to apply to all cells in the column
+   * @throws If a value is of another type, such as an object, or an invalid
+   *   Date; the values before it are already written
+   * @example
+   * worksheet.writeColumn(0, 0, ['Name', 'Alice', 'Bob']);
+   */
+  writeColumn(startRow: number, col: number, values: CellValue[], format?: Format): this {
+    this._native.writeColumn(startRow, col, values, format ? format._native : undefined);
+    return this;
+  }
+
+  /**
+   * Write a 2D array of values, an array per column, starting at the given position.
+   * Columns can have different lengths. Each value is written as
+   * {@link Worksheet.write} writes it: `null`, `undefined` and array holes leave the
+   * cell empty, or write a blank cell when a format is given.
+   *
+   * The cells are written row by row, so this also works in constant and low memory
+   * mode, as long as no row below `startRow` is written yet.
+   *
+   * @param startRow - Starting row number (0-indexed)
+   * @param startCol - Starting column number (0-indexed)
+   * @param columns - Array of columns, each an array of values to write
+   * @param format - Optional format to apply to all cells
+   * @throws If a column is not an array, before anything is written, or if a value
+   *   is of another type, such as an object, or an invalid Date; the values in the
+   *   rows above it are already written
+   * @example
+   * worksheet.writeColumnMatrix(0, 0, [
+   *   ['Name', 'Alice', 'Bob'],
+   *   ['Age', 30, 25],
+   * ]);
+   */
+  writeColumnMatrix(
+    startRow: number,
+    startCol: number,
+    columns: CellValue[][],
+    format?: Format,
+  ): this {
+    this._native.writeColumnMatrix(
+      startRow,
+      startCol,
+      columns,
+      format ? format._native : undefined,
+    );
     return this;
   }
 
@@ -1930,6 +2000,17 @@ export class Worksheet {
   }
 
   /**
+   * Get the worksheet name
+   * @returns The name set with `addWorksheet()` or {@link Worksheet.setName}, or
+   *   the default name, such as `Sheet1`
+   * @example
+   * workbook.addWorksheet().name(); // 'Sheet1'
+   */
+  name(): string {
+    return this._native.name();
+  }
+
+  /**
    * Merge a range of cells and write a value to it
    * @param firstRow - First row of range (0-indexed)
    * @param firstCol - First column of range (0-indexed)
@@ -1999,6 +2080,19 @@ export class Worksheet {
   }
 
   /**
+   * Show all notes of the worksheet instead of showing each one on hover. Notes with
+   * a visibility of their own, from {@link Note.setVisible}, keep it. Notes that
+   * were saved as shown stay shown in later saves of the same workbook.
+   * @param enable - True to show all notes, false to show them on hover (the default)
+   * @example
+   * worksheet.insertNote(0, 0, new Note('Checked')).showAllNotes(true);
+   */
+  showAllNotes(enable: boolean): this {
+    this._native.showAllNotes(enable);
+    return this;
+  }
+
+  /**
    * Write a formula to a cell
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
@@ -2057,6 +2151,124 @@ export class Worksheet {
       formulaData(formula),
       format ? format._native : undefined,
     );
+    return this;
+  }
+
+  /**
+   * Write a dynamic array formula to a range of cells (Excel 365+), for a formula
+   * whose results are known to fill that range. {@link Worksheet.writeDynamicFormula}
+   * writes one to a single cell, from which Excel spills the results.
+   * @param firstRow - First row of range (0-indexed)
+   * @param firstCol - First column of range (0-indexed)
+   * @param lastRow - Last row of range (0-indexed)
+   * @param lastCol - Last column of range (0-indexed)
+   * @param formula - Formula object or formula string
+   * @param format - Optional format to apply
+   * @example
+   * worksheet.writeDynamicArrayFormula(1, 3, 4, 3, '=LEN(A2:A5)');
+   */
+  writeDynamicArrayFormula(
+    firstRow: number,
+    firstCol: number,
+    lastRow: number,
+    lastCol: number,
+    formula: Formula | string,
+    format?: Format,
+  ): this {
+    this._native.writeDynamicArrayFormula(
+      firstRow,
+      firstCol,
+      lastRow,
+      lastCol,
+      formulaData(formula),
+      format ? format._native : undefined,
+    );
+    return this;
+  }
+
+  /**
+   * Set the result of a formula that is already written to a cell, for applications
+   * that don't recalculate formulas. Excel does when it opens the file.
+   *
+   * Not available in constant and low memory mode: use {@link Formula.setResult}
+   * there, before writing the formula.
+   * @param row - Row number (0-indexed)
+   * @param col - Column number (0-indexed); for an array formula, its first cell
+   * @param result - The calculated result as a string
+   * @throws If the cell doesn't contain a formula, or in constant or low memory mode
+   * @example
+   * worksheet.writeFormula(0, 0, '=1+1').setFormulaResult(0, 0, '2');
+   */
+  setFormulaResult(row: number, col: number, result: string): this {
+    this._native.setFormulaResult(row, col, result);
+    return this;
+  }
+
+  /**
+   * Set the result of formulas that have none of their own, for applications that
+   * don't recalculate formulas. It applies to formulas that are written after the
+   * call.
+   * @param result - The result as a string (default: `0`); an empty string shows
+   *   nothing until the formula is calculated
+   * @example
+   * worksheet.setFormulaResultDefault('').writeFormula(0, 0, '=A2');
+   */
+  setFormulaResultDefault(result: string): this {
+    this._native.setFormulaResultDefault(result);
+    return this;
+  }
+
+  /**
+   * Set the string that is written for `NaN`, which Excel has no number for. It
+   * applies to numbers that are written after the call. An empty string leaves the
+   * cell empty, or writes a blank cell when a format is given.
+   * @param value - String to write (default: `NAN`)
+   * @example
+   * worksheet.setNanValue('n/a').write(0, 0, NaN);
+   */
+  setNanValue(value: string): this {
+    this._native.setNanValue(value);
+    return this;
+  }
+
+  /**
+   * Set the string that is written for `Infinity`, which Excel has no number for. It
+   * applies to numbers that are written after the call. An empty string leaves the
+   * cell empty, or writes a blank cell when a format is given.
+   * @param value - String to write (default: `INF`)
+   * @example
+   * worksheet.setInfinityValue('∞').write(0, 0, Infinity);
+   */
+  setInfinityValue(value: string): this {
+    this._native.setInfinityValue(value);
+    return this;
+  }
+
+  /**
+   * Set the string that is written for `-Infinity`, which Excel has no number for. It
+   * applies to numbers that are written after the call. An empty string leaves the
+   * cell empty, or writes a blank cell when a format is given.
+   * @param value - String to write (default: `-INF`)
+   * @example
+   * worksheet.setNegInfinityValue('-∞').write(0, 0, -Infinity);
+   */
+  setNegInfinityValue(value: string): this {
+    this._native.setNegInfinityValue(value);
+    return this;
+  }
+
+  /**
+   * Insert a checkbox into a cell: a boolean value that Excel 365 shows as a checkbox
+   * and other versions as TRUE or FALSE
+   * @param row - Row number (0-indexed)
+   * @param col - Column number (0-indexed)
+   * @param checked - Whether the checkbox is checked
+   * @param format - Optional format to apply
+   * @example
+   * worksheet.insertCheckbox(0, 0, true);
+   */
+  insertCheckbox(row: number, col: number, checked: boolean, format?: Format): this {
+    this._native.insertCheckbox(row, col, checked, format ? format._native : undefined);
     return this;
   }
 
@@ -2127,6 +2339,21 @@ export class Worksheet {
    */
   setFreezePanes(row: number, col: number): this {
     this._native.setFreezePanes(row, col);
+    return this;
+  }
+
+  /**
+   * Set the first visible cell in the scrolling area of frozen panes, to open the
+   * worksheet scrolled. Call it after {@link Worksheet.setFreezePanes}, which resets
+   * it to the first cell that isn't frozen.
+   * @param row - Row number (0-indexed), not one of the frozen rows
+   * @param col - Column number (0-indexed), not one of the frozen columns
+   * @throws If no panes are frozen, or the cell is in a frozen row or column
+   * @example
+   * worksheet.setFreezePanes(1, 0).setFreezePanesTopCell(19, 0); // Scrolled to row 20
+   */
+  setFreezePanesTopCell(row: number, col: number): this {
+    this._native.setFreezePanesTopCell(row, col);
     return this;
   }
 
@@ -2728,6 +2955,46 @@ export class Worksheet {
   }
 
   /**
+   * Set horizontal page breaks: each row in the list starts a new printed page. The
+   * list replaces the one of an earlier call. Breaks can't be removed once set, so
+   * an empty list throws.
+   * @param rows - Rows to start a page at (0-indexed, 1-1048575), at most 1023
+   * @throws If the list is empty, or has a row outside the range or too many rows
+   * @example
+   * worksheet.setPageBreaks([20, 40]); // Break between rows 20 and 21, and 40 and 41
+   */
+  setPageBreaks(rows: number[]): this {
+    this._native.setPageBreaks(rows);
+    return this;
+  }
+
+  /**
+   * Set vertical page breaks: each column in the list starts a new printed page. The
+   * list replaces the one of an earlier call. Breaks can't be removed once set, so
+   * an empty list throws.
+   * @param cols - Columns to start a page at (0-indexed, 1-16383), at most 1023
+   * @throws If the list is empty, or has a column outside the range or too many columns
+   * @example
+   * worksheet.setVerticalPageBreaks([5]); // Break between columns E and F
+   */
+  setVerticalPageBreaks(cols: number[]): this {
+    this._native.setVerticalPageBreaks(cols);
+    return this;
+  }
+
+  /**
+   * Set the order in which pages are printed when the worksheet is more than one page
+   * wide and high
+   * @param enable - True for "down, then over" (the default), false for "over, then down"
+   * @example
+   * worksheet.setPageOrder(false); // Over, then down
+   */
+  setPageOrder(enable: boolean): this {
+    this._native.setPageOrder(enable);
+    return this;
+  }
+
+  /**
    * Scale header and footer with document
    * @param enable - True to scale with document
    */
@@ -2925,12 +3192,115 @@ export class Worksheet {
 
   /**
    * Hide or show the worksheet
+   *
+   * A hidden worksheet can't be active or selected. The first worksheet is the
+   * active one by default and is shown when the workbook is saved, so to hide it,
+   * make another one active with {@link Worksheet.setActive}.
    * @param enable - True to hide worksheet, false to show
    * @example
    * worksheet.setHidden(true); // Hide worksheet
    */
   setHidden(enable: boolean): this {
     this._native.setHidden(enable);
+    return this;
+  }
+
+  /**
+   * Hide the worksheet so that users can't unhide it in Excel, only VBA code can, or
+   * show it. What {@link Worksheet.setHidden} says about the first worksheet applies
+   * here too.
+   * @param enable - True to hide worksheet, false to show
+   * @example
+   * worksheet.setVeryHidden(true);
+   */
+  setVeryHidden(enable: boolean): this {
+    this._native.setVeryHidden(enable);
+    return this;
+  }
+
+  /**
+   * Make this the worksheet that is shown when the workbook is opened; by default it
+   * is the first one. This also selects the worksheet and shows it if it is hidden.
+   *
+   * Activate one worksheet only: others that were activated stay selected, even after
+   * `setActive(false)`, until {@link Worksheet.setSelected} deselects them. Saving
+   * a workbook without an active worksheet activates the first one.
+   * @param enable - True to make the worksheet active, false to undo it
+   * @example
+   * workbook.addWorksheet('Summary').setActive(true);
+   */
+  setActive(enable: boolean): this {
+    this._native.setActive(enable);
+    return this;
+  }
+
+  /**
+   * Select the worksheet tab. Selected worksheets are grouped with the active one, and
+   * in Excel an edit or a print applies to the whole group. This also shows the
+   * worksheet if it is hidden. The active worksheet is always selected.
+   * @param enable - True to select the worksheet, false to deselect it
+   * @example
+   * worksheet.setSelected(true);
+   */
+  setSelected(enable: boolean): this {
+    this._native.setSelected(enable);
+    return this;
+  }
+
+  /**
+   * Make this the leftmost worksheet tab that is visible in the tab bar when the
+   * workbook is opened, for workbooks with more tabs than fit. This also shows the
+   * worksheet if it is hidden. The last worksheet set this way counts. Once the
+   * workbook is saved, only another worksheet can replace it.
+   * @param enable - True to make it the first visible tab, false to undo it
+   * @example
+   * worksheet.setFirstTab(true);
+   */
+  setFirstTab(enable: boolean): this {
+    this._native.setFirstTab(enable);
+    return this;
+  }
+
+  /**
+   * Show the worksheet from right to left, with column A on the right
+   * @param enable - True for right to left, false for left to right (the default)
+   * @example
+   * worksheet.setRightToLeft(true);
+   */
+  setRightToLeft(enable: boolean): this {
+    this._native.setRightToLeft(enable);
+    return this;
+  }
+
+  /**
+   * Show the worksheet in normal view (the default)
+   * @example
+   * worksheet.setViewNormal();
+   */
+  setViewNormal(): this {
+    this._native.setViewNormal();
+    return this;
+  }
+
+  /**
+   * Show the worksheet in page layout view. {@link Worksheet.setZoom} applies to the
+   * view that is set.
+   * @example
+   * worksheet.setViewPageLayout();
+   */
+  setViewPageLayout(): this {
+    this._native.setViewPageLayout();
+    return this;
+  }
+
+  /**
+   * Show the worksheet in page break preview. {@link Worksheet.setZoom} applies to the
+   * view that is set.
+   * @example
+   * worksheet.setViewPageBreakPreview();
+   */
+  setViewPageBreakPreview(): this {
+    this._native.setViewPageBreakPreview();
     return this;
   }
 
@@ -3030,6 +3400,64 @@ export class Worksheet {
    */
   protectWithPasswordAndOptions(password: string, options: ProtectionOptions): this {
     this._native.protectWithPasswordAndOptions(password, options._native);
+    return this;
+  }
+
+  /**
+   * Let users edit a range of cells in a worksheet that is protected with
+   * {@link Worksheet.protect} or a variant of it
+   * @param firstRow - First row of range (0-indexed)
+   * @param firstCol - First column of range (0-indexed)
+   * @param lastRow - Last row of range (0-indexed)
+   * @param lastCol - Last column of range (0-indexed)
+   * @param options - Optional name of the range and password for editing it
+   * @example
+   * worksheet.protect();
+   * worksheet.unprotectRange(1, 1, 9, 3);
+   * worksheet.unprotectRange(1, 5, 9, 5, { name: 'Prices', password: 'secret123' });
+   */
+  unprotectRange(
+    firstRow: number,
+    firstCol: number,
+    lastRow: number,
+    lastCol: number,
+    options?: UnprotectRangeOptions,
+  ): this {
+    this._native.unprotectRange(
+      firstRow,
+      firstCol,
+      lastRow,
+      lastCol,
+      options?.name,
+      options?.password,
+    );
+    return this;
+  }
+
+  /**
+   * Set the name that VBA macros use for the worksheet, when it isn't the default one:
+   * `Sheet1`, `Sheet2`, etc., by position. See {@link Workbook.addVbaProject}.
+   * @param name - Name of at most 31 letters, digits and underscores that starts with
+   *   a letter. It must be unique in the workbook, which isn't checked.
+   * @throws If the name isn't valid
+   * @example
+   * worksheet.setVbaName('Report');
+   */
+  setVbaName(name: string): this {
+    this._native.setVbaName(name);
+    return this;
+  }
+
+  /**
+   * Write the `x14ac` row attributes that Excel 2010 and later write, to get closer to
+   * the files Excel saves. This isn't needed to open the file. In constant and low
+   * memory mode, call it before writing rows.
+   * @param enable - True to write the attributes, false to leave them out (the default)
+   * @example
+   * worksheet.useX14Extensions(true);
+   */
+  useX14Extensions(enable: boolean): this {
+    this._native.useX14Extensions(enable);
     return this;
   }
 

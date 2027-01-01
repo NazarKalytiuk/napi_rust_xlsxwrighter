@@ -33,6 +33,8 @@ const chainable = {
   write: () => [0, 0, 'text'],
   writeRow: () => [0, 0, ['a', 1]],
   writeRows: () => [0, 0, [['a', 1]]],
+  writeColumn: () => [0, 0, ['a', 1]],
+  writeColumnMatrix: () => [0, 0, [['a', 1]]],
   writeString: () => [0, 0, 'text'],
   writeNumber: () => [0, 0, 1],
   writeBoolean: () => [0, 0, true],
@@ -46,6 +48,12 @@ const chainable = {
   writeFormula: () => [0, 0, '=A2'],
   writeDynamicFormula: () => [0, 0, '=SORT(A2:A3)'],
   writeArrayFormula: () => [0, 0, 1, 0, '=B1:B2'],
+  writeDynamicArrayFormula: () => [0, 0, 1, 0, '=LEN(B1:B2)'],
+  setFormulaResultDefault: () => [''],
+  setNanValue: () => ['n/a'],
+  setInfinityValue: () => ['n/a'],
+  setNegInfinityValue: () => ['n/a'],
+  insertCheckbox: () => [0, 0, true],
   writeUrl: () => [0, 0, 'https://example.com'],
   writeUrlWithText: () => [0, 0, 'https://example.com', 'Example'],
   writeRichString: () => [0, 0, new RichText().addSegment('text')],
@@ -87,6 +95,7 @@ const chainable = {
   mergeRange: () => [0, 0, 0, 1, 'Merged'],
   mergeRangeWithFormat: () => [0, 0, 0, 1, 'Merged', new Format()],
   insertNote: () => [0, 0, new Note('text')],
+  showAllNotes: () => [true],
   setDefaultNoteAuthor: () => ['Author'],
   addDataValidation: () => [0, 0, 0, 0, new DataValidation().allowListStrings(['a', 'b'])],
   autofilter: () => [0, 0, 2, 1],
@@ -123,6 +132,9 @@ const chainable = {
   setPrintHeadings: () => [true],
   setRepeatRows: () => [0, 1],
   setRepeatColumns: () => [0, 1],
+  setPageBreaks: () => [[20]],
+  setVerticalPageBreaks: () => [[5]],
+  setPageOrder: () => [false],
   setHeaderFooterScaleWithDoc: () => [false],
   setHeaderFooterAlignWithPage: () => [false],
   insertChart: () => [0, 0, chart()],
@@ -136,6 +148,14 @@ const chainable = {
   addSparklineGroup: () => [0, 5, 1, 5, new Sparkline().setRange('A1:E2')],
   setTabColor: () => ['red'],
   setHidden: () => [true],
+  setVeryHidden: () => [true],
+  setActive: () => [true],
+  setSelected: () => [true],
+  setFirstTab: () => [true],
+  setRightToLeft: () => [true],
+  setViewNormal: () => [],
+  setViewPageLayout: () => [],
+  setViewPageBreakPreview: () => [],
   setZoom: () => [150],
   setHiddenZeroes: () => [true],
   setSelection: () => [0, 0, 5, 5],
@@ -144,26 +164,39 @@ const chainable = {
   protectWithPassword: () => ['secret'],
   protectWithOptions: () => [new ProtectionOptions()],
   protectWithPasswordAndOptions: () => ['secret', new ProtectionOptions()],
+  unprotectRange: () => [0, 0, 1, 1, { name: 'Input', password: 'secret' }],
+  setVbaName: () => ['Report'],
+  useX14Extensions: () => [true],
   insertButton: () => [0, 0, new Button()],
   insertButtonWithOffset: () => [0, 0, new Button(), 5, 10],
   insertShape: () => [0, 0, Shape.textbox()],
   insertShapeWithOffset: () => [0, 0, Shape.textbox(), 5, 10],
 };
 
+/** Chainable methods that need an earlier call to have something to change. */
+const chainableAfterSetup = ['setFormulaResult', 'setFreezePanesTopCell'];
+
 /** Methods of Worksheet that return a value of their own. */
-const notChainable = [];
+const notChainable = ['name'];
 
 describe('Worksheet method chaining', () => {
   test('the tables above list every method of Worksheet', () => {
     const methods = Object.getOwnPropertyNames(Worksheet.prototype).filter(
       (name) => name !== 'constructor',
     );
-    expect([...Object.keys(chainable), ...notChainable].toSorted()).toEqual(methods.toSorted());
+    const listed = [...Object.keys(chainable), ...chainableAfterSetup, ...notChainable];
+    expect(listed.toSorted()).toEqual(methods.toSorted());
   });
 
   test.each(Object.entries(chainable))('%s returns the worksheet', (method, args) => {
     const worksheet = new Workbook().addWorksheet('Sheet1');
     expect(worksheet[method](...args())).toBe(worksheet);
+  });
+
+  test('setFormulaResult and setFreezePanesTopCell return the worksheet', () => {
+    const worksheet = new Workbook().addWorksheet().writeFormula(0, 0, '=1+1').setFreezePanes(1, 0);
+    expect(worksheet.setFormulaResult(0, 0, '2')).toBe(worksheet);
+    expect(worksheet.setFreezePanesTopCell(9, 0)).toBe(worksheet);
   });
 
   test.each(['text', 1, true, new Date('2024-01-15'), null, undefined])(

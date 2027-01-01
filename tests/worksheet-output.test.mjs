@@ -45,6 +45,34 @@ const chart = () => {
   return column;
 };
 
+/** The XML of a worksheet of a workbook, the first one by default. */
+const savedSheet = (workbook, number = 1) =>
+  readXlsxPart(workbook.saveToBuffer(), `xl/worksheets/sheet${number}.xml`);
+
+/** Freezes panes and scrolls them twice, which leaves D20 as the top cell. */
+const freezeAndScroll = (worksheet) =>
+  worksheet.setFreezePanes(2, 1).setFreezePanesTopCell(5, 1).setFreezePanesTopCell(19, 3);
+
+/** The tabs of a workbook with three worksheets set up by `set`. */
+function tabs(set) {
+  const workbook = new Workbook();
+  const worksheets = [1, 2, 3].map(() => workbook.addWorksheet());
+  set(...worksheets);
+  const xlsx = workbook.saveToBuffer();
+  const xml = readXlsxPart(xlsx, 'xl/workbook.xml');
+  const view = (name) => Number(new RegExp(` ${name}="(\\d+)"`).exec(xml)?.[1] ?? 0);
+  return {
+    active: view('activeTab'),
+    first: view('firstSheet'),
+    selected: [0, 1, 2].filter((index) =>
+      readXlsxPart(xlsx, `xl/worksheets/sheet${index + 1}.xml`).includes('tabSelected="1"'),
+    ),
+    states: [...xml.matchAll(/<sheet [^>]*>/g)].map(
+      ([sheet]) => / state="(\w+)"/.exec(sheet)?.[1] ?? 'visible',
+    ),
+  };
+}
+
 describe('Cell values', () => {
   test('typed writers write a string, a number and a boolean', () => {
     const xlsx = save((worksheet) => {
@@ -119,6 +147,41 @@ describe('Cell values', () => {
   });
 });
 
+describe('Checkboxes', () => {
+  test('insertCheckbox writes a boolean with a checkbox format', () => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().insertCheckbox(0, 0, true).insertCheckbox(1, 0, false, bold());
+    const xlsx = workbook.saveToBuffer();
+
+    const sheet = readXlsxPart(xlsx, 'xl/worksheets/sheet1.xml');
+    expect(sheet).toContain('<c r="A1" s="1" t="b"><v>1</v></c>');
+    expect(sheet).toContain('<c r="A2" s="2" t="b"><v>0</v></c>');
+    const styles = readXlsxPart(xlsx, 'xl/styles.xml');
+    expect(styles.match(/<xfpb:xfComplement i="0"\/>/g)).toHaveLength(2);
+    expect(readCellStyle(xlsx, 'A1').font).not.toContain('<b/>');
+    expect(readCellStyle(xlsx, 'A2').font).toContain('<b/>');
+    expect(readXlsxPart(xlsx, 'xl/featurePropertyBag/featurePropertyBag.xml')).toContain(
+      '<bag type="Checkbox"/>',
+    );
+  });
+
+  test.each([
+    ['constant memory', (workbook) => workbook.addWorksheetWithConstantMemory()],
+    ['low memory', (workbook) => workbook.addWorksheetWithLowMemory()],
+  ])('insertCheckbox works in %s mode', (_mode, add) => {
+    const workbook = new Workbook();
+    add(workbook).insertCheckbox(0, 0, true).insertCheckbox(1, 0, false);
+
+    expect(savedSheet(workbook)).toContain(
+      '<row r="1"><c r="A1" s="1" t="b"><v>1</v></c></row>' +
+        '<row r="2"><c r="A2" s="1" t="b"><v>0</v></c></row>',
+    );
+    expect(readXlsxPart(workbook.saveToBuffer(), 'xl/styles.xml')).toContain(
+      '<xfpb:xfComplement i="0"/>',
+    );
+  });
+});
+
 describe('Columns, rows and names', () => {
   test('sets column widths in characters', () => {
     const sheet = sheetXml((worksheet) => {
@@ -155,6 +218,87 @@ describe('Columns, rows and names', () => {
   test('renames the worksheet', () => {
     const xlsx = save((worksheet) => worksheet.setName('New Name'));
     expect(readXlsxPart(xlsx, 'xl/workbook.xml')).toContain('<sheet name="New Name" sheetId="1"');
+  });
+});
+
+describe('Worksheet name', () => {
+  test('name returns the default, the given and the changed name', () => {
+    const workbook = new Workbook();
+    expect(workbook.addWorksheet().name()).toBe('Sheet1');
+    expect(workbook.addWorksheetWithConstantMemory('Дані').name()).toBe('Дані');
+    expect(workbook.addWorksheetWithLowMemory().setName('A & B').name()).toBe('A & B');
+  });
+
+  test('a rejected name is not kept', () => {
+    const worksheet = new Workbook().addWorksheet('Data');
+    expect(() => worksheet.setName('a/b')).toThrow('Failed to set worksheet name');
+    expect(worksheet.name()).toBe('Data');
+  });
+});
+
+describe('Page breaks and order', () => {
+  test('sorts the breaks, and replaces earlier ones', () => {
+    const sheet = sheetXml((worksheet) =>
+      worksheet
+        .setPageBreaks([7])
+        .setPageBreaks([40, 1_048_575, 20, 40, 1])
+        .setVerticalPageBreaks([7])
+        .setVerticalPageBreaks([16_383, 5]),
+    );
+
+    expect(sheet).toContain(
+      '<rowBreaks count="4" manualBreakCount="4"><brk id="1" max="16383" man="1"/>' +
+        '<brk id="20" max="16383" man="1"/><brk id="40" max="16383" man="1"/>' +
+        '<brk id="1048575" max="16383" man="1"/></rowBreaks>' +
+        '<colBreaks count="2" manualBreakCount="2"><brk id="5" max="1048575" man="1"/>' +
+        '<brk id="16383" max="1048575" man="1"/></colBreaks>',
+    );
+  });
+
+  // rust_xlsxwriter ignores an empty list and 0, and panics for a list of only 0.
+  test.each([
+    ['an empty list', [], 'Page breaks must have at least one break'],
+    ['only 0', [0], 'got 0'],
+    ['0', [0, 5], 'got 0'],
+    ['a negative number', [-1], 'got -1'],
+    ['a fraction', [1.5], 'got 1.5'],
+    ['NaN', [Number.NaN], 'got NaN'],
+    ['a number that wraps around as u32', [2 ** 32 + 5], 'got 4294967301'],
+    ['a number past the limit', [1_048_576], 'got 1048576'],
+  ])('%s is InvalidArg, and keeps earlier breaks', (_case, breaks, message) => {
+    const error = expect.objectContaining({
+      code: 'InvalidArg',
+      message: expect.stringContaining(message),
+    });
+    const sheet = sheetXml((worksheet) => {
+      worksheet.setPageBreaks([3]).setVerticalPageBreaks([4]);
+      expect(() => worksheet.setPageBreaks(breaks)).toThrow(error);
+      expect(() => worksheet.setVerticalPageBreaks(breaks)).toThrow(error);
+    });
+    expect(sheet).toContain('<rowBreaks count="1" manualBreakCount="1"><brk id="3" ');
+    expect(sheet).toContain('<colBreaks count="1" manualBreakCount="1"><brk id="4" ');
+  });
+
+  test('a vertical break past the last column is InvalidArg', () => {
+    expect(() => new Workbook().addWorksheet().setVerticalPageBreaks([16_384])).toThrow(
+      'Page breaks must be whole numbers from 1 to 16383, got 16384',
+    );
+  });
+
+  test('takes at most 1023 breaks', () => {
+    const breaks = Array.from({ length: 1024 }, (_, index) => index + 1);
+    const worksheet = new Workbook().addWorksheet().setPageBreaks(breaks.slice(1));
+    expect(() => worksheet.setPageBreaks(breaks)).toThrow('allowed by Excel is 1023');
+    expect(() => worksheet.setVerticalPageBreaks(breaks)).toThrow('allowed by Excel is 1023');
+  });
+
+  test('sets the page order', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet().setPageOrder(false);
+    expect(savedSheet(workbook)).toContain('<pageSetup pageOrder="overThenDown" ');
+
+    worksheet.setPageOrder(true);
+    expect(savedSheet(workbook)).not.toContain('pageOrder');
   });
 });
 
@@ -291,6 +435,64 @@ describe('Worksheet view', () => {
     );
   });
 
+  test('scrolls frozen panes to the top cell, until panes are frozen anew', () => {
+    expect(sheetXml(freezeAndScroll)).toContain(
+      '<pane xSplit="1" ySplit="2" topLeftCell="D20" activePane="bottomRight" state="frozen"/>',
+    );
+    expect(sheetXml((worksheet) => freezeAndScroll(worksheet).setFreezePanes(25, 0))).toContain(
+      '<pane ySplit="25" topLeftCell="A26" ',
+    );
+  });
+
+  test.each([
+    ['without frozen panes', (ws) => ws, 'GenericFailure', 'call setFreezePanes() first'],
+    [
+      'after unfreezing panes',
+      (ws) => ws.setFreezePanes(1, 0).setFreezePanes(0, 0),
+      'GenericFailure',
+      'call setFreezePanes() first',
+    ],
+    [
+      'in a frozen row',
+      (ws) => ws.setFreezePanes(6, 0),
+      'InvalidArg',
+      'The top cell at row 5, col 2 is in the frozen area: the scrolling area starts at row 6, col 0',
+    ],
+    ['in a frozen column', (ws) => ws.setFreezePanes(0, 3), 'InvalidArg', 'in the frozen area'],
+  ])('setFreezePanesTopCell throws %s', (_case, freeze, code, message) => {
+    const worksheet = freeze(new Workbook().addWorksheet());
+    expect(() => worksheet.setFreezePanesTopCell(5, 2)).toThrow(
+      expect.objectContaining({ code, message: expect.stringContaining(message) }),
+    );
+  });
+
+  test('sets the view, to which the zoom applies', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet().setZoom(50).setViewPageLayout();
+    expect(savedSheet(workbook)).toContain(
+      'view="pageLayout" zoomScale="50" zoomScalePageLayoutView="50"',
+    );
+
+    worksheet.setViewPageBreakPreview();
+    expect(savedSheet(workbook)).toContain(
+      'view="pageBreakPreview" zoomScale="50" zoomScaleSheetLayoutView="50"',
+    );
+
+    worksheet.setViewNormal();
+    expect(savedSheet(workbook)).toContain(
+      '<sheetView tabSelected="1" zoomScale="50" zoomScaleNormal="50" ',
+    );
+  });
+
+  test('shows the worksheet from right to left', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet().setRightToLeft(true);
+    expect(savedSheet(workbook)).toContain('<sheetView rightToLeft="1" ');
+
+    worksheet.setRightToLeft(false);
+    expect(savedSheet(workbook)).not.toContain('rightToLeft');
+  });
+
   test('sets the tab color', () => {
     expect(sheetXml((worksheet) => worksheet.setTabColor('#FF9900'))).toContain(
       '<sheetPr><tabColor rgb="FFFF9900"/></sheetPr>',
@@ -321,7 +523,134 @@ describe('Worksheet view', () => {
   });
 });
 
+describe('Worksheet tabs', () => {
+  const visible = ['visible', 'visible', 'visible'];
+
+  test('opens the workbook with the tabs that were set', () => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().setVeryHidden(true);
+    workbook.addWorksheet().setFirstTab(true);
+    workbook.addWorksheet().setActive(true);
+    workbook.addWorksheet().setSelected(true);
+
+    const xml = readXlsxPart(workbook.saveToBuffer(), 'xl/workbook.xml');
+    expect(xml).toContain('firstSheet="1" activeTab="2"/>');
+    expect(xml).toContain('<sheet name="Sheet1" sheetId="1" state="veryHidden" ');
+    expect(
+      [1, 2, 3, 4].filter((number) => savedSheet(workbook, number).includes('tabSelected="1"')),
+    ).toEqual([3, 4]);
+  });
+
+  test.each([
+    ['the first worksheet is active by default', () => {}, { active: 0, selected: [0] }],
+    ['setActive', (_a, b) => b.setActive(true), { active: 1, selected: [1] }],
+    [
+      'setActive(false) leaves the worksheet selected',
+      (_a, b) => b.setActive(true).setActive(false),
+      { active: 0, selected: [0, 1] },
+    ],
+    [
+      'of two active worksheets the last one counts and both are selected',
+      (_a, b, c) => [c.setActive(true), b.setActive(true)],
+      { active: 2, selected: [1, 2] },
+    ],
+    ['setSelected', (_a, _b, c) => c.setSelected(true), { active: 0, selected: [0, 2] }],
+    [
+      'setSelected(false)',
+      (_a, _b, c) => c.setSelected(true).setSelected(false),
+      { active: 0, selected: [0] },
+    ],
+    [
+      'the active worksheet stays selected',
+      (_a, b) => b.setActive(true).setSelected(false),
+      { active: 1, selected: [1] },
+    ],
+    ['setFirstTab', (_a, _b, c) => c.setFirstTab(true), { first: 2 }],
+    ['setFirstTab(false)', (_a, _b, c) => c.setFirstTab(true).setFirstTab(false), { first: 0 }],
+    [
+      'setVeryHidden',
+      (_a, b) => b.setVeryHidden(true),
+      { states: ['visible', 'veryHidden', 'visible'] },
+    ],
+    ['setVeryHidden(false)', (_a, b) => b.setVeryHidden(true).setVeryHidden(false), {}],
+    [
+      'hiding deselects the worksheet and makes it inactive',
+      (_a, b) => b.setActive(true).setVeryHidden(true),
+      { active: 0, selected: [0], states: ['visible', 'veryHidden', 'visible'] },
+    ],
+    [
+      'setActive shows a hidden worksheet',
+      (_a, b) => b.setVeryHidden(true).setActive(true),
+      { active: 1, selected: [1] },
+    ],
+    [
+      'setSelected shows a hidden worksheet',
+      (_a, b) => b.setHidden(true).setSelected(true),
+      { selected: [0, 1] },
+    ],
+    [
+      'setFirstTab shows a hidden worksheet',
+      (_a, b) => b.setVeryHidden(true).setFirstTab(true),
+      { first: 1 },
+    ],
+    ['the first worksheet stays visible while it is active', (a) => a.setVeryHidden(true), {}],
+    [
+      'the first worksheet can be hidden when another is active',
+      (a, b) => [a.setVeryHidden(true), b.setActive(true)],
+      { active: 1, selected: [1], states: ['veryHidden', 'visible', 'visible'] },
+    ],
+  ])('%s', (_case, set, expected) => {
+    expect(tabs(set)).toEqual({
+      active: 0,
+      first: 0,
+      selected: [0],
+      states: visible,
+      ...expected,
+    });
+  });
+});
+
+describe('Compatibility', () => {
+  test('sets the VBA name', () => {
+    const workbook = new Workbook();
+    workbook.addWorksheet().setVbaName('My_Sheet1');
+    expect(savedSheet(workbook)).toContain('<sheetPr codeName="My_Sheet1"/>');
+  });
+
+  test('writes the x14ac attributes', () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet().write(0, 0, 'a').useX14Extensions(true);
+    const sheet = savedSheet(workbook);
+    expect(sheet).toContain('mc:Ignorable="x14ac"');
+    expect(sheet).toMatch(/<sheetFormatPr [^>]*x14ac:dyDescent="0.25"/);
+    expect(sheet).toMatch(/<row r="1" [^>]*x14ac:dyDescent="0.25"/);
+
+    worksheet.useX14Extensions(false);
+    expect(savedSheet(workbook)).not.toContain('x14ac');
+  });
+});
+
 describe('Protection', () => {
+  test('unprotectRange lets users edit ranges, with an optional name and password', () => {
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet()
+      .protect()
+      .unprotectRange(1, 1, 2, 2)
+      .unprotectRange(1, 5, 1, 5, { name: 'A & B', password: 'abc' })
+      .unprotectRange(3, 3, 3, 3, { password: 'abc' })
+      .unprotectRange(4, 3, 4, 3, { name: 'Last' });
+    const sheet = savedSheet(workbook);
+
+    expect(sheet).toMatch(/<sheetProtection [^>]*\/><protectedRanges>/);
+    expect(sheet).toContain(
+      '<protectedRanges><protectedRange sqref="B2:C3" name="Range1"/>' +
+        '<protectedRange password="CC1A" sqref="F2" name="A &amp; B"/>' +
+        '<protectedRange password="CC1A" sqref="D4" name="Range3"/>' +
+        '<protectedRange sqref="D5" name="Last"/></protectedRanges>',
+    );
+  });
+
   test.each([
     [
       'protect',
@@ -428,6 +757,22 @@ describe('Inserted objects', () => {
     expect(comments).toContain('Check this</t>');
   });
 
+  test.each([
+    [true, [true, false, true]],
+    [false, [false, false, true]],
+  ])('showAllNotes(%s) keeps the visibility that notes have of their own', (enable, shown) => {
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet()
+      .insertNote(0, 0, new Note('default'))
+      .insertNote(1, 0, new Note('hidden').setVisible(false))
+      .insertNote(2, 0, new Note('visible').setVisible(true))
+      .showAllNotes(enable);
+
+    const notes = readXlsxPart(workbook.saveToBuffer(), VML).match(/<v:shape .*?<\/v:shape>/gs);
+    expect(notes.map((note) => note.includes('<x:Visible'))).toEqual(shown);
+  });
+
   test('addTable writes the table and its headers', () => {
     const xlsx = save((worksheet) => worksheet.addTable(0, 1, 3, 2, new Table()));
     expect(readXlsxPart(xlsx, 'xl/tables/table1.xml')).toContain(
@@ -461,6 +806,17 @@ describe('Arguments that rust_xlsxwriter rejects', () => {
     ['setColumnWidth', (ws) => ws.setColumnWidth(16_384, 20), LIMITS],
     ['setRowHeight', (ws) => ws.setRowHeight(1_048_576, 20), LIMITS],
     ['setFreezePanes', (ws) => ws.setFreezePanes(1_048_576, 0), LIMITS],
+    [
+      'setFreezePanesTopCell',
+      (ws) => ws.setFreezePanes(1, 0).setFreezePanesTopCell(1_048_576, 0),
+      LIMITS,
+    ],
+    ['insertCheckbox', (ws) => ws.insertCheckbox(1_048_576, 0, true), LIMITS],
+    ['unprotectRange', (ws) => ws.unprotectRange(2, 0, 1, 0), ORDER],
+    ['an empty setVbaName', (ws) => ws.setVbaName(''), 'VBA name cannot be blank'],
+    ['a long setVbaName', (ws) => ws.setVbaName('x'.repeat(32)), 'limit of 31 characters'],
+    ['setVbaName with a space', (ws) => ws.setVbaName('a b'), 'non-word character'],
+    ['setVbaName with a first digit', (ws) => ws.setVbaName('1a'), 'start with letter'],
     ['setTopLeftCell', (ws) => ws.setTopLeftCell(0, 16_384), LIMITS],
     ['setSelection', (ws) => ws.setSelection(0, 0, 1_048_576, 0), LIMITS],
     ['setPrintArea', (ws) => ws.setPrintArea(2, 0, 1, 0), ORDER],

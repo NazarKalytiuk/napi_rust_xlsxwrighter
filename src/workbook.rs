@@ -87,7 +87,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet { workbook, index })
+        Ok(RuscWorksheet::new(workbook, index, false))
     }
 
     /// Add a new worksheet with constant memory mode to the workbook
@@ -121,7 +121,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet { workbook, index })
+        Ok(RuscWorksheet::new(workbook, index, true))
     }
 
     /// Add a new worksheet with low memory mode to the workbook
@@ -152,7 +152,7 @@ impl RuscWorkbook {
             wb.worksheets().len() - 1
         };
 
-        Ok(RuscWorksheet { workbook, index })
+        Ok(RuscWorksheet::new(workbook, index, true))
     }
 
     /// Set a custom temporary directory for constant memory mode

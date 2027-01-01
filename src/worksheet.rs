@@ -9,6 +9,7 @@ use rust_xlsxwriter::{
     ConditionalFormatText, ConditionalFormatTextRule, ConditionalFormatTop,
     ConditionalFormatTopRule, ExcelDateTime, Format, Url,
 };
+use std::cell::Cell;
 use std::sync::Arc;
 
 use crate::button::RuscButton;
@@ -30,8 +31,43 @@ use crate::validation::RuscDataValidation;
 /// Worksheet wrapper for Excel sheet manipulation
 #[napi]
 pub struct RuscWorksheet {
-    pub(crate) workbook: Arc<SharedWorkbook>,
-    pub(crate) index: usize,
+    workbook: Arc<SharedWorkbook>,
+    index: usize,
+    /// Whether rows are written to disk as they are completed, in constant and
+    /// low memory mode.
+    writes_rows_to_disk: bool,
+    /// The cell of the last `setFreezePanes()` call, `(0, 0)` without panes.
+    freeze_cell: Cell<(u32, u16)>,
+}
+
+impl RuscWorksheet {
+    pub(crate) fn new(
+        workbook: Arc<SharedWorkbook>,
+        index: usize,
+        writes_rows_to_disk: bool,
+    ) -> Self {
+        Self {
+            workbook,
+            index,
+            writes_rows_to_disk,
+            freeze_cell: Cell::new((0, 0)),
+        }
+    }
+}
+
+/// The result for `Worksheet::set_formula_result()`, which ignores a cell
+/// without a formula apart from a warning on stderr. It converts the result to
+/// a string only to store it, and `stored` records that.
+struct FormulaResult<'a> {
+    result: String,
+    stored: &'a Cell<bool>,
+}
+
+impl From<FormulaResult<'_>> for String {
+    fn from(result: FormulaResult<'_>) -> Self {
+        result.stored.set(true);
+        result.result
+    }
 }
 
 /// A value written to one cell.
@@ -131,6 +167,44 @@ fn write_cell(
     .map(|_| ())
 }
 
+/// Reads the array of cell values at `index` of `arrays`; `kind` names it in
+/// the error, as a row or a column.
+fn cell_values_at<'env>(arrays: &Array<'env>, index: u32, kind: &str) -> Result<Array<'env>> {
+    match arrays.get::<Unknown<'env>>(index)? {
+        // SAFETY: `is_array()` established that this is a JavaScript array.
+        Some(values) if values.is_array()? => unsafe { values.cast::<Array>() },
+        _ => Err(Error::new(
+            Status::InvalidArg,
+            format!("Invalid {kind} at index {index}: expected an array of cell values"),
+        )),
+    }
+}
+
+/// Checks the rows or columns to break pages at. `rust_xlsxwriter` ignores an
+/// empty list and a break at 0, and panics if 0 is the only break.
+fn page_breaks(breaks: &[f64], max: u32) -> Result<Vec<u32>> {
+    if breaks.is_empty() {
+        return Err(Error::new(
+            Status::InvalidArg,
+            "Page breaks must have at least one break",
+        ));
+    }
+    breaks
+        .iter()
+        .map(|&page_break| {
+            if page_break.fract() == 0.0 && (1.0..=f64::from(max)).contains(&page_break) {
+                // Lossless: a whole number in the range of `u32`.
+                Ok(page_break as u32)
+            } else {
+                Err(Error::new(
+                    Status::InvalidArg,
+                    format!("Page breaks must be whole numbers from 1 to {max}, got {page_break}"),
+                ))
+            }
+        })
+        .collect()
+}
+
 #[napi]
 impl RuscWorksheet {
     /// Write a value to a cell (auto-detects type). `null` or `undefined`
@@ -198,19 +272,60 @@ impl RuscWorksheet {
         for row_offset in 0..rows.len() {
             // Saturating is enough to reject a row: `u32::MAX` is past Excel's limit.
             let row = start_row.saturating_add(row_offset);
-            let values = match rows.get::<Unknown<'_>>(row_offset)? {
-                // SAFETY: `is_array()` established that this is a JavaScript array.
-                Some(values) if values.is_array()? => unsafe { values.cast::<Array>()? },
-                _ => {
-                    return Err(Error::new(
-                        Status::InvalidArg,
-                        format!(
-                            "Invalid row at index {row_offset}: expected an array of cell values"
-                        ),
-                    ));
-                }
-            };
+            let values = cell_values_at(&rows, row_offset, "row")?;
             self.write_array_values(row, start_col, &values, format.as_deref(), &dates)?;
+        }
+
+        Ok(())
+    }
+
+    /// Write an array of values as a column starting at the given row.
+    /// Values are written as `write` writes them: `null`, `undefined` and
+    /// holes leave the cell empty, or write a blank cell with the format.
+    #[napi(strict)]
+    pub fn write_column(
+        &self,
+        start_row: u32,
+        col: u16,
+        values: Array,
+        format: Option<&RuscFormat>,
+    ) -> Result<()> {
+        let dates = DateTimeFormats::new(format);
+        let format = format.map(RuscFormat::to_format);
+
+        for index in 0..values.len() {
+            let row = start_row.saturating_add(index);
+            self.write_array_value(row, col.into(), &values, index, format.as_deref(), &dates)?;
+        }
+
+        Ok(())
+    }
+
+    /// Write a 2D array of values, an array per column, starting at the given
+    /// position. Values are written as `write` writes them, row by row, so that
+    /// every column is complete in constant and low memory mode too.
+    #[napi(strict)]
+    pub fn write_column_matrix(
+        &self,
+        start_row: u32,
+        start_col: u16,
+        columns: Array,
+        format: Option<&RuscFormat>,
+    ) -> Result<()> {
+        let dates = DateTimeFormats::new(format);
+        let format = format.map(RuscFormat::to_format);
+        let columns = (0..columns.len())
+            .map(|index| cell_values_at(&columns, index, "column"))
+            .collect::<Result<Vec<_>>>()?;
+        let row_count = columns.iter().map(Array::len).max().unwrap_or(0);
+
+        for index in 0..row_count {
+            let row = start_row.saturating_add(index);
+            for (col, values) in (u32::from(start_col)..).zip(&columns) {
+                if index < values.len() {
+                    self.write_array_value(row, col, values, index, format.as_deref(), &dates)?;
+                }
+            }
         }
 
         Ok(())
@@ -922,6 +1037,12 @@ impl RuscWorksheet {
         Ok(())
     }
 
+    /// The name of the worksheet
+    #[napi]
+    pub fn name(&self) -> Result<String> {
+        self.with_worksheet(|ws| Ok(ws.name()))
+    }
+
     /// Merge a range of cells
     #[napi]
     pub fn merge_range(
@@ -1025,6 +1146,16 @@ impl RuscWorksheet {
 
         ws.set_default_note_author(&name);
         Ok(())
+    }
+
+    /// Show all notes of the worksheet, except those hidden with
+    /// `setVisible(false)`
+    #[napi]
+    pub fn show_all_notes(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.show_all_notes(enable);
+            Ok(())
+        })
     }
 
     /// Write a formula to a cell
@@ -1131,6 +1262,126 @@ impl RuscWorksheet {
         })?;
 
         Ok(())
+    }
+
+    /// Write a dynamic array formula to a range of cells (Excel 365)
+    #[napi]
+    pub fn write_dynamic_array_formula(
+        &self,
+        first_row: u32,
+        first_col: u16,
+        last_row: u32,
+        last_col: u16,
+        formula: Either<&RuscFormula, RuscFormulaData>,
+        format: Option<&RuscFormat>,
+    ) -> Result<()> {
+        let formula = to_formula(formula);
+        self.with_worksheet(|ws| {
+            match format {
+                Some(format) => ws.write_dynamic_array_formula_with_format(
+                    first_row,
+                    first_col,
+                    last_row,
+                    last_col,
+                    formula,
+                    &format.to_format(),
+                ),
+                None => ws
+                    .write_dynamic_array_formula(first_row, first_col, last_row, last_col, formula),
+            }
+            .or_js_error("write dynamic array formula")
+        })
+    }
+
+    /// Set the result of a formula that is already written, for applications
+    /// that don't recalculate. Not available in constant and low memory mode.
+    #[napi]
+    pub fn set_formula_result(&self, row: u32, col: u16, result: String) -> Result<()> {
+        // There `rust_xlsxwriter` looks for the formula in the row being
+        // written, whatever `row` is.
+        if self.writes_rows_to_disk {
+            return Err(Error::new(
+                Status::GenericFailure,
+                "Formula results can't be set after writing the formula in constant or low memory mode: set the result of the Formula before writing it",
+            ));
+        }
+
+        let stored = Cell::new(false);
+        self.with_worksheet(|ws| {
+            ws.set_formula_result(
+                row,
+                col,
+                FormulaResult {
+                    result,
+                    stored: &stored,
+                },
+            );
+            Ok(())
+        })?;
+        if !stored.get() {
+            return Err(Error::new(
+                Status::InvalidArg,
+                format!("The cell at row {row}, col {col} doesn't contain a formula"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Set the result of formulas that are written afterwards without one; it is
+    /// 0 by default
+    #[napi]
+    pub fn set_formula_result_default(&self, result: String) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_formula_result_default(result);
+            Ok(())
+        })
+    }
+
+    /// Set the string that is written for NaN; it is "NAN" by default
+    #[napi]
+    pub fn set_nan_value(&self, value: String) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_nan_value(value);
+            Ok(())
+        })
+    }
+
+    /// Set the string that is written for Infinity; it is "INF" by default
+    #[napi]
+    pub fn set_infinity_value(&self, value: String) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_infinity_value(value);
+            Ok(())
+        })
+    }
+
+    /// Set the string that is written for -Infinity; it is "-INF" by default
+    #[napi]
+    pub fn set_neg_infinity_value(&self, value: String) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_neg_infinity_value(value);
+            Ok(())
+        })
+    }
+
+    /// Insert a checkbox, a boolean that Excel 365 shows as a checkbox
+    #[napi]
+    pub fn insert_checkbox(
+        &self,
+        row: u32,
+        col: u16,
+        checked: bool,
+        format: Option<&RuscFormat>,
+    ) -> Result<()> {
+        self.with_worksheet(|ws| {
+            match format {
+                Some(format) => {
+                    ws.insert_checkbox_with_format(row, col, checked, &format.to_format())
+                }
+                None => ws.insert_checkbox(row, col, checked),
+            }
+            .or_js_error("insert checkbox")
+        })
     }
 
     /// Add data validation to a cell or range
@@ -1270,22 +1521,40 @@ impl RuscWorksheet {
     /// Freeze panes at the specified row and column
     #[napi]
     pub fn set_freeze_panes(&self, row: u32, col: u16) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
+        self.with_worksheet(|ws| {
+            ws.set_freeze_panes(row, col)
+                // (0, 0) is the default: the first cell that isn't frozen. The
+                // top cell of earlier panes may be frozen in these.
+                .and_then(|ws| ws.set_freeze_panes_top_cell(0, 0))
+                .or_js_error("set freeze panes")
         })?;
-
-        ws.set_freeze_panes(row, col).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to set freeze panes: {}", e),
-            )
-        })?;
-
+        self.freeze_cell.set((row, col));
         Ok(())
+    }
+
+    /// Set the first visible cell in the scrolling area of the frozen panes.
+    /// Call it after `setFreezePanes`, which resets it.
+    #[napi]
+    pub fn set_freeze_panes_top_cell(&self, row: u32, col: u16) -> Result<()> {
+        let (freeze_row, freeze_col) = self.freeze_cell.get();
+        if (freeze_row, freeze_col) == (0, 0) {
+            return Err(Error::new(
+                Status::GenericFailure,
+                "The worksheet has no frozen panes: call setFreezePanes() first",
+            ));
+        }
+        if row < freeze_row || col < freeze_col {
+            return Err(Error::new(
+                Status::InvalidArg,
+                format!(
+                    "The top cell at row {row}, col {col} is in the frozen area: the scrolling area starts at row {freeze_row}, col {freeze_col}"
+                ),
+            ));
+        }
+        self.with_worksheet(|ws| {
+            ws.set_freeze_panes_top_cell(row, col)
+                .or_js_error("set freeze panes top cell")
+        })
     }
 
     /// Add 2-color scale conditional formatting
@@ -2187,6 +2456,33 @@ impl RuscWorksheet {
         Ok(())
     }
 
+    /// Set the rows to start a new printed page at, in place of earlier ones
+    #[napi]
+    pub fn set_page_breaks(&self, rows: Vec<f64>) -> Result<()> {
+        let breaks = page_breaks(&rows, 1_048_575)?;
+        self.with_worksheet(|ws| ws.set_page_breaks(&breaks).or_js_error("set page breaks"))
+    }
+
+    /// Set the columns to start a new printed page at, in place of earlier ones
+    #[napi]
+    pub fn set_vertical_page_breaks(&self, cols: Vec<f64>) -> Result<()> {
+        let breaks = page_breaks(&cols, 16_383)?;
+        self.with_worksheet(|ws| {
+            ws.set_vertical_page_breaks(&breaks)
+                .or_js_error("set vertical page breaks")
+        })
+    }
+
+    /// Set the order of printed pages: `true`, the default, is down then over and
+    /// `false` is over then down
+    #[napi]
+    pub fn set_page_order(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_page_order(enable);
+            Ok(())
+        })
+    }
+
     /// Scale header and footer with document
     #[napi]
     pub fn set_header_footer_scale_with_doc(&self, enable: bool) -> Result<()> {
@@ -2245,6 +2541,78 @@ impl RuscWorksheet {
 
         ws.set_hidden(enable);
         Ok(())
+    }
+
+    /// Hide the worksheet so that only VBA can show it again, or show it
+    #[napi]
+    pub fn set_very_hidden(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_very_hidden(enable);
+            Ok(())
+        })
+    }
+
+    /// Make this the worksheet that is shown when the workbook is opened
+    #[napi]
+    pub fn set_active(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_active(enable);
+            Ok(())
+        })
+    }
+
+    /// Select the worksheet tab, which groups it with the active worksheet
+    #[napi]
+    pub fn set_selected(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_selected(enable);
+            Ok(())
+        })
+    }
+
+    /// Make this the leftmost worksheet tab that is visible in the tab bar
+    #[napi]
+    pub fn set_first_tab(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_first_tab(enable);
+            Ok(())
+        })
+    }
+
+    /// Show the worksheet from right to left, with column A on the right
+    #[napi]
+    pub fn set_right_to_left(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_right_to_left(enable);
+            Ok(())
+        })
+    }
+
+    /// Show the worksheet in normal view, the default
+    #[napi]
+    pub fn set_view_normal(&self) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_view_normal();
+            Ok(())
+        })
+    }
+
+    /// Show the worksheet in page layout view
+    #[napi]
+    pub fn set_view_page_layout(&self) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_view_page_layout();
+            Ok(())
+        })
+    }
+
+    /// Show the worksheet in page break preview
+    #[napi]
+    pub fn set_view_page_break_preview(&self) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.set_view_page_break_preview();
+            Ok(())
+        })
     }
 
     /// Set the worksheet zoom level (10-400)
@@ -2395,6 +2763,44 @@ impl RuscWorksheet {
         ws.protect_with_password(&password);
         ws.protect_with_options(options.get_options());
         Ok(())
+    }
+
+    /// Let users edit a range of a protected worksheet, optionally only with a
+    /// password. Without a name the range is named "Range1", "Range2", etc.
+    #[napi]
+    pub fn unprotect_range(
+        &self,
+        first_row: u32,
+        first_col: u16,
+        last_row: u32,
+        last_col: u16,
+        name: Option<String>,
+        password: Option<String>,
+    ) -> Result<()> {
+        // `rust_xlsxwriter` takes an empty name or password as none.
+        let name = name.unwrap_or_default();
+        let password = password.unwrap_or_default();
+        self.with_worksheet(|ws| {
+            ws.unprotect_range_with_options(
+                first_row, first_col, last_row, last_col, &name, &password,
+            )
+            .or_js_error("unprotect range")
+        })
+    }
+
+    /// Set the name that VBA macros use for the worksheet
+    #[napi]
+    pub fn set_vba_name(&self, name: String) -> Result<()> {
+        self.with_worksheet(|ws| ws.set_vba_name(name).or_js_error("set VBA name"))
+    }
+
+    /// Write the `x14ac` row attributes of Excel 2010 and later
+    #[napi]
+    pub fn use_x14_extensions(&self, enable: bool) -> Result<()> {
+        self.with_worksheet(|ws| {
+            ws.use_x14_extensions(enable);
+            Ok(())
+        })
     }
 
     /// Insert a chart at the specified cell position
@@ -2786,12 +3192,7 @@ impl RuscWorksheet {
         Ok(())
     }
 
-    /// Writes `values` to consecutive cells of `row` the way `write` writes one
-    /// value, so missing values leave a cell empty or write a formatted blank.
-    ///
-    /// Reading an array element can run JavaScript, a getter or a `Proxy` trap,
-    /// that uses this workbook. The lock isn't reentrant, so it is held only
-    /// while a value is written, never while one is read.
+    /// Writes `values` to consecutive cells of `row`, starting at `start_col`.
     fn write_array_values(
         &self,
         row: u32,
@@ -2801,31 +3202,49 @@ impl RuscWorksheet {
         dates: &DateTimeFormats,
     ) -> Result<()> {
         for index in 0..values.len() {
-            let column = u32::from(start_col).saturating_add(index);
-            let value = match values.get::<Unknown<'_>>(index)? {
-                Some(value) => CellValue::from_js(&value).map_err(|error| {
-                    Error::new(
-                        error.status,
-                        format!("Invalid value at row {row}, col {column}: {}", error.reason),
-                    )
-                })?,
-                None => None,
-            };
-
-            self.with_worksheet(|ws| {
-                // `u16::MAX` is past Excel's column limit too, so a column that
-                // doesn't fit is rejected like any other after the last one.
-                let col = u16::try_from(column).unwrap_or(u16::MAX);
-                write_cell(ws, row, col, value, format, dates).map_err(|error| {
-                    Error::new(
-                        Status::GenericFailure,
-                        format!("Failed to write at row {row}, col {column}: {error}"),
-                    )
-                })
-            })?;
+            let col = u32::from(start_col).saturating_add(index);
+            self.write_array_value(row, col, values, index, format, dates)?;
         }
 
         Ok(())
+    }
+
+    /// Writes the value at `index` of `values` the way `write` writes one value,
+    /// so a missing value leaves the cell empty or writes a formatted blank.
+    ///
+    /// Reading an array element can run JavaScript, a getter or a `Proxy` trap,
+    /// that uses this workbook. The lock isn't reentrant, so it is held only
+    /// while a value is written, never while one is read.
+    fn write_array_value(
+        &self,
+        row: u32,
+        column: u32,
+        values: &Array<'_>,
+        index: u32,
+        format: Option<&Format>,
+        dates: &DateTimeFormats,
+    ) -> Result<()> {
+        let value = match values.get::<Unknown<'_>>(index)? {
+            Some(value) => CellValue::from_js(&value).map_err(|error| {
+                Error::new(
+                    error.status,
+                    format!("Invalid value at row {row}, col {column}: {}", error.reason),
+                )
+            })?,
+            None => None,
+        };
+
+        self.with_worksheet(|ws| {
+            // `u16::MAX` is past Excel's column limit too, so a column that
+            // doesn't fit is rejected like any other after the last one.
+            let col = u16::try_from(column).unwrap_or(u16::MAX);
+            write_cell(ws, row, col, value, format, dates).map_err(|error| {
+                Error::new(
+                    Status::GenericFailure,
+                    format!("Failed to write at row {row}, col {column}: {error}"),
+                )
+            })
+        })
     }
 
     /// Runs `f` on this worksheet while holding the workbook lock.

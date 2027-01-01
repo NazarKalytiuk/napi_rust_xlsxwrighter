@@ -650,6 +650,18 @@ export declare class RuscWorksheet {
    * holes leave the cell empty, or write a blank cell with the format.
    */
   writeRows(startRow: number, startCol: number, rows: unknown[], format?: RuscFormat | undefined | null): void
+  /**
+   * Write an array of values as a column starting at the given row.
+   * Values are written as `write` writes them: `null`, `undefined` and
+   * holes leave the cell empty, or write a blank cell with the format.
+   */
+  writeColumn(startRow: number, col: number, values: unknown[], format?: RuscFormat | undefined | null): void
+  /**
+   * Write a 2D array of values, an array per column, starting at the given
+   * position. Values are written as `write` writes them, row by row, so that
+   * every column is complete in constant and low memory mode too.
+   */
+  writeColumnMatrix(startRow: number, startCol: number, columns: unknown[], format?: RuscFormat | undefined | null): void
   /** Write a string to a cell */
   writeString(row: number, col: number, value: string): void
   /** Write a number to a cell */
@@ -786,6 +798,8 @@ export declare class RuscWorksheet {
   autofit(): void
   /** Set the name of the worksheet */
   setName(name: string): void
+  /** The name of the worksheet */
+  name(): string
   /** Merge a range of cells */
   mergeRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, value: string, format?: RuscFormat | undefined | null): void
   /** Merge a range of cells with formatting */
@@ -794,12 +808,37 @@ export declare class RuscWorksheet {
   insertNote(row: number, col: number, note: RuscNote): void
   /** Set the default author name for all notes in the worksheet */
   setDefaultNoteAuthor(name: string): void
+  /**
+   * Show all notes of the worksheet, except those hidden with
+   * `setVisible(false)`
+   */
+  showAllNotes(enable: boolean): void
   /** Write a formula to a cell */
   writeFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
   /** Write a dynamic array formula to a cell (Excel 365) */
   writeDynamicFormula(row: number, col: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
   /** Write an array formula to a range of cells */
   writeArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /** Write a dynamic array formula to a range of cells (Excel 365) */
+  writeDynamicArrayFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: RuscFormula | RuscFormulaData, format?: RuscFormat | undefined | null): void
+  /**
+   * Set the result of a formula that is already written, for applications
+   * that don't recalculate. Not available in constant and low memory mode.
+   */
+  setFormulaResult(row: number, col: number, result: string): void
+  /**
+   * Set the result of formulas that are written afterwards without one; it is
+   * 0 by default
+   */
+  setFormulaResultDefault(result: string): void
+  /** Set the string that is written for NaN; it is "NAN" by default */
+  setNanValue(value: string): void
+  /** Set the string that is written for Infinity; it is "INF" by default */
+  setInfinityValue(value: string): void
+  /** Set the string that is written for -Infinity; it is "-INF" by default */
+  setNegInfinityValue(value: string): void
+  /** Insert a checkbox, a boolean that Excel 365 shows as a checkbox */
+  insertCheckbox(row: number, col: number, checked: boolean, format?: RuscFormat | undefined | null): void
   /** Add data validation to a cell or range */
   addDataValidation(firstRow: number, firstCol: number, lastRow: number, lastCol: number, validation: RuscDataValidation): void
   /** Write a URL to a cell */
@@ -810,6 +849,11 @@ export declare class RuscWorksheet {
   autofilter(firstRow: number, firstCol: number, lastRow: number, lastCol: number): void
   /** Freeze panes at the specified row and column */
   setFreezePanes(row: number, col: number): void
+  /**
+   * Set the first visible cell in the scrolling area of the frozen panes.
+   * Call it after `setFreezePanes`, which resets it.
+   */
+  setFreezePanesTopCell(row: number, col: number): void
   /** Add 2-color scale conditional formatting */
   addConditionalFormat2ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, maxColor: string): void
   /** Add 3-color scale conditional formatting */
@@ -874,6 +918,15 @@ export declare class RuscWorksheet {
   setRepeatRows(firstRow: number, lastRow: number): void
   /** Repeat columns at the left of each printed page */
   setRepeatColumns(firstCol: number, lastCol: number): void
+  /** Set the rows to start a new printed page at, in place of earlier ones */
+  setPageBreaks(rows: Array<number>): void
+  /** Set the columns to start a new printed page at, in place of earlier ones */
+  setVerticalPageBreaks(cols: Array<number>): void
+  /**
+   * Set the order of printed pages: `true`, the default, is down then over and
+   * `false` is over then down
+   */
+  setPageOrder(enable: boolean): void
   /** Scale header and footer with document */
   setHeaderFooterScaleWithDoc(enable: boolean): void
   /** Align header and footer with page margins */
@@ -882,6 +935,22 @@ export declare class RuscWorksheet {
   setTabColor(color: string): void
   /** Hide or show the worksheet */
   setHidden(enable: boolean): void
+  /** Hide the worksheet so that only VBA can show it again, or show it */
+  setVeryHidden(enable: boolean): void
+  /** Make this the worksheet that is shown when the workbook is opened */
+  setActive(enable: boolean): void
+  /** Select the worksheet tab, which groups it with the active worksheet */
+  setSelected(enable: boolean): void
+  /** Make this the leftmost worksheet tab that is visible in the tab bar */
+  setFirstTab(enable: boolean): void
+  /** Show the worksheet from right to left, with column A on the right */
+  setRightToLeft(enable: boolean): void
+  /** Show the worksheet in normal view, the default */
+  setViewNormal(): void
+  /** Show the worksheet in page layout view */
+  setViewPageLayout(): void
+  /** Show the worksheet in page break preview */
+  setViewPageBreakPreview(): void
   /** Set the worksheet zoom level (10-400) */
   setZoom(zoom: number): void
   /**
@@ -901,6 +970,15 @@ export declare class RuscWorksheet {
   protectWithOptions(options: RuscProtectionOptions): void
   /** Protect the worksheet with a password and granular protection options */
   protectWithPasswordAndOptions(password: string, options: RuscProtectionOptions): void
+  /**
+   * Let users edit a range of a protected worksheet, optionally only with a
+   * password. Without a name the range is named "Range1", "Range2", etc.
+   */
+  unprotectRange(firstRow: number, firstCol: number, lastRow: number, lastCol: number, name?: string | undefined | null, password?: string | undefined | null): void
+  /** Set the name that VBA macros use for the worksheet */
+  setVbaName(name: string): void
+  /** Write the `x14ac` row attributes of Excel 2010 and later */
+  useX14Extensions(enable: boolean): void
   /** Insert a chart at the specified cell position */
   insertChart(row: number, col: number, chart: RuscChart): void
   /** Insert a chart at the specified cell position with pixel offsets */
