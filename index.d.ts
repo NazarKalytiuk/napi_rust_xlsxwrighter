@@ -44,6 +44,354 @@ export declare class RuscChart {
   setLegendHidden(): void
 }
 
+/** A conditional format that colors cells on a scale of two colors. */
+export declare class RuscConditionalFormat2ColorScale {
+  /**
+   * Create a color scale from the lowest value in yellow to the highest in
+   * green
+   */
+  constructor()
+  /**
+   * Set where the scale starts: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set where the scale ends: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Set the color of the minimum: a color name or `#RRGGBB` */
+  setMinimumColor(color: string): this
+  /** Set the color of the maximum: a color name or `#RRGGBB` */
+  setMaximumColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format that colors cells on a scale of three colors. */
+export declare class RuscConditionalFormat3ColorScale {
+  /**
+   * Create a color scale from the lowest value in red through the 50th
+   * percentile in yellow to the highest value in green
+   */
+  constructor()
+  /**
+   * Set where the scale starts: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the middle of the scale: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMidpoint(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set where the scale ends: a 'number', 'percent', 'percentile' or
+   * 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Set the color of the minimum: a color name or `#RRGGBB` */
+  setMinimumColor(color: string): this
+  /** Set the color of the midpoint: a color name or `#RRGGBB` */
+  setMidpointColor(color: string): this
+  /** Set the color of the maximum: a color name or `#RRGGBB` */
+  setMaximumColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format that compares cells with the average of the range. */
+export declare class RuscConditionalFormatAverage {
+  /** Create an average rule: values above the average */
+  constructor()
+  /** Set the rule, such as 'belowAverage' or 'twoStandardDeviationsAbove' */
+  setRule(rule: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for blank cells. */
+export declare class RuscConditionalFormatBlank {
+  /** Create a rule for blank cells */
+  constructor()
+  /** Match the cells that aren't blank */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format that compares cells with a value. */
+export declare class RuscConditionalFormatCell {
+  /** Create a cell rule; it needs `setRule` */
+  constructor()
+  /**
+   * Set the comparison: 'equal', 'notEqual', 'greaterThan', 'lessThan',
+   * 'greaterThanOrEqual' or 'lessThanOrEqual' with one value, 'between' or
+   * 'notBetween' with a minimum and a maximum
+   */
+  setRule(rule: string, value: string | number | boolean | Date | RuscFormulaData, maximum?: string | number | boolean | Date | RuscFormulaData): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** The rule and the icon for one of the icons of an icon set. */
+export declare class RuscConditionalFormatCustomIcon {
+  /**
+   * Create an icon that is the same as in the icon set, for values from 0
+   * percent
+   */
+  constructor()
+  /**
+   * Set the lowest value with this icon: a 'number', 'percent', 'percentile'
+   * or 'formula' with its value
+   */
+  setRule(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /** Use another icon: the one at `index`, from 0, of an icon type */
+  setIconType(iconType: string, index: number): this
+  /** Show no icon */
+  setNoIcon(enable: boolean): this
+  /**
+   * Show the icon for values greater than the one of the rule, and not for
+   * the value itself
+   */
+  setGreaterThan(enable: boolean): this
+}
+
+/** A conditional format that shows a bar in each cell. */
+export declare class RuscConditionalFormatDataBar {
+  /**
+   * Create a data bar: blue, red for negative values, with a gradient fill
+   * and automatic limits
+   */
+  constructor()
+  /**
+   * Set the value of the shortest bar: 'automatic', 'lowest', or a 'number',
+   * 'percent', 'percentile' or 'formula' with its value
+   */
+  setMinimum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the value of the longest bar: 'automatic', 'highest', or a 'number',
+   * 'percent', 'percentile' or 'formula' with its value
+   */
+  setMaximum(limitType: string, value?: string | number | Date | RuscFormulaData): this
+  /**
+   * Set the color of the bars: a color name or `#RRGGBB`. The border gets
+   * the same color unless it has its own.
+   */
+  setFillColor(color: string): this
+  /** Set the color of the border: a color name or `#RRGGBB` */
+  setBorderColor(color: string): this
+  /**
+   * Set the color of the bars of negative values: a color name or `#RRGGBB`.
+   * Their border gets the same color unless it has its own.
+   */
+  setNegativeFillColor(color: string): this
+  /**
+   * Set the color of the border of negative values: a color name or
+   * `#RRGGBB`
+   */
+  setNegativeBorderColor(color: string): this
+  /** Fill the bars with a solid color instead of a gradient */
+  setSolidFill(enable: boolean): this
+  /** Draw the bars without a border */
+  setBorderOff(enable: boolean): this
+  /** Set the direction of the bars: 'context', 'leftToRight' or 'rightToLeft' */
+  setDirection(direction: string): this
+  /** Show the bars without the values of the cells */
+  setBarOnly(enable: boolean): this
+  /** Set the position of the axis: 'automatic', 'midpoint' or 'none' */
+  setAxisPosition(position: string): this
+  /** Set the color of the axis: a color name or `#RRGGBB` */
+  setAxisColor(color: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format for dates relative to today. */
+export declare class RuscConditionalFormatDate {
+  /** Create a date rule: yesterday */
+  constructor()
+  /** Set the rule, such as 'today' or 'last7Days' */
+  setRule(rule: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for values that occur more than once. */
+export declare class RuscConditionalFormatDuplicate {
+  /** Create a rule for duplicate values */
+  constructor()
+  /** Match the values that occur once */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for cells with an error. */
+export declare class RuscConditionalFormatError {
+  /** Create a rule for cells with an error */
+  constructor()
+  /** Match the cells without an error */
+  invert(): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for cells that a formula is true for. */
+export declare class RuscConditionalFormatFormula {
+  /** Create a formula rule; it needs `setRule` */
+  constructor()
+  /** Set the formula, written for the top left cell of the range */
+  setRule(formula: RuscFormulaData): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format that shows an icon in each cell. */
+export declare class RuscConditionalFormatIconSet {
+  /** Create an icon set; it needs `setIconType` */
+  constructor()
+  /** Set the icons, such as 'threeArrows' or 'fiveBoxes' */
+  setIconType(iconType: string): this
+  /** Reverse the order of the icons */
+  reverseIcons(enable: boolean): this
+  /** Show the icons without the values of the cells */
+  showIconsOnly(enable: boolean): this
+  /**
+   * Set a rule or another icon for each icon of the set, from the lowest to
+   * the highest values. The icon set keeps a copy.
+   */
+  setIcons(icons: Array<RuscConditionalFormatCustomIcon>): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+}
+
+/** A conditional format for cells with a text. */
+export declare class RuscConditionalFormatText {
+  /** Create a text rule; it needs `setRule` */
+  constructor()
+  /** Set the rule: 'contains', 'notContains', 'beginsWith' or 'endsWith' */
+  setRule(rule: string, text: string): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
+/** A conditional format for the highest or lowest values. */
+export declare class RuscConditionalFormatTop {
+  /** Create a top/bottom rule: the top 10 values */
+  constructor()
+  /**
+   * Set the rule: 'top' or 'bottom' with a number of values from 1 to 1000,
+   * 'topPercent' or 'bottomPercent' with a percentage from 1 to 100
+   */
+  setRule(rule: string, value: number): this
+  /**
+   * Apply the rule to several ranges, such as "B3:D6 I3:K6" or
+   * "$B$3:$D$6,$I$3:$K$6", instead of the range it is added to
+   */
+  setMultiRange(range: string): this
+  /**
+   * Set the format of the cells that match the rule. The
+   * conditional format keeps a copy.
+   */
+  setFormat(format: RuscFormat): this
+  /** Don't apply the rules added later to the cells that match this one */
+  setStopIfTrue(enable: boolean): this
+}
+
 export declare class RuscDataValidation {
   /** Create a new data validation with "any value" type */
   constructor()
@@ -862,6 +1210,11 @@ export declare class RuscWorksheet {
    * Call it after `setFreezePanes`, which resets it.
    */
   setFreezePanesTopCell(row: number, col: number): void
+  /**
+   * Add a conditional format of any type. The worksheet keeps a copy, so the
+   * conditional format can be added again and changed.
+   */
+  addConditionalFormat(firstRow: number, firstCol: number, lastRow: number, lastCol: number, conditionalFormat: RuscConditionalFormat): void
   /** Add 2-color scale conditional formatting */
   addConditionalFormat2ColorScale(firstRow: number, firstCol: number, lastRow: number, lastCol: number, minColor: string, maxColor: string): void
   /** Add 3-color scale conditional formatting */
@@ -1030,6 +1383,9 @@ export declare class RuscWorksheet {
   /** Insert a shape (textbox) at the specified cell position with pixel offsets */
   insertShapeWithOffset(row: number, col: number, shape: RuscShape, xOffset: number, yOffset: number): void
 }
+
+/** A conditional format of any type. */
+export type RuscConditionalFormat = RuscConditionalFormatCell | RuscConditionalFormatText | RuscConditionalFormatTop | RuscConditionalFormatAverage | RuscConditionalFormatDate | RuscConditionalFormatFormula | RuscConditionalFormatBlank | RuscConditionalFormatError | RuscConditionalFormatDuplicate | RuscConditionalFormat2ColorScale | RuscConditionalFormat3ColorScale | RuscConditionalFormatDataBar | RuscConditionalFormatIconSet
 
 /**
  * The data of a JavaScript `Formula`: the formula text and, for applications

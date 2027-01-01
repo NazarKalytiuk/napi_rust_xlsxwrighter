@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import {
   Button,
   Chart,
+  ConditionalFormatBlank,
   DataValidation,
   Format,
   Image,
@@ -100,6 +101,7 @@ const chainable = {
   addDataValidation: () => [0, 0, 0, 0, new DataValidation().allowListStrings(['a', 'b'])],
   autofilter: () => [0, 0, 2, 1],
   setFreezePanes: () => [1, 0],
+  addConditionalFormat: () => [0, 0, 9, 0, new ConditionalFormatBlank()],
   addConditionalFormat2ColorScale: () => [0, 0, 9, 0, 'red', 'green'],
   addConditionalFormat3ColorScale: () => [0, 0, 9, 0, 'red', 'yellow', 'green'],
   addConditionalFormatDataBar: () => [0, 0, 9, 0, 'blue'],

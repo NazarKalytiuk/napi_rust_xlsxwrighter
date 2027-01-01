@@ -13,6 +13,9 @@ import { __napiBindingTarget } from '../../browser.js';
 import {
   Button,
   Chart,
+  ConditionalFormatCell,
+  ConditionalFormatCustomIcon,
+  ConditionalFormatIconSet,
   DataValidation,
   DocProperties,
   Format,
@@ -88,6 +91,26 @@ describe('Browser entry', () => {
     data.insertNote(0, 5, new Note('A note').setAuthor('Vitest'));
     data.addDataValidation(1, 1, 6, 1, new DataValidation().allowWholeNumberBetween(0, 1000));
     data.addConditionalFormatDataBar(1, 1, 6, 1, 'blue');
+    data.addConditionalFormat(
+      1,
+      1,
+      6,
+      1,
+      new ConditionalFormatCell().setRule('between', 200, 400).setFormat(bold),
+    );
+    data.addConditionalFormat(
+      1,
+      1,
+      6,
+      1,
+      new ConditionalFormatIconSet()
+        .setIconType('threeStars')
+        .setIcons([
+          new ConditionalFormatCustomIcon().setNoIcon(true),
+          new ConditionalFormatCustomIcon().setRule('number', 300),
+          new ConditionalFormatCustomIcon().setRule('formula', new Formula('=$B$7')),
+        ]),
+    );
     data.addSparkline(0, 6, new Sparkline().setRange('Data!B2:B7').setType('column'));
 
     const chart = new Chart('column');
@@ -161,7 +184,9 @@ describe('Browser entry', () => {
     const dataSheet = await commands.readXlsxPart(base64, 'xl/worksheets/sheet1.xml');
     for (const element of [
       '<dataValidation ',
-      '<conditionalFormatting ',
+      'operator="between"><formula>200</formula><formula>400</formula></cfRule>',
+      '<x14:dataBar ',
+      '<x14:iconSet iconSet="3Stars" custom="1">',
       'x14:sparkline',
       '<pane ',
     ]) {

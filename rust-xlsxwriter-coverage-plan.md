@@ -93,18 +93,22 @@
 
 ### 4. Умовне форматування
 
-- [ ] Класи-builder за зразком `Shape*`: 12 типів upstream плюс `ConditionalFormatCustomIcon`.
-- [ ] Один метод `worksheet.addConditionalFormat(firstRow, firstCol, lastRow, lastCol, format)`.
-- [ ] Спільні `setMultiRange` і `setStopIfTrue`.
-- [ ] `between` / `notBetween`, правила стандартних відхилень, min/mid/max для шкал, повний набір опцій data bar, власні набори іконок.
-- [ ] 13 наявних `addConditionalFormat*` лишити як короткі форми з тією самою поведінкою.
+- [x] Класи-builder за зразком `Shape*`: 13 типів upstream плюс `ConditionalFormatCustomIcon`.
+- [x] Один метод `worksheet.addConditionalFormat(firstRow, firstCol, lastRow, lastCol, conditionalFormat)`.
+- [x] Спільні `setMultiRange` (усі типи) і `setStopIfTrue` (9 типів із форматом клітинки).
+- [x] `between` / `notBetween`, правила стандартних відхилень, min/mid/max для шкал, повний набір опцій data bar, власні набори іконок.
+- [x] 13 наявних `addConditionalFormat*` лишаються короткими формами з тією самою поведінкою.
 
-На що зважати:
+Зачеплено 134 рядки: 130 стали FULL, 4 лишилися MISSING.
 
-- Некоректний `multi_range` Excel мовчки відкидає, тому перевіряти його треба в binding.
-- Відсоток або percentile поза 0–100 upstream лише супроводжує попередженням. У нас це має бути `InvalidArg`.
+Ухвалена поведінка:
 
-Можна поділити на два PR: спочатку правила (cell, text, top, average, date, formula, blank, error, duplicate), потім шкали, data bar та іконки.
+- `setStopIfTrue` немає у шкал, data bar та наборів іконок: Excel не має для них цієї опції, а upstream зберігає її, але не записує.
+- Рядок у `ConditionalFormatCell` завжди є текстом, формула задається через `Formula`, `Date` читається як UTC. Лапки ставить binding: upstream записує порожній рядок як порожню формулу, а текст у лапках вважає вже готовим.
+- Межі шкал, data bar та іконок мають тип і значення. `InvalidArg` дають невідповідний тип значення, відсоток або percentile поза 0–100, а також `lowest`, `highest` і `automatic` там, де upstream їх лише ігнорує.
+- Кількість іконок має збігатися з набором, а перша іконка має правило `percent 0`: інше upstream мовчки замінює.
+- Некоректний `setMultiRange` дає `InvalidArg`, бо його Excel мовчки відкидає. Ці діапазони замінюють той, що передано в `addConditionalFormat`.
+- Формат без обов'язкового правила дає `InvalidArg` під час додавання. Аркуш зберігає копію.
 
 ### 5. Фільтри, валідація, URL, утиліти
 

@@ -1,5 +1,11 @@
 // Comprehensive example of conditional formatting and page setup features
-const { Workbook, Format } = require('@nazarkalytiuk/rusc-xlsx');
+const {
+  ConditionalFormatCell,
+  ConditionalFormatCustomIcon,
+  ConditionalFormatIconSet,
+  Format,
+  Workbook,
+} = require('@nazarkalytiuk/rusc-xlsx');
 
 const workbook = new Workbook();
 
@@ -306,6 +312,24 @@ const excellentFormat = new Format().setBold().setBackgroundColor('green').setFo
 
 dashboardSheet.addConditionalFormatCell(3, 3, 7, 3, 'greaterThan', 120, excellentFormat);
 
+// The conditional format classes have options that the short forms lack, such as
+// a range of values and rules for each icon
+const nearTarget = new ConditionalFormatCell()
+  .setRule('between', 90, 100)
+  .setFormat(new Format().setFontColor('green'));
+
+const targetIcons = new ConditionalFormatIconSet()
+  .setIconType('threeTrafficLights')
+  .setIcons([
+    new ConditionalFormatCustomIcon(),
+    new ConditionalFormatCustomIcon().setRule('number', 90),
+    new ConditionalFormatCustomIcon().setRule('number', 100),
+  ]);
+
+dashboardSheet
+  .addConditionalFormat(3, 3, 7, 3, nearTarget)
+  .addConditionalFormat(3, 3, 7, 3, targetIcons);
+
 // =============================================================================
 // Save the workbook
 // =============================================================================
@@ -318,6 +342,7 @@ console.log('  • 3-color scale conditional formatting');
 console.log('  • Data bar conditional formatting');
 console.log('  • Cell rule conditional formatting (greaterThan, lessThan)');
 console.log('  • Text rule conditional formatting (containsText)');
+console.log('  • Conditional format classes (between, icon set with its own rules)');
 console.log('  • Page orientation (portrait/landscape)');
 console.log('  • Page margins');
 console.log('  • Paper size');

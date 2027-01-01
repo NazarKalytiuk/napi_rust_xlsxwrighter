@@ -1,14 +1,9 @@
 // Sparkline module for Excel sparklines
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::utility::column_name_to_number;
 use rust_xlsxwriter::{ChartEmptyCells, Sparkline, SparklineType};
 
-use crate::utils::parse_color;
-
-/// The number of rows and columns of an Excel worksheet.
-const MAX_ROWS: u32 = 1_048_576;
-const MAX_COLS: u16 = 16_384;
+use crate::utils::{parse_cell_reference, parse_color};
 
 #[napi]
 pub struct RuscSparkline {
@@ -293,39 +288,4 @@ impl RuscSparkline {
             None => self.sparkline.clone(),
         }
     }
-}
-
-/// Parses a cell reference such as `A1`, `a1` or `$A$1` into a zero-indexed row
-/// and column.
-fn parse_cell_reference(cell: &str) -> Result<(u32, u16)> {
-    let invalid = || {
-        Error::new(
-            Status::InvalidArg,
-            format!("Invalid cell reference: {cell}. Use a cell from A1 to XFD1048576"),
-        )
-    };
-
-    let reference = cell.strip_prefix('$').unwrap_or(cell);
-    let letters = reference
-        .bytes()
-        .take_while(u8::is_ascii_alphabetic)
-        .count();
-    let (column, row) = reference.split_at(letters);
-    let row = row.strip_prefix('$').unwrap_or(row);
-    // Excel's last column, XFD, has three letters. Longer names could exceed
-    // the integer type of `column_name_to_number`.
-    if !(1..=3).contains(&column.len()) || !row.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(invalid());
-    }
-
-    let column = column_name_to_number(&column.to_ascii_uppercase());
-    let row = row
-        .parse::<u32>()
-        .ok()
-        .filter(|row| (1..=MAX_ROWS).contains(row))
-        .ok_or_else(invalid)?;
-    if column >= MAX_COLS {
-        return Err(invalid());
-    }
-    Ok((row - 1, column))
 }

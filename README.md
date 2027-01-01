@@ -25,16 +25,17 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
 - **Formulas**: Standard, array, and dynamic formulas
 - **Data Validation**: Dropdowns, number ranges, text length, custom rules with messages
 - **Conditional Formatting**:
-  - Color scales (2-color, 3-color)
-  - Data bars
+  - Color scales (2-color, 3-color) with limits by number, percent, percentile or formula
+  - Data bars with limits, border, direction, axis and negative colors
   - Cell rules (greaterThan, lessThan, between, etc.)
   - Text rules (contains, beginsWith, endsWith)
   - Top/Bottom N values
-  - Above/Below average
+  - Above/Below average, standard deviations
   - Duplicate/Unique values
-  - Icon sets (18 types)
+  - Icon sets (20 types), custom icons and rules
   - Date-based rules (10 types)
-  - Formula-based rules
+  - Formula-based rules, blanks and errors
+  - Several ranges in one rule, Stop If True
 - **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock)
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
@@ -281,7 +282,7 @@ worksheet
 - **Cell formatting**: `setCellFormat()`, `setRangeFormat()`, `setRangeFormatWithBorder()`, `clearCell()`, `clearCellFormat()`
 - **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `addTable()`, `insertButton()`, `insertShape()`
 - **Images**: `insertImage()`, `insertImageWithOffset()`, `insertImageFitToCell()` and `insertImageFitToCellCentered()` place an image over the cells, `embedImage()` in a cell (Excel 365), `insertBackgroundImage()` behind the sheet, `setHeaderImage()` and `setFooterImage()` on printed pages (see [Images](#images))
-- **Conditional Formatting**: 14 methods for all rule types
+- **Conditional Formatting**: `addConditionalFormat()` for conditional formats of any type, and 13 short forms such as `addConditionalFormatCell()` (see [Conditional formats](#conditional-formats))
 - **Page Setup**: 29 methods for printing, margins, headers, page breaks (`setPageBreaks()`, `setVerticalPageBreaks()`), page order (`setPageOrder()`), etc.
 - **View**: `autofilter()`, `setFreezePanes()`, `setFreezePanesTopCell()`, `setZoom()`, `setViewNormal()`, `setViewPageLayout()`, `setViewPageBreakPreview()`, `setRightToLeft()`, `setScreenGridlines()`, `setHiddenZeroes()`
 - **Tabs**: `setTabColor()`, `setActive()`, `setSelected()`, `setFirstTab()`, `setHidden()`, `setVeryHidden()`
@@ -307,6 +308,34 @@ worksheet
 - A file embedded in several cells is stored once, so `embedImage()` throws if the workbook already has it with another alt text or decorative setting. The link of an embedded image can't have a `#` part, except for `internal:` links.
 - Only the settings that a target has are used: embedded and background images ignore size and scale; header, footer and background images ignore alt text and links; object movement applies only to images over cells.
 
+#### Conditional formats
+```javascript
+const green = new Format().setBackgroundColor('#C6EFCE');
+
+const inRange = new ConditionalFormatCell().setRule('between', 40, 60).setFormat(green);
+const progress = new ConditionalFormatDataBar()
+  .setMinimum('number', 0)
+  .setMaximum('number', 100)
+  .setSolidFill(true);
+const lights = new ConditionalFormatIconSet()
+  .setIconType('threeTrafficLights')
+  .setIcons([
+    new ConditionalFormatCustomIcon(),
+    new ConditionalFormatCustomIcon().setRule('number', 50),
+    new ConditionalFormatCustomIcon().setRule('number', 90),
+  ]);
+
+worksheet
+  .addConditionalFormat(1, 0, 20, 0, inRange)
+  .addConditionalFormat(1, 1, 20, 1, progress)
+  .addConditionalFormat(1, 2, 20, 2, lights);
+```
+
+- The worksheet keeps a copy, so a conditional format can be added to more ranges and worksheets, and changed in between. `setMultiRange('B3:D6 I3:K6')` makes one rule for several ranges.
+- A string in `ConditionalFormatCell` is text. Use `new Formula('=$B$1')` to compare with a cell, and a `Date` (read as UTC) to compare with a date.
+- Limits of scales, data bars and icons have a type: `'number'`, `'percent'`, `'percentile'` or `'formula'`. Excel needs absolute references in them, such as `=$B$1`.
+- `setStopIfTrue()` exists only for rules with a format: Excel doesn't have it for color scales, data bars and icon sets.
+
 ### Format (40 methods)
 - **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
 - **Alignment**: `setAlign()`, `setVerticalAlign()`, `setRotation()`, `setIndent()`, `setTextWrap()`, `setShrink()`
@@ -322,6 +351,10 @@ worksheet
 - **Table**: Custom columns, total rows, alternative text, 60 styles
 - **Sparkline**: 3 types, markers, colors, 36 styles
 - **DataValidation**: Lists, whole and decimal numbers, text length (`allowTextLength()`, `allowTextLengthBetween()`, `allowTextLengthFormula()`), custom formulas, with messages
+- **ConditionalFormatCell** / **Text** / **Top** / **Average** / **Date** / **Formula** / **Blank** / **Error** / **Duplicate**: rules that apply a `Format`, with `setRule()` or `invert()`, `setMultiRange()` and `setStopIfTrue()`
+- **ConditionalFormat2ColorScale** / **ConditionalFormat3ColorScale**: limits and colors
+- **ConditionalFormatDataBar**: limits, fill, border, negative and axis colors, direction, axis position, bars without values
+- **ConditionalFormatIconSet** / **ConditionalFormatCustomIcon**: 20 icon types, reversed icons, icons without values, a rule and an icon for each position
 - **Note**: Comments with author, size, color, font (`setFontName()`, `setFontSize()`), visibility
 - **Formula**: Standard, array, dynamic with preset results
 - **RichText**: Multi-format text segments

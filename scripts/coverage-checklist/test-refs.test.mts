@@ -161,6 +161,30 @@ test('declaredApis lists public members and skips private constructors', () => {
   ]);
 });
 
+test('a class has the members of the abstract class it extends', () => {
+  const source = `
+    abstract class Base<Native> {
+      protected constructor(native: Native) {}
+      setRange(range: string): this { return this; }
+    }
+    export class Rule extends Base<object> {
+      constructor() { super({}); }
+      setValue(value: number): this { return this; }
+    }
+  `;
+  expect([...declaredApis(source, 'wrapper.ts')].toSorted()).toEqual([
+    'Rule.prototype.setRange',
+    'Rule.prototype.setValue',
+    'Rule::constructor',
+  ]);
+  expect(readApiShapes(source, 'wrapper.ts').get('Rule')?.methods).toEqual(
+    new Map([
+      ['setRange', 'Rule'],
+      ['setValue', 'Rule'],
+    ]),
+  );
+});
+
 test('API keys name an API, optionally with one literal argument', () => {
   const keys = [
     'Format.prototype.setBold',

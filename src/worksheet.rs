@@ -1,19 +1,21 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
-    ConditionalFormat2ColorScale, ConditionalFormat3ColorScale, ConditionalFormatAverage,
-    ConditionalFormatAverageRule, ConditionalFormatBlank, ConditionalFormatCell,
-    ConditionalFormatCellRule, ConditionalFormatDataBar, ConditionalFormatDate,
-    ConditionalFormatDateRule, ConditionalFormatDuplicate, ConditionalFormatError,
-    ConditionalFormatFormula, ConditionalFormatIconSet, ConditionalFormatIconType,
-    ConditionalFormatText, ConditionalFormatTextRule, ConditionalFormatTop,
-    ConditionalFormatTopRule, ExcelDateTime, Format, Url,
+    ConditionalFormat, ConditionalFormat2ColorScale, ConditionalFormat3ColorScale,
+    ConditionalFormatAverage, ConditionalFormatBlank, ConditionalFormatCell,
+    ConditionalFormatDataBar, ConditionalFormatDate, ConditionalFormatDuplicate,
+    ConditionalFormatError, ConditionalFormatFormula, ConditionalFormatIconSet,
+    ConditionalFormatText, ConditionalFormatTop, ExcelDateTime, Format, Url,
 };
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use crate::button::RuscButton;
 use crate::chart::RuscChart;
+use crate::conditional_format::{
+    RuscConditionalFormat, parse_average_rule, parse_cell_rule, parse_date_rule, parse_icon_type,
+    parse_text_rule, parse_top_rule,
+};
 use crate::datetime::{DateTimeFormats, from_js_time, from_timestamp};
 use crate::format::RuscFormat;
 use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
@@ -1562,6 +1564,39 @@ impl RuscWorksheet {
         })
     }
 
+    /// Add a conditional format of any type. The worksheet keeps a copy, so the
+    /// conditional format can be added again and changed.
+    #[napi]
+    pub fn add_conditional_format(
+        &self,
+        first_row: u32,
+        first_col: u16,
+        last_row: u32,
+        last_col: u16,
+        conditional_format: RuscConditionalFormat,
+    ) -> Result<()> {
+        let range = (first_row, first_col, last_row, last_col);
+        match conditional_format {
+            Either13::A(cell) => self.add_complete_conditional_format(range, &cell.format),
+            Either13::B(text) => self.add_complete_conditional_format(range, &text.format),
+            Either13::C(top) => self.add_complete_conditional_format(range, &top.format),
+            Either13::D(average) => self.add_complete_conditional_format(range, &average.format),
+            Either13::E(date) => self.add_complete_conditional_format(range, &date.format),
+            Either13::F(formula) => self.add_complete_conditional_format(range, &formula.format),
+            Either13::G(blank) => self.add_complete_conditional_format(range, &blank.format),
+            Either13::H(error) => self.add_complete_conditional_format(range, &error.format),
+            Either13::I(duplicate) => {
+                self.add_complete_conditional_format(range, &duplicate.format)
+            }
+            Either13::J(scale) => self.add_complete_conditional_format(range, &scale.format),
+            Either13::K(scale) => self.add_complete_conditional_format(range, &scale.format),
+            Either13::L(data_bar) => self.add_complete_conditional_format(range, &data_bar.format),
+            Either13::M(icon_set) => {
+                self.add_complete_conditional_format(range, &icon_set.build()?)
+            }
+        }
+    }
+
     /// Add 2-color scale conditional formatting
     #[napi]
     pub fn add_conditional_format_2color_scale(
@@ -1573,30 +1608,14 @@ impl RuscWorksheet {
         min_color: String,
         max_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let min = parse_rgb_color("min color", &min_color)?;
-        let max = parse_rgb_color("max color", &max_color)?;
-
-        let format = ConditionalFormat2ColorScale::new()
-            .set_minimum_color(min)
-            .set_maximum_color(max);
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add 2-color scale: {}", e),
-                )
-            })?;
-
-        Ok(())
+        let conditional_format = ConditionalFormat2ColorScale::new()
+            .set_minimum_color(parse_rgb_color("min color", &min_color)?)
+            .set_maximum_color(parse_rgb_color("max color", &max_color)?);
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add 2-color scale",
+        )
     }
 
     /// Add 3-color scale conditional formatting
@@ -1613,32 +1632,15 @@ impl RuscWorksheet {
         mid_color: String,
         max_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let min = parse_rgb_color("min color", &min_color)?;
-        let mid = parse_rgb_color("mid color", &mid_color)?;
-        let max = parse_rgb_color("max color", &max_color)?;
-
-        let format = ConditionalFormat3ColorScale::new()
-            .set_minimum_color(min)
-            .set_midpoint_color(mid)
-            .set_maximum_color(max);
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add 3-color scale: {}", e),
-                )
-            })?;
-
-        Ok(())
+        let conditional_format = ConditionalFormat3ColorScale::new()
+            .set_minimum_color(parse_rgb_color("min color", &min_color)?)
+            .set_midpoint_color(parse_rgb_color("mid color", &mid_color)?)
+            .set_maximum_color(parse_rgb_color("max color", &max_color)?);
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add 3-color scale",
+        )
     }
 
     /// Add data bar conditional formatting
@@ -1651,27 +1653,13 @@ impl RuscWorksheet {
         last_col: u16,
         bar_color: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let color = parse_rgb_color("bar color", &bar_color)?;
-
-        let format = ConditionalFormatDataBar::new().set_fill_color(color);
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add data bar: {}", e),
-                )
-            })?;
-
-        Ok(())
+        let conditional_format = ConditionalFormatDataBar::new()
+            .set_fill_color(parse_rgb_color("bar color", &bar_color)?);
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add data bar",
+        )
     }
 
     /// Add cell-based conditional formatting (greater than, less than, etc.)
@@ -1688,45 +1676,14 @@ impl RuscWorksheet {
         value: f64,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let cell_rule = match rule.as_str() {
-            "greaterThan" => ConditionalFormatCellRule::GreaterThan(value),
-            "lessThan" => ConditionalFormatCellRule::LessThan(value),
-            "greaterThanOrEqual" => ConditionalFormatCellRule::GreaterThanOrEqualTo(value),
-            "lessThanOrEqual" => ConditionalFormatCellRule::LessThanOrEqualTo(value),
-            "equal" => ConditionalFormatCellRule::EqualTo(value),
-            "notEqual" => ConditionalFormatCellRule::NotEqualTo(value),
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid cell rule: {}. Valid values: 'greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual', 'equal', 'notEqual'",
-                        rule
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatCell::new()
-            .set_rule(cell_rule)
+        let conditional_format = ConditionalFormatCell::new()
+            .set_rule(parse_cell_rule(&rule, value)?)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add cell conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add cell conditional format",
+        )
     }
 
     /// Add text-based conditional formatting
@@ -1743,43 +1700,14 @@ impl RuscWorksheet {
         text: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let text_rule = match rule.as_str() {
-            "contains" => ConditionalFormatTextRule::Contains(text),
-            "notContains" => ConditionalFormatTextRule::DoesNotContain(text),
-            "beginsWith" => ConditionalFormatTextRule::BeginsWith(text),
-            "endsWith" => ConditionalFormatTextRule::EndsWith(text),
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid text rule: {}. Valid values: 'contains', 'notContains', 'beginsWith', 'endsWith'",
-                        rule
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatText::new()
-            .set_rule(text_rule)
+        let conditional_format = ConditionalFormatText::new()
+            .set_rule(parse_text_rule(&rule, text)?)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add text conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add text conditional format",
+        )
     }
 
     /// Add average/standard deviation conditional formatting
@@ -1793,43 +1721,14 @@ impl RuscWorksheet {
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let avg_rule = match rule.as_str() {
-            "aboveAverage" => ConditionalFormatAverageRule::AboveAverage,
-            "belowAverage" => ConditionalFormatAverageRule::BelowAverage,
-            "equalOrAboveAverage" => ConditionalFormatAverageRule::EqualOrAboveAverage,
-            "equalOrBelowAverage" => ConditionalFormatAverageRule::EqualOrBelowAverage,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid average rule: {}. Valid values: 'aboveAverage', 'belowAverage', 'equalOrAboveAverage', 'equalOrBelowAverage'",
-                        rule
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatAverage::new()
-            .set_rule(avg_rule)
+        let conditional_format = ConditionalFormatAverage::new()
+            .set_rule(parse_average_rule(&rule)?)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add average conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add average conditional format",
+        )
     }
 
     /// Add top/bottom N conditional formatting
@@ -1846,43 +1745,14 @@ impl RuscWorksheet {
         value: u16,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let top_rule = match rule.as_str() {
-            "top" => ConditionalFormatTopRule::Top(value),
-            "bottom" => ConditionalFormatTopRule::Bottom(value),
-            "topPercent" => ConditionalFormatTopRule::TopPercent(value),
-            "bottomPercent" => ConditionalFormatTopRule::BottomPercent(value),
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid top/bottom rule: {}. Valid values: 'top', 'bottom', 'topPercent', 'bottomPercent'",
-                        rule
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatTop::new()
-            .set_rule(top_rule)
+        let conditional_format = ConditionalFormatTop::new()
+            .set_rule(parse_top_rule(&rule, value)?)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add top/bottom conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add top/bottom conditional format",
+        )
     }
 
     /// Add duplicate/unique values conditional formatting
@@ -1896,29 +1766,16 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let mut cond_format = ConditionalFormatDuplicate::new().set_format(&*format.to_format());
-
+        let mut conditional_format =
+            ConditionalFormatDuplicate::new().set_format(&*format.to_format());
         if invert {
-            cond_format = cond_format.invert();
+            conditional_format = conditional_format.invert();
         }
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add duplicate conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add duplicate conditional format",
+        )
     }
 
     /// Add blank/non-blank conditional formatting
@@ -1932,29 +1789,15 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let mut cond_format = ConditionalFormatBlank::new().set_format(&*format.to_format());
-
+        let mut conditional_format = ConditionalFormatBlank::new().set_format(&*format.to_format());
         if invert {
-            cond_format = cond_format.invert();
+            conditional_format = conditional_format.invert();
         }
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add blank conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add blank conditional format",
+        )
     }
 
     /// Add error/non-error conditional formatting
@@ -1968,29 +1811,15 @@ impl RuscWorksheet {
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let mut cond_format = ConditionalFormatError::new().set_format(&*format.to_format());
-
+        let mut conditional_format = ConditionalFormatError::new().set_format(&*format.to_format());
         if invert {
-            cond_format = cond_format.invert();
+            conditional_format = conditional_format.invert();
         }
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add error conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add error conditional format",
+        )
     }
 
     /// Add date-based conditional formatting
@@ -2004,49 +1833,14 @@ impl RuscWorksheet {
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let date_rule = match rule.as_str() {
-            "yesterday" => ConditionalFormatDateRule::Yesterday,
-            "today" => ConditionalFormatDateRule::Today,
-            "tomorrow" => ConditionalFormatDateRule::Tomorrow,
-            "last7Days" => ConditionalFormatDateRule::Last7Days,
-            "lastWeek" => ConditionalFormatDateRule::LastWeek,
-            "thisWeek" => ConditionalFormatDateRule::ThisWeek,
-            "nextWeek" => ConditionalFormatDateRule::NextWeek,
-            "lastMonth" => ConditionalFormatDateRule::LastMonth,
-            "thisMonth" => ConditionalFormatDateRule::ThisMonth,
-            "nextMonth" => ConditionalFormatDateRule::NextMonth,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid date rule: {}. Valid values: 'yesterday', 'today', 'tomorrow', 'last7Days', 'lastWeek', 'thisWeek', 'nextWeek', 'lastMonth', 'thisMonth', 'nextMonth'",
-                        rule
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatDate::new()
-            .set_rule(date_rule)
+        let conditional_format = ConditionalFormatDate::new()
+            .set_rule(parse_date_rule(&rule)?)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add date conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add date conditional format",
+        )
     }
 
     /// Add formula-based conditional formatting
@@ -2060,27 +1854,14 @@ impl RuscWorksheet {
         formula: String,
         format: &RuscFormat,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let cond_format = ConditionalFormatFormula::new()
+        let conditional_format = ConditionalFormatFormula::new()
             .set_rule(&*formula)
             .set_format(&*format.to_format());
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add formula conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add formula conditional format",
+        )
     }
 
     /// Add icon set conditional formatting
@@ -2093,57 +1874,13 @@ impl RuscWorksheet {
         last_col: u16,
         icon_type: String,
     ) -> Result<()> {
-        let mut wb = self.workbook.lock()?;
-        let ws = wb.worksheet_from_index(self.index).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to get worksheet: {}", e),
-            )
-        })?;
-
-        let icon_set_type = match icon_type.as_str() {
-            "threeArrows" => ConditionalFormatIconType::ThreeArrows,
-            "threeArrowsGray" => ConditionalFormatIconType::ThreeArrowsGray,
-            "threeFlags" => ConditionalFormatIconType::ThreeFlags,
-            "threeTrafficLights" => ConditionalFormatIconType::ThreeTrafficLights,
-            "threeTrafficLightsWithRim" => ConditionalFormatIconType::ThreeTrafficLightsWithRim,
-            "threeSigns" => ConditionalFormatIconType::ThreeSigns,
-            "threeSymbols" => ConditionalFormatIconType::ThreeSymbols,
-            "threeSymbolsCircled" => ConditionalFormatIconType::ThreeSymbolsCircled,
-            "threeStars" => ConditionalFormatIconType::ThreeStars,
-            "threeTriangles" => ConditionalFormatIconType::ThreeTriangles,
-            "fourArrows" => ConditionalFormatIconType::FourArrows,
-            "fourArrowsGray" => ConditionalFormatIconType::FourArrowsGray,
-            "fourRedToBlack" => ConditionalFormatIconType::FourRedToBlack,
-            "fourHistograms" => ConditionalFormatIconType::FourHistograms,
-            "fourTrafficLights" => ConditionalFormatIconType::FourTrafficLights,
-            "fiveArrows" => ConditionalFormatIconType::FiveArrows,
-            "fiveArrowsGray" => ConditionalFormatIconType::FiveArrowsGray,
-            "fiveHistograms" => ConditionalFormatIconType::FiveHistograms,
-            "fiveQuadrants" => ConditionalFormatIconType::FiveQuadrants,
-            "fiveBoxes" => ConditionalFormatIconType::FiveBoxes,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!(
-                        "Invalid icon set type: {}. Valid values: 'threeArrows', 'threeArrowsGray', 'threeFlags', 'threeTrafficLights', 'threeTrafficLightsWithRim', 'threeSigns', 'threeSymbols', 'threeSymbolsCircled', 'threeStars', 'threeTriangles', 'fourArrows', 'fourArrowsGray', 'fourRedToBlack', 'fourHistograms', 'fourTrafficLights', 'fiveArrows', 'fiveArrowsGray', 'fiveHistograms', 'fiveQuadrants', 'fiveBoxes'",
-                        icon_type
-                    ),
-                ));
-            }
-        };
-
-        let cond_format = ConditionalFormatIconSet::new().set_icon_type(icon_set_type);
-
-        ws.add_conditional_format(first_row, first_col, last_row, last_col, &cond_format)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to add icon set conditional format: {}", e),
-                )
-            })?;
-
-        Ok(())
+        let conditional_format =
+            ConditionalFormatIconSet::new().set_icon_type(parse_icon_type(&icon_type)?);
+        self.apply_conditional_format(
+            (first_row, first_col, last_row, last_col),
+            &conditional_format,
+            "add icon set conditional format",
+        )
     }
 
     /// Set page margins (in inches)
@@ -3320,5 +3057,38 @@ impl RuscWorksheet {
             )
         })?;
         f(ws)
+    }
+
+    /// Adds a conditional format class instance. `rust_xlsxwriter` checks that
+    /// it is complete, which makes an incomplete one an invalid argument.
+    fn add_complete_conditional_format<T>(
+        &self,
+        range: (u32, u16, u32, u16),
+        conditional_format: &T,
+    ) -> Result<()>
+    where
+        T: ConditionalFormat + Send + Sync,
+    {
+        conditional_format
+            .validate()
+            .map_err(|e| Error::new(Status::InvalidArg, format!("{e}")))?;
+        self.apply_conditional_format(range, conditional_format, "add conditional format")
+    }
+
+    /// Adds a conditional format to the range (first row, first col, last row,
+    /// last col). `action` names the call in errors.
+    fn apply_conditional_format<T>(
+        &self,
+        (first_row, first_col, last_row, last_col): (u32, u16, u32, u16),
+        conditional_format: &T,
+        action: &str,
+    ) -> Result<()>
+    where
+        T: ConditionalFormat + Send + Sync,
+    {
+        self.with_worksheet(|ws| {
+            ws.add_conditional_format(first_row, first_col, last_row, last_col, conditional_format)
+                .or_js_error(action)
+        })
     }
 }

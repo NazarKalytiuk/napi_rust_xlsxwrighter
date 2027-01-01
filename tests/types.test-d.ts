@@ -3,6 +3,12 @@ import { expectTypeOf } from 'vitest';
 import {
   type CellValue,
   type Color,
+  type ConditionalFormat,
+  ConditionalFormat2ColorScale,
+  ConditionalFormatCell,
+  ConditionalFormatCustomIcon,
+  ConditionalFormatDataBar,
+  type ConditionalFormatIconSet,
   DataValidation,
   Format,
   Formula,
@@ -125,6 +131,36 @@ new ShapePatternFill().setPattern('dotted15Percent');
 new ShapeText().setVerticalAlignment('center');
 // @ts-expect-error -- not a shape text direction
 new ShapeText().setDirection('rotate180');
+
+// Conditional formats chain, also through the setters they share.
+const cellRule = new ConditionalFormatCell()
+  .setMultiRange('A1:A5 C1:C5')
+  .setStopIfTrue(true)
+  .setFormat(format)
+  .setRule('between', new Date(0), new Formula('=$B$1'));
+expectTypeOf(cellRule).toEqualTypeOf<ConditionalFormatCell>();
+expectTypeOf(
+  new ConditionalFormatDataBar().setMinimum('lowest').setMaximum('percent', 90),
+).toEqualTypeOf<ConditionalFormatDataBar>();
+expectTypeOf(worksheet.addConditionalFormat(0, 0, 9, 0, cellRule)).toEqualTypeOf<Worksheet>();
+expectTypeOf<ConditionalFormatIconSet>().toExtend<ConditionalFormat>();
+expectTypeOf<ConditionalFormatCustomIcon>().not.toExtend<ConditionalFormat>();
+// @ts-expect-error -- 'between' needs a minimum and a maximum
+new ConditionalFormatCell().setRule('between', 1);
+// @ts-expect-error -- 'equal' has one value
+new ConditionalFormatCell().setRule('equal', 1, 2);
+// @ts-expect-error -- a percentage is a number or a formula
+new ConditionalFormat2ColorScale().setMinimum('percent', '50');
+// @ts-expect-error -- color scales start at the lowest value by default, not by type
+new ConditionalFormat2ColorScale().setMinimum('lowest');
+// @ts-expect-error -- 'lowest' has no value
+new ConditionalFormatDataBar().setMinimum('lowest', 1);
+// @ts-expect-error -- 'highest' is a maximum
+new ConditionalFormatDataBar().setMinimum('highest');
+// @ts-expect-error -- Excel has no Stop If True for data bars
+new ConditionalFormatDataBar().setStopIfTrue(true);
+// @ts-expect-error -- a custom icon is a part of an icon set
+worksheet.addConditionalFormat(0, 0, 9, 0, new ConditionalFormatCustomIcon());
 
 // String-literal unions reject unknown values.
 // @ts-expect-error -- not a calculation mode

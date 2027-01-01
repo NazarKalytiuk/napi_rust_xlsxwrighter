@@ -61,16 +61,10 @@ type ValueType =
 
 /** Reads method return types of the exported classes in wrapper.ts. */
 export function readApiShapes(wrapperSource: string, fileName: string): Map<string, ClassShape> {
-  const { program, errors } = parseSync(fileName, wrapperSource);
-  if (errors.length) throw new Error(`Cannot parse ${fileName}: ${errors[0]!.message}`);
   const shapes = new Map<string, ClassShape>();
-  for (const statement of program.body as any[]) {
-    const declaration =
-      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-    if (declaration?.type !== 'ClassDeclaration') continue;
-    const className: string = declaration.id.name;
+  for (const [className, members] of classMembers(wrapperSource, fileName)) {
     const shape: ClassShape = { methods: new Map(), statics: new Map() };
-    for (const member of declaration.body.body) {
+    for (const member of members) {
       if (member.type !== 'MethodDefinition' || member.kind !== 'method') continue;
       const returned = returnTypeName(member.value.returnType?.typeAnnotation, className);
       (member.static ? shape.statics : shape.methods).set(member.key.name, returned);
@@ -85,21 +79,39 @@ export function readApiShapes(wrapperSource: string, fileName: string): Map<stri
  * `Format::constructor`) declared by the classes in a TypeScript source.
  */
 export function declaredApis(source: string, fileName: string): Set<string> {
-  const { program, errors } = parseSync(fileName, source);
-  if (errors.length) throw new Error(`Cannot parse ${fileName}: ${errors[0]!.message}`);
   const apis = new Set<string>();
-  for (const statement of program.body as any[]) {
-    const declaration =
-      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-    if (declaration?.type !== 'ClassDeclaration') continue;
-    const className: string = declaration.id.name;
-    for (const member of declaration.body.body) {
-      if (member.type !== 'MethodDefinition' || member.accessibility === 'private') continue;
+  for (const [className, members] of classMembers(source, fileName)) {
+    for (const member of members) {
+      if (member.type !== 'MethodDefinition' || (member.accessibility ?? 'public') !== 'public') {
+        continue;
+      }
       if (member.kind === 'constructor') apis.add(`${className}::constructor`);
       else apis.add(`${className}.${member.static ? 'static' : 'prototype'}.${member.key.name}`);
     }
   }
   return apis;
+}
+
+/**
+ * The members of each class in a TypeScript source, after those it inherits
+ * from a class declared before it in the same source. Abstract classes are only
+ * listed through the classes that extend them: they have no instances.
+ */
+function classMembers(source: string, fileName: string): Map<string, any[]> {
+  const { program, errors } = parseSync(fileName, source);
+  if (errors.length) throw new Error(`Cannot parse ${fileName}: ${errors[0]!.message}`);
+  const all = new Map<string, any[]>();
+  const concrete = new Map<string, any[]>();
+  for (const statement of program.body as any[]) {
+    const declaration =
+      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (declaration?.type !== 'ClassDeclaration') continue;
+    const inherited = all.get(declaration.superClass?.name) ?? [];
+    const members = [...inherited, ...declaration.body.body];
+    all.set(declaration.id.name, members);
+    if (!declaration.abstract) concrete.set(declaration.id.name, members);
+  }
+  return concrete;
 }
 
 function returnTypeName(annotation: any, className: string): string | null {

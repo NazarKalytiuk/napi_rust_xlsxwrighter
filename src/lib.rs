@@ -1,6 +1,7 @@
 // Module declarations
 mod button;
 mod chart;
+mod conditional_format;
 mod datetime;
 mod format;
 mod formula;
@@ -24,6 +25,13 @@ mod worksheet;
 // Re-export public API
 pub use button::RuscButton;
 pub use chart::RuscChart;
+pub use conditional_format::{
+    RuscConditionalFormat2ColorScale, RuscConditionalFormat3ColorScale,
+    RuscConditionalFormatAverage, RuscConditionalFormatBlank, RuscConditionalFormatCell,
+    RuscConditionalFormatCustomIcon, RuscConditionalFormatDataBar, RuscConditionalFormatDate,
+    RuscConditionalFormatDuplicate, RuscConditionalFormatError, RuscConditionalFormatFormula,
+    RuscConditionalFormatIconSet, RuscConditionalFormatText, RuscConditionalFormatTop,
+};
 pub use format::RuscFormat;
 pub use formula::{RuscFormula, RuscFormulaData};
 pub use image::RuscImage;
