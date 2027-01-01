@@ -40,15 +40,9 @@ use crate::chart_legend::{LegendSettings, can_have_data_table};
 use crate::chart_range::ElementName;
 use crate::chart_series::{Group, RuscChartSeries, SeriesPlacement, check_series_placement};
 use crate::utils::{
-    MAX_COLS, MAX_ROWS, check_alt_text, finite_number, invalid_arg, parse_chart_type,
-    parse_empty_cells, parse_object_movement, whole_number,
+    MAX_OBJECT_HEIGHT, MAX_OBJECT_WIDTH, check_alt_text, invalid_arg, object_height, object_width,
+    parse_chart_type, parse_empty_cells, parse_object_movement, positive_number, whole_number,
 };
-
-/// The size of a worksheet with the default column width and row height, in
-/// pixels. A chart has to fit into it: `rust_xlsxwriter` goes through the columns
-/// and rows under the chart without checking that they exist.
-const MAX_WIDTH: f64 = MAX_COLS as f64 * 64.0;
-const MAX_HEIGHT: f64 = MAX_ROWS as f64 * 20.0;
 
 /// The width or height of a chart in pixels.
 struct Size {
@@ -106,8 +100,8 @@ impl RuscChart {
             ));
         }
         self.check_empty_cells()?;
-        self.width.check("width", MAX_WIDTH)?;
-        self.height.check("height", MAX_HEIGHT)?;
+        self.width.check("width", MAX_OBJECT_WIDTH)?;
+        self.height.check("height", MAX_OBJECT_HEIGHT)?;
         Ok(&self.chart)
     }
 
@@ -199,14 +193,6 @@ fn can_show_empty_cells(chart_type: ChartType, empty_cells: ChartEmptyCells) -> 
     }
 }
 
-/// Checks a factor for the width or height of a chart.
-fn check_scale(name: &str, scale: f64) -> Result<f64> {
-    if finite_number(name, scale)? > 0.0 {
-        return Ok(scale);
-    }
-    Err(invalid_arg(format!("{name} must be above 0, got {scale}")))
-}
-
 #[napi]
 impl RuscChart {
     /// Create a new chart with the specified type
@@ -295,11 +281,9 @@ impl RuscChart {
 
     /// Set the chart style (1-48)
     #[napi]
-    pub fn set_style(&mut self, style: u8) -> Result<()> {
-        if !(1..=48).contains(&style) {
-            return Err(invalid_arg("Chart style must be between 1 and 48"));
-        }
-        self.chart.set_style(style);
+    pub fn set_style(&mut self, style: f64) -> Result<()> {
+        let style = whole_number("Chart style", style, 1.0, 48.0)?;
+        self.chart.set_style(style as u8);
         Ok(())
     }
 
@@ -321,23 +305,25 @@ impl RuscChart {
     /// Set the width of the chart in pixels. It is 480 by default.
     #[napi]
     pub fn set_width(&mut self, width: f64) -> Result<()> {
-        self.width.pixels = whole_number("The width of a chart", width, 1.0, MAX_WIDTH)?;
-        self.chart.set_width(width as u32);
+        self.chart
+            .set_width(object_width("The width of a chart", width, 1.0)?);
+        self.width.pixels = width;
         Ok(())
     }
 
     /// Set the height of the chart in pixels. It is 288 by default.
     #[napi]
     pub fn set_height(&mut self, height: f64) -> Result<()> {
-        self.height.pixels = whole_number("The height of a chart", height, 1.0, MAX_HEIGHT)?;
-        self.chart.set_height(height as u32);
+        self.chart
+            .set_height(object_height("The height of a chart", height, 1.0)?);
+        self.height.pixels = height;
         Ok(())
     }
 
     /// Scale the width of the chart by a factor above 0, e.g. 1.5
     #[napi]
     pub fn set_scale_width(&mut self, scale: f64) -> Result<()> {
-        self.width.scale = check_scale("The width scale of a chart", scale)?;
+        self.width.scale = positive_number("The width scale of a chart", scale)?;
         self.chart.set_scale_width(scale);
         Ok(())
     }
@@ -345,7 +331,7 @@ impl RuscChart {
     /// Scale the height of the chart by a factor above 0, e.g. 1.5
     #[napi]
     pub fn set_scale_height(&mut self, scale: f64) -> Result<()> {
-        self.height.scale = check_scale("The height scale of a chart", scale)?;
+        self.height.scale = positive_number("The height scale of a chart", scale)?;
         self.chart.set_scale_height(scale);
         Ok(())
     }

@@ -618,8 +618,8 @@ describe('Shape links', () => {
   test('a failed insert counts for nothing', () => {
     const worksheet = new Workbook().addWorksheet();
     const linked = Shape.textbox().setUrl('https://example.com');
-    expect(() => worksheet.insertShape(2_000_000, 0, linked)).toThrow('Failed to insert shape');
-    expect(() => worksheet.insertChart(2_000_000, 0, chart())).toThrow('Failed to insert chart');
+    expect(() => worksheet.insertShape(2_000_000, 0, linked)).toThrow('The row must be');
+    expect(() => worksheet.insertChart(2_000_000, 0, chart())).toThrow('The row must be');
     worksheet.insertChart(0, 0, chart()).insertChart(20, 0, chart());
   });
 });

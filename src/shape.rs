@@ -14,7 +14,7 @@ use crate::drawing::{
 };
 use crate::sheet_range::parse_cell_link;
 use crate::url::{RuscUrlData, has_external_fragment, to_object_url};
-use crate::utils::{invalid_arg, parse_color, parse_object_movement};
+use crate::utils::{invalid_arg, object_height, object_width, parse_color, parse_object_movement};
 
 #[napi]
 pub struct RuscShape {
@@ -71,16 +71,18 @@ impl RuscShape {
 
     /// Set the width in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> &Self {
+    pub fn set_width(&mut self, width: f64) -> Result<&Self> {
+        let width = object_width("The width of a shape", width, 5.0)?;
         self.shape = self.shape.clone().set_width(width);
-        self
+        Ok(self)
     }
 
     /// Set the height in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> &Self {
+    pub fn set_height(&mut self, height: f64) -> Result<&Self> {
+        let height = object_height("The height of a shape", height, 5.0)?;
         self.shape = self.shape.clone().set_height(height);
-        self
+        Ok(self)
     }
 
     /// Set the alt text for accessibility

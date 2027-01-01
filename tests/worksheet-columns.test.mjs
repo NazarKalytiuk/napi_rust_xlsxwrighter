@@ -101,9 +101,12 @@ describe('writeColumn', () => {
     );
   });
 
-  test.each([1_048_575, 2 ** 32 - 1])('rejects a column past the last row from row %i', (row) => {
+  test.each([
+    [1_048_575, "exceeds Excel's allowed limits"],
+    [2 ** 32 - 1, 'The row must be a whole number from 0 to 1048575, got 4294967295'],
+  ])('rejects a column past the last row from row %i', (row, message) => {
     const worksheet = new Workbook().addWorksheet();
-    expect(() => worksheet.writeColumn(row, 0, [1, 2])).toThrow("exceeds Excel's allowed limits");
+    expect(() => worksheet.writeColumn(row, 0, [1, 2])).toThrow(message);
   });
 });
 
@@ -251,8 +254,8 @@ describe('Formulas', () => {
   });
 
   test.each([
-    ['a reversed range', [1, 0, 0, 0], 'First row or column in range is greater than last'],
-    ['a range past the last column', [0, 0, 0, 16_384], "exceeds Excel's allowed limits"],
+    ['a reversed range', [1, 0, 0, 0], 'must not be after the last ones'],
+    ['a range past the last column', [0, 0, 0, 16_384], 'from 0 to 16383, got 16384'],
   ])('writeDynamicArrayFormula rejects %s', (_case, range, message) => {
     const worksheet = new Workbook().addWorksheet();
     expect(() => worksheet.writeDynamicArrayFormula(...range, '=A1')).toThrow(message);

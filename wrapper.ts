@@ -329,7 +329,7 @@ export class Format {
     this._native.unsetItalic();
     return this;
   }
-  /** Set font size in points */
+  /** Set font size in points, above 0 */
   setFontSize(size: number): this {
     this._native.setFontSize(size);
     return this;
@@ -425,12 +425,12 @@ export class Format {
     this._native.unsetTextWrap();
     return this;
   }
-  /** Set text indentation level (0-15) */
+  /** Set text indentation level (a whole number from 0 to 15) */
   setIndent(indent: number): this {
     this._native.setIndent(indent);
     return this;
   }
-  /** Set text rotation in degrees (-90 to 90, or 270 for vertical text) */
+  /** Set text rotation in whole degrees (-90 to 90, or 270 for vertical text) */
   setRotation(rotation: number): this {
     this._native.setRotation(rotation);
     return this;
@@ -744,7 +744,7 @@ export class Note {
 
   /**
    * Set the width of the note in pixels
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 1 to 1048576
    */
   setWidth(width: number): this {
     this._native.setWidth(width);
@@ -753,7 +753,7 @@ export class Note {
 
   /**
    * Set the height of the note in pixels
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 1 to 20971520
    */
   setHeight(height: number): this {
     this._native.setHeight(height);
@@ -780,7 +780,7 @@ export class Note {
 
   /**
    * Set the font size of the note text (8 by default)
-   * @param size - Font size in points
+   * @param size - Font size in points, above 0
    */
   setFontSize(size: number): this {
     this._native.setFontSize(size);
@@ -943,7 +943,7 @@ export class DataValidation {
   /**
    * Allow whole number validation with a rule
    * @param rule - Validation rule type
-   * @param value - Comparison value
+   * @param value - Comparison value (a whole number from -2147483648 to 2147483647)
    */
   allowWholeNumber(rule: ValidationRule, value: number): this {
     this._native.allowWholeNumber(rule, value);
@@ -952,8 +952,8 @@ export class DataValidation {
 
   /**
    * Allow whole number validation between min and max
-   * @param min - Minimum value (inclusive)
-   * @param max - Maximum value (inclusive)
+   * @param min - Minimum value (inclusive), a whole number from -2147483648 to 2147483647
+   * @param max - Maximum value (inclusive), with the same limits
    */
   allowWholeNumberBetween(min: number, max: number): this {
     this._native.allowWholeNumberBetween(min, max);
@@ -1003,7 +1003,7 @@ export class DataValidation {
   /**
    * Allow decimal number validation with a rule
    * @param rule - Validation rule type
-   * @param value - Comparison value
+   * @param value - Comparison value (a finite number)
    */
   allowDecimalNumber(rule: ValidationRule, value: number): this {
     this._native.allowDecimalNumber(rule, value);
@@ -1012,8 +1012,8 @@ export class DataValidation {
 
   /**
    * Allow decimal number validation between min and max
-   * @param min - Minimum value (inclusive)
-   * @param max - Maximum value (inclusive)
+   * @param min - Minimum value (inclusive), a finite number
+   * @param max - Maximum value (inclusive), a finite number
    */
   allowDecimalNumberBetween(min: number, max: number): this {
     this._native.allowDecimalNumberBetween(min, max);
@@ -2533,7 +2533,7 @@ export class Image {
 
   /**
    * Set the width of the image in pixels
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 1 to 1048576
    * @returns this for method chaining
    */
   setWidth(width: number): this {
@@ -2543,7 +2543,7 @@ export class Image {
 
   /**
    * Set the height of the image in pixels
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 1 to 20971520
    * @returns this for method chaining
    */
   setHeight(height: number): this {
@@ -2552,8 +2552,9 @@ export class Image {
   }
 
   /**
-   * Scale the width of the image as a percentage
-   * @param scale - Scale percentage (e.g., 1.5 for 150%)
+   * Scale the width of the image
+   * @param scale - Factor above 0 (e.g., 1.5 for 150%). The scaled image can't be larger
+   *   than a worksheet: 1048576 x 20971520 pixels.
    * @returns this for method chaining
    */
   setScaleWidth(scale: number): this {
@@ -2562,8 +2563,9 @@ export class Image {
   }
 
   /**
-   * Scale the height of the image as a percentage
-   * @param scale - Scale percentage (e.g., 0.5 for 50%)
+   * Scale the height of the image
+   * @param scale - Factor above 0 (e.g., 0.5 for 50%). The scaled image can't be larger
+   *   than a worksheet: 1048576 x 20971520 pixels.
    * @returns this for method chaining
    */
   setScaleHeight(scale: number): this {
@@ -2573,8 +2575,8 @@ export class Image {
 
   /**
    * Scale the image to a specific size
-   * @param width - Target width
-   * @param height - Target height
+   * @param width - Target width in pixels, above 0 and up to 1048576
+   * @param height - Target height in pixels, above 0 and up to 20971520
    * @param keepAspectRatio - Whether to maintain aspect ratio (default: true)
    * @returns this for method chaining
    * @example
@@ -2793,7 +2795,7 @@ abstract class Sheet {
 
   /**
    * Set the worksheet zoom level
-   * @param zoom - Zoom percentage (10-400)
+   * @param zoom - Zoom percentage, a whole number from 10 to 400
    * @example
    * worksheet.setZoom(150); // 150% zoom
    */
@@ -2804,7 +2806,7 @@ abstract class Sheet {
 
   /**
    * Set paper size for printing
-   * @param paperSize - Paper size code (1=Letter, 5=Legal, 9=A4, 11=A5, etc.)
+   * @param paperSize - Paper size code (1=Letter, 5=Legal, 9=A4, 11=A5, etc.), from 0 to 255
    */
   setPaperSize(paperSize: number): this {
     this._native.setPaperSize(paperSize);
@@ -2828,7 +2830,7 @@ abstract class Sheet {
   }
 
   /**
-   * Set page margins for printing (in inches)
+   * Set page margins for printing (in inches). -1 keeps a margin as it is.
    * @param left - Left margin
    * @param right - Right margin
    * @param top - Top margin
@@ -2934,7 +2936,7 @@ abstract class Sheet {
 
   /**
    * Set the first page number for printing
-   * @param pageNumber - Starting page number
+   * @param pageNumber - Starting page number, from 0 to 65535
    */
   setPrintFirstPageNumber(pageNumber: number): this {
     this._native.setPrintFirstPageNumber(pageNumber);
@@ -3390,9 +3392,9 @@ export class Worksheet extends Sheet {
           datetime.year,
           datetime.month,
           datetime.day,
-          datetime.hour || 0,
-          datetime.min || 0,
-          datetime.sec || 0,
+          datetime.hour ?? 0,
+          datetime.min ?? 0,
+          datetime.sec ?? 0,
           format,
         );
       } else {
@@ -3430,7 +3432,7 @@ export class Worksheet extends Sheet {
   /**
    * Set the width of a column
    * @param col - Column number (0-indexed)
-   * @param width - Width in Excel units (approximately character width)
+   * @param width - Width in Excel units (approximately character width), from 0 to 255
    */
   setColumnWidth(col: number, width: number): this {
     this._native.setColumnWidth(col, width);
@@ -3440,7 +3442,8 @@ export class Worksheet extends Sheet {
   /**
    * Set the height of a row
    * @param row - Row number (0-indexed)
-   * @param height - Height in points
+   * @param height - Height in points, from 0, which hides the row, to 15728640. Excel itself shows
+   *   up to 409.5 points.
    */
   setRowHeight(row: number, height: number): this {
     this._native.setRowHeight(row, height);
@@ -3449,7 +3452,7 @@ export class Worksheet extends Sheet {
 
   /**
    * Set the default height for all worksheet rows without per-row metadata
-   * @param height - Height in points
+   * @param height - Height in points, from 0.375 to 15728640
    */
   setDefaultRowHeight(height: number): this {
     this._native.setDefaultRowHeight(height);
@@ -3459,7 +3462,7 @@ export class Worksheet extends Sheet {
   /**
    * Set the width of a column in pixels
    * @param col - Column number (0-indexed)
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 0 to 1790, or the 255 characters of another default font
    */
   setColumnWidthPixels(col: number, width: number): this {
     this._native.setColumnWidthPixels(col, width);
@@ -3470,7 +3473,7 @@ export class Worksheet extends Sheet {
    * Set the width of a range of columns
    * @param firstCol - First column (0-indexed)
    * @param lastCol - Last column (0-indexed), inclusive
-   * @param width - Width in Excel units (approximately character width)
+   * @param width - Width in Excel units (approximately character width), from 0 to 255
    */
   setColumnRangeWidth(firstCol: number, lastCol: number, width: number): this {
     this._native.setColumnRangeWidth(firstCol, lastCol, width);
@@ -3481,7 +3484,7 @@ export class Worksheet extends Sheet {
    * Set the width of a range of columns in pixels
    * @param firstCol - First column (0-indexed)
    * @param lastCol - Last column (0-indexed), inclusive
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 0 to 1790, or the 255 characters of another default font
    */
   setColumnRangeWidthPixels(firstCol: number, lastCol: number, width: number): this {
     this._native.setColumnRangeWidthPixels(firstCol, lastCol, width);
@@ -3493,7 +3496,7 @@ export class Worksheet extends Sheet {
    * Excel auto-fitted, Excel widens it when the user enters a number with more
    * digits; a width from {@link Worksheet.setColumnWidthPixels} stays fixed.
    * @param col - Column number (0-indexed)
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 0 to 1797, or the 255 characters of another default font
    */
   setColumnAutofitWidth(col: number, width: number): this {
     this._native.setColumnAutofitWidth(col, width);
@@ -3546,7 +3549,8 @@ export class Worksheet extends Sheet {
   /**
    * Set the height of a row in pixels
    * @param row - Row number (0-indexed)
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 0, which hides the row, to 20971520. Excel itself
+   *   shows up to 546 pixels.
    */
   setRowHeightPixels(row: number, height: number): this {
     this._native.setRowHeightPixels(row, height);
@@ -3555,7 +3559,7 @@ export class Worksheet extends Sheet {
 
   /**
    * Set the default height of all worksheet rows in pixels
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 1 to 20971520
    */
   setDefaultRowHeightPixels(height: number): this {
     this._native.setDefaultRowHeightPixels(height);
@@ -3805,7 +3809,7 @@ export class Worksheet extends Sheet {
 
   /**
    * Set the exclusive upper row bound inspected by autofit
-   * @param maxRow - Rows at or above this zero-indexed bound are skipped
+   * @param maxRow - Rows at or above this zero-indexed bound are skipped; up to 1048575
    */
   setAutofitMaxRow(maxRow: number): this {
     this._native.setAutofitMaxRow(maxRow);
@@ -3814,7 +3818,7 @@ export class Worksheet extends Sheet {
 
   /**
    * Limit the maximum autofitted column width
-   * @param maxWidth - Maximum width in pixels
+   * @param maxWidth - Maximum width in whole pixels, from 0 to 1790
    */
   setAutofitMaxWidth(maxWidth: number): this {
     this._native.setAutofitMaxWidth(maxWidth);
@@ -4375,7 +4379,7 @@ export class Worksheet extends Sheet {
    * @param lastRow - Last row of range (0-indexed)
    * @param lastCol - Last column of range (0-indexed)
    * @param rule - Comparison rule ('greaterThan', 'lessThan', 'equal', 'notEqual', 'greaterThanOrEqual', 'lessThanOrEqual')
-   * @param value - Comparison value
+   * @param value - Comparison value (a finite number)
    * @param format - Format to apply to matching cells
    */
   addConditionalFormatCell(
@@ -4465,7 +4469,7 @@ export class Worksheet extends Sheet {
    * @param lastRow - Last row of range (0-indexed)
    * @param lastCol - Last column of range (0-indexed)
    * @param rule - Top/bottom rule ('top', 'bottom', 'topPercent', 'bottomPercent')
-   * @param value - Number of items or percentage
+   * @param value - Number of items (a whole number from 1 to 1000) or percentage (from 1 to 100)
    * @param format - Format to apply to matching cells
    */
   addConditionalFormatTop(
@@ -4698,8 +4702,8 @@ export class Worksheet extends Sheet {
 
   /**
    * Fit worksheet to N pages wide by M pages tall when printing
-   * @param width - Number of pages wide (0 = no limit)
-   * @param height - Number of pages tall (0 = no limit)
+   * @param width - Number of pages wide (0 = no limit), up to 65535
+   * @param height - Number of pages tall (0 = no limit), up to 65535
    * @example
    * worksheet.setPrintFitToPages(1, 0); // Fit to 1 page wide, unlimited height
    */
@@ -4710,7 +4714,7 @@ export class Worksheet extends Sheet {
 
   /**
    * Set print scale as a percentage
-   * @param scale - Scale percentage (10-400)
+   * @param scale - Scale percentage, a whole number from 10 to 400
    * @example
    * worksheet.setPrintScale(75); // Print at 75% scale
    */
@@ -4814,8 +4818,8 @@ export class Worksheet extends Sheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param chart - Chart object to insert
-   * @param xOffset - Horizontal offset in pixels
-   * @param yOffset - Vertical offset in pixels
+   * @param xOffset - Horizontal offset in whole pixels, from 0 to 1048576
+   * @param yOffset - Vertical offset in whole pixels, from 0 to 20971520
    * @example
    * const chart = new Chart('line');
    * chart.addSeries({ values: 'Sheet1!$B$2:$B$7' });
@@ -4851,8 +4855,8 @@ export class Worksheet extends Sheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param image - Image instance
-   * @param xOffset - Horizontal offset in pixels
-   * @param yOffset - Vertical offset in pixels
+   * @param xOffset - Horizontal offset in whole pixels, from 0 to 1048576
+   * @param yOffset - Vertical offset in whole pixels, from 0 to 20971520
    * @example
    * const image = new Image('logo.png');
    * worksheet.insertImageWithOffset(1, 2, image, 10, 20);
@@ -5212,8 +5216,8 @@ export class Worksheet extends Sheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param button - Button instance
-   * @param xOffset - Horizontal offset in pixels
-   * @param yOffset - Vertical offset in pixels
+   * @param xOffset - Horizontal offset in whole pixels, from 0 to 1048576
+   * @param yOffset - Vertical offset in whole pixels, from 0 to 20971520
    * @example
    * const button = new Button();
    * button.setCaption('Click Me');
@@ -5252,8 +5256,8 @@ export class Worksheet extends Sheet {
    * @param row - Row number (0-indexed)
    * @param col - Column number (0-indexed)
    * @param shape - Shape instance
-   * @param xOffset - Horizontal offset in pixels
-   * @param yOffset - Vertical offset in pixels
+   * @param xOffset - Horizontal offset in whole pixels, from 0 to 1048576
+   * @param yOffset - Vertical offset in whole pixels, from 0 to 20971520
    * @example
    * const shape = Shape.textbox();
    * shape.setText('Note');
@@ -5467,7 +5471,7 @@ export class Chart {
 
   /**
    * Set the chart style (1-48)
-   * @param style - Excel chart style number (1-48)
+   * @param style - Excel chart style number, a whole number from 1 to 48
    * @example
    * chart.setStyle(11); // Apply Excel style 11
    */
@@ -8644,7 +8648,7 @@ export class Sparkline {
 
   /**
    * Set the line weight/width
-   * @param weight - Line weight (default: 0.75)
+   * @param weight - Line weight in points, from 0 to 1584 (default: 0.75)
    */
   setLineWeight(weight: number): this {
     this._native.setLineWeight(weight);
@@ -8653,7 +8657,7 @@ export class Sparkline {
 
   /**
    * Set the custom maximum value for vertical axis
-   * @param max - Maximum value
+   * @param max - Maximum value (a finite number)
    */
   setCustomMax(max: number): this {
     this._native.setCustomMax(max);
@@ -8662,7 +8666,7 @@ export class Sparkline {
 
   /**
    * Set the custom minimum value for vertical axis
-   * @param min - Minimum value
+   * @param min - Minimum value (a finite number)
    */
   setCustomMin(min: number): this {
     this._native.setCustomMin(min);
@@ -8689,7 +8693,7 @@ export class Sparkline {
 
   /**
    * Set a predefined style
-   * @param style - Style number (1-36)
+   * @param style - Style number, a whole number from 1 to 36
    */
   setStyle(style: number): this {
     this._native.setStyle(style);
@@ -8887,7 +8891,7 @@ export class Button {
 
   /**
    * Set the button width in pixels
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 1 to 1048576
    */
   setWidth(width: number): this {
     this._native.setWidth(width);
@@ -8896,7 +8900,7 @@ export class Button {
 
   /**
    * Set the button height in pixels
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 1 to 20971520
    */
   setHeight(height: number): this {
     this._native.setHeight(height);
@@ -9452,7 +9456,7 @@ export class Shape {
 
   /**
    * Set the shape width in pixels
-   * @param width - Width in pixels
+   * @param width - Width in whole pixels, from 5 to 1048576
    */
   setWidth(width: number): this {
     this._native.setWidth(width);
@@ -9461,7 +9465,7 @@ export class Shape {
 
   /**
    * Set the shape height in pixels
-   * @param height - Height in pixels
+   * @param height - Height in whole pixels, from 5 to 20971520
    */
   setHeight(height: number): this {
     this._native.setHeight(height);
@@ -9694,7 +9698,7 @@ export class Workbook {
    * Set the default workbook format and row/column dimensions.
    * Must be called before adding worksheets.
    * @param format - Default cell format
-   * @param rowHeight - Default row height in pixels
+   * @param rowHeight - Default row height in whole pixels, from 1
    * @param columnWidth - Supported default column width in pixels: 56, 64, 72, 80, 96, 104, or 120
    */
   setDefaultFormat(format: Format, rowHeight: number, columnWidth: number): void {

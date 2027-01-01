@@ -21,7 +21,11 @@ const addWorksheet = () => new Workbook().addWorksheet();
 describe('Error codes', () => {
   test.each([
     ['chart type', () => new Chart('nope'), 'Invalid chart type: nope'],
-    ['chart style', () => new Chart('line').setStyle(49), 'Chart style must be between 1 and 48'],
+    [
+      'chart style',
+      () => new Chart('line').setStyle(49),
+      'Chart style must be a whole number from 1 to 48, got 49',
+    ],
     ['font color', () => new Format().setFontColor('nope'), 'Invalid color: nope'],
     ['theme color', () => new Format().setFontColor('theme:99:0'), 'Invalid color: theme:99:0'],
     ['border', () => new Format().setBorder('nope'), 'Invalid border style: nope'],
@@ -33,8 +37,16 @@ describe('Error codes', () => {
     ],
     ['underline', () => new Format().setUnderline('nope'), 'Invalid underline style: nope'],
     ['pattern', () => new Format().setPattern('nope'), 'Invalid pattern: nope'],
-    ['indent', () => new Format().setIndent(16), 'Indent level must be between 0 and 15'],
-    ['rotation', () => new Format().setRotation(91), 'Rotation must be between -90 and 90'],
+    [
+      'indent',
+      () => new Format().setIndent(16),
+      'Indent level must be a whole number from 0 to 15, got 16',
+    ],
+    [
+      'rotation',
+      () => new Format().setRotation(91),
+      'Rotation must be a whole number from -90 to 90',
+    ],
     ['font script', () => new Format().setFontScript('nope'), 'Invalid font script: nope'],
     [
       'diagonal border type',
@@ -89,14 +101,14 @@ describe('Error codes', () => {
     [
       'zip compression level',
       () => new Workbook().setZipCompressionLevel(10),
-      'Zip compression level must be between 1 and 9, got 10',
+      'Zip compression level must be a whole number from 1 to 9, got 10',
     ],
     [
       'tab ratio',
       () => new Workbook().setTabRatio(101),
-      'Tab ratio must be between 0 and 100, got 101',
+      'Tab ratio must be a whole number from 0 to 100, got 101',
     ],
-    ['zoom', () => addWorksheet().setZoom(9), 'Zoom must be between 10 and 400, got 9'],
+    ['zoom', () => addWorksheet().setZoom(9), 'Zoom must be a whole number from 10 to 400, got 9'],
     [
       'cell rule',
       () => addWorksheet().addConditionalFormatCell(0, 0, 1, 1, 'nope', 1, new Format()),

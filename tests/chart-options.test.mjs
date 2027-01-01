@@ -620,7 +620,7 @@ describe('Chart style', () => {
 
   test.each([0, 49])('rejects the style %s', (style) => {
     expect(() => newChart().setStyle(style)).toThrow(
-      invalidArg('Chart style must be between 1 and 48'),
+      invalidArg('Chart style must be a whole number from 1 to 48'),
     );
   });
 });

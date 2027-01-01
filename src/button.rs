@@ -3,7 +3,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::Button;
 
-use crate::utils::parse_object_movement;
+use crate::utils::{object_height, object_width, parse_object_movement};
 
 #[napi]
 pub struct RuscButton {
@@ -42,16 +42,18 @@ impl RuscButton {
 
     /// Set the button width in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> &Self {
+    pub fn set_width(&mut self, width: f64) -> Result<&Self> {
+        let width = object_width("The width of a button", width, 1.0)?;
         self.button = self.button.clone().set_width(width);
-        self
+        Ok(self)
     }
 
     /// Set the button height in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> &Self {
+    pub fn set_height(&mut self, height: f64) -> Result<&Self> {
+        let height = object_height("The height of a button", height, 1.0)?;
         self.button = self.button.clone().set_height(height);
-        self
+        Ok(self)
     }
 
     /// Set the button alt text for accessibility

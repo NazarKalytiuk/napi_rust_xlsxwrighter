@@ -22,6 +22,8 @@ pub(crate) struct SharedWorkbook {
     embedded_images: Mutex<HashMap<u64, ImageDescription>>,
     /// The indices of the worksheets in constant and low memory mode.
     disk_worksheets: Mutex<HashSet<usize>>,
+    /// The largest column width in pixels, which depends on the default format.
+    max_column_width: AtomicU32,
 }
 
 impl SharedWorkbook {
@@ -32,6 +34,7 @@ impl SharedWorkbook {
             save_count: AtomicU32::new(0),
             embedded_images: Mutex::new(HashMap::new()),
             disk_worksheets: Mutex::new(HashSet::new()),
+            max_column_width: AtomicU32::new(1790),
         }
     }
 
@@ -75,6 +78,15 @@ impl SharedWorkbook {
 
     pub(crate) fn is_disk_worksheet(&self, index: usize) -> bool {
         self.disk_worksheets.lock().contains(&index)
+    }
+
+    /// The largest column width in pixels. `rust_xlsxwriter` reduces a larger one.
+    pub(crate) fn max_column_width(&self) -> u32 {
+        self.max_column_width.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn set_max_column_width(&self, width: u32) {
+        self.max_column_width.store(width, Ordering::Relaxed);
     }
 
     /// Embeds an image in a cell with `embed`. Fails if the workbook has the

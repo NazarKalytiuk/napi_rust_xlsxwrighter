@@ -262,12 +262,16 @@ pub(crate) fn parse_average_rule(rule: &str) -> Result<ConditionalFormatAverageR
 }
 
 /// Parses a `ConditionalFormatTopRule` of the JavaScript API.
-pub(crate) fn parse_top_rule(rule: &str, value: u16) -> Result<ConditionalFormatTopRule> {
+pub(crate) fn parse_top_rule(rule: &str, value: f64) -> Result<ConditionalFormatTopRule> {
+    let value = |max| {
+        whole_number(&format!("The value of the rule '{rule}'"), value, 1.0, max)
+            .map(|value| value as u16)
+    };
     Ok(match rule {
-        "top" => ConditionalFormatTopRule::Top(value),
-        "bottom" => ConditionalFormatTopRule::Bottom(value),
-        "topPercent" => ConditionalFormatTopRule::TopPercent(value),
-        "bottomPercent" => ConditionalFormatTopRule::BottomPercent(value),
+        "top" => ConditionalFormatTopRule::Top(value(1000.0)?),
+        "bottom" => ConditionalFormatTopRule::Bottom(value(1000.0)?),
+        "topPercent" => ConditionalFormatTopRule::TopPercent(value(100.0)?),
+        "bottomPercent" => ConditionalFormatTopRule::BottomPercent(value(100.0)?),
         _ => {
             return Err(invalid_arg(format!(
                 "Invalid top/bottom rule: {rule}. Valid values: 'top', 'bottom', 'topPercent', 'bottomPercent'"
@@ -476,15 +480,7 @@ impl RuscConditionalFormatTop {
     /// 'topPercent' or 'bottomPercent' with a percentage from 1 to 100
     #[napi]
     pub fn set_rule(&mut self, rule: String, value: f64) -> Result<&Self> {
-        // Saturating is enough to parse the rule: the value is checked below.
-        let top_rule = parse_top_rule(&rule, value as u16)?;
-        let max = match top_rule {
-            ConditionalFormatTopRule::Top(_) | ConditionalFormatTopRule::Bottom(_) => 1000.0,
-            ConditionalFormatTopRule::TopPercent(_)
-            | ConditionalFormatTopRule::BottomPercent(_) => 100.0,
-        };
-        whole_number(&format!("The value of the rule '{rule}'"), value, 1.0, max)?;
-        self.format = self.format.clone().set_rule(top_rule);
+        self.format = self.format.clone().set_rule(parse_top_rule(&rule, value)?);
         Ok(self)
     }
 }

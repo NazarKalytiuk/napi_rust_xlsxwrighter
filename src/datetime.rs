@@ -9,7 +9,7 @@ use napi_derive::napi;
 use rust_xlsxwriter::{ExcelDateTime, Format, XlsxError};
 
 use crate::format::RuscFormat;
-use crate::utils::{invalid_arg, whole_number};
+use crate::utils::{invalid_arg, number_between, whole_number};
 
 /// Milliseconds in a day, the unit of an Excel serial datetime.
 const MS_PER_DAY: f64 = 86_400_000.0;
@@ -40,6 +40,26 @@ pub(crate) fn from_timestamp(timestamp: f64) -> std::result::Result<ExcelDateTim
     }
     let seconds = timestamp.floor();
     from_unix_time(seconds as i64, (timestamp - seconds) * 1000.0)
+}
+
+/// The date of the parts that the datetime methods of a worksheet take.
+/// Excel's first day, 0 January 1900, is 31 December 1899 here.
+pub(crate) fn from_ymd(year: f64, month: f64, day: f64) -> Result<ExcelDateTime> {
+    let year = whole_number("The year", year, 1899.0, 9999.0)? as u16;
+    let month = whole_number("The month", month, 1.0, 12.0)? as u8;
+    let day = whole_number("The day", day, 1.0, 31.0)? as u8;
+    ExcelDateTime::from_ymd(year, month, day)
+        .map_err(|e| invalid_arg(format!("Failed to create datetime from ymd: {e}")))
+}
+
+/// Adds the time of the parts that the datetime methods of a worksheet take to a
+/// date. Like `rust_xlsxwriter`, it takes hours past the end of the day.
+pub(crate) fn and_hms(date: ExcelDateTime, hour: f64, min: f64, sec: f64) -> Result<ExcelDateTime> {
+    let hour = whole_number("The hour", hour, 0.0, f64::from(u16::MAX))? as u16;
+    let min = whole_number("The minute", min, 0.0, 60.0)? as u8;
+    let sec = number_between("The second", sec, 0.0, 59.999)?;
+    date.and_hms(hour, min, sec)
+        .map_err(|e| invalid_arg(format!("Failed to add time: {e}")))
 }
 
 /// The Excel datetime `millis` milliseconds, less than a second, after a Unix

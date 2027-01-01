@@ -509,7 +509,9 @@ describe('Browser entry', () => {
     const worksheet = workbook.addWorksheet();
 
     expect(() => worksheet.setName('bad/name')).toThrow(/cannot contain invalid characters/);
-    expect(() => worksheet.writeNumber(2_000_000, 0, 1)).toThrow(/exceeds Excel's allowed limits/);
+    expect(() => worksheet.writeNumber(2_000_000, 0, 1)).toThrow(
+      'The row must be a whole number from 0 to 1048575',
+    );
     expect(() => worksheet.write(0, 0, new Date(Number.NaN))).toThrow(/Invalid Date/);
     worksheet.writeString(0, 0, 'after errors');
 

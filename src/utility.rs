@@ -5,7 +5,7 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::utility;
 
-use crate::utils::{MAX_COLS, MAX_ROWS, invalid_arg, whole_number};
+use crate::utils::{MAX_COLS, MAX_ROWS, invalid_arg, object_height, object_width, whole_number};
 
 pub(crate) fn row_index(name: &str, row: f64) -> Result<u32> {
     whole_number(name, row, 0.0, f64::from(MAX_ROWS - 1)).map(|row| row as u32)
@@ -15,6 +15,31 @@ pub(crate) fn col_index(name: &str, col: f64) -> Result<u16> {
     whole_number(name, col, 0.0, f64::from(MAX_COLS - 1)).map(|col| col as u16)
 }
 
+/// Checks the row and column of a cell.
+pub(crate) fn cell(row: f64, col: f64) -> Result<(u32, u16)> {
+    Ok((row_index("The row", row)?, col_index("The column", col)?))
+}
+
+/// Checks the first and last row of a range of rows.
+pub(crate) fn row_range(first_row: f64, last_row: f64) -> Result<(u32, u32)> {
+    let (first_row, _, last_row, _) = range(first_row, 0.0, last_row, 0.0)?;
+    Ok((first_row, last_row))
+}
+
+/// Checks the first and last column of a range of columns.
+pub(crate) fn col_range(first_col: f64, last_col: f64) -> Result<(u16, u16)> {
+    let (_, first_col, _, last_col) = range(0.0, first_col, 0.0, last_col)?;
+    Ok((first_col, last_col))
+}
+
+/// Checks the distance in pixels of an object from the left and top of its cell.
+pub(crate) fn offsets(x_offset: f64, y_offset: f64) -> Result<(u32, u32)> {
+    Ok((
+        object_width("The x offset", x_offset, 0.0)?,
+        object_height("The y offset", y_offset, 0.0)?,
+    ))
+}
+
 /// Checks a range (first row, first column, last row, last column).
 pub(crate) fn range(
     first_row: f64,
@@ -22,18 +47,28 @@ pub(crate) fn range(
     last_row: f64,
     last_col: f64,
 ) -> Result<(u32, u16, u32, u16)> {
-    let range = (
-        row_index("The first row", first_row)?,
-        col_index("The first column", first_col)?,
-        row_index("The last row", last_row)?,
-        col_index("The last column", last_col)?,
-    );
+    let range = range_cells(first_row, first_col, last_row, last_col)?;
     if range.0 > range.2 || range.1 > range.3 {
         return Err(invalid_arg(
             "The first row and column of a range must not be after the last ones",
         ));
     }
     Ok(range)
+}
+
+/// Checks the first and last cell of a range, which can be in any order.
+pub(crate) fn range_cells(
+    first_row: f64,
+    first_col: f64,
+    last_row: f64,
+    last_col: f64,
+) -> Result<(u32, u16, u32, u16)> {
+    Ok((
+        row_index("The first row", first_row)?,
+        col_index("The first column", first_col)?,
+        row_index("The last row", last_row)?,
+        col_index("The last column", last_col)?,
+    ))
 }
 
 /// Checks a worksheet name that may already be quoted, like `'Sales 2026'`,

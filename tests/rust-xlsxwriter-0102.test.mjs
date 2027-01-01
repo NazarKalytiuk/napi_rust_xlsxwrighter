@@ -35,7 +35,9 @@ describe('rust_xlsxwriter 0.100-0.102 API', () => {
     expect(readXlsxPart(workbook.saveToBuffer(), 'xl/workbook.xml')).toMatch(
       /<workbookView [^>]*tabRatio="800"/,
     );
-    expect(() => workbook.setTabRatio(101)).toThrow('Tab ratio must be between 0 and 100, got 101');
+    expect(() => workbook.setTabRatio(101)).toThrow(
+      'Tab ratio must be a whole number from 0 to 100, got 101',
+    );
   });
 
   test('hides zero values in worksheet cells', () => {
@@ -64,10 +66,10 @@ describe('rust_xlsxwriter 0.100-0.102 API', () => {
 
     const { workbook } = workbookWithSheet();
     expect(() => workbook.setZipCompressionLevel(0)).toThrow(
-      'Zip compression level must be between 1 and 9, got 0',
+      'Zip compression level must be a whole number from 1 to 9, got 0',
     );
     expect(() => workbook.setZipCompressionLevel(10)).toThrow(
-      'Zip compression level must be between 1 and 9, got 10',
+      'Zip compression level must be a whole number from 1 to 9, got 10',
     );
   });
 });

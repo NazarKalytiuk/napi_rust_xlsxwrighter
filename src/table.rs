@@ -5,7 +5,7 @@ use rust_xlsxwriter::{Formula, Table, TableColumn, TableFunction, TableStyle};
 
 use crate::format::RuscFormat;
 use crate::formula::RuscFormulaData;
-use crate::utils::{check_formula, invalid_arg};
+use crate::utils::{check_formula, invalid_arg, whole_number};
 
 #[napi]
 pub struct RuscTable {
@@ -106,8 +106,8 @@ impl RuscTable {
     /// Set the style of the table: 0 for no style, 1-21 for light styles,
     /// 22-49 for medium styles and 50-60 for dark styles
     #[napi]
-    pub fn set_style(&mut self, style_id: u8) -> Result<&Self> {
-        let style = match style_id {
+    pub fn set_style(&mut self, style_id: f64) -> Result<&Self> {
+        let style = match whole_number("The table style", style_id, 0.0, 60.0)? as u8 {
             0 => TableStyle::None,
             1 => TableStyle::Light1,
             2 => TableStyle::Light2,
@@ -168,13 +168,8 @@ impl RuscTable {
             57 => TableStyle::Dark8,
             58 => TableStyle::Dark9,
             59 => TableStyle::Dark10,
-            60 => TableStyle::Dark11,
-            _ => {
-                return Err(Error::new(
-                    Status::InvalidArg,
-                    format!("Invalid table style: {style_id}. Use 0 (none) or 1-60"),
-                ));
-            }
+            // 60, the largest number.
+            _ => TableStyle::Dark11,
         };
         self.table = self.table.clone().set_style(style);
         Ok(self)

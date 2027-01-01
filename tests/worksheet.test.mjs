@@ -411,7 +411,7 @@ describe("Worksheet.writeRow and writeRows past Excel's limits", () => {
       `Failed to write at row 0, col 65536: ${limits}`,
     );
     expect(() => worksheet.writeRow(0, 65535, [null, 7])).toThrow(
-      `Failed to write at row 0, col 65536: ${limits}`,
+      'The column must be a whole number from 0 to 16383, got 65535',
     );
     expect(sheetXml(workbook)).not.toContain('<c ');
   });
@@ -420,7 +420,9 @@ describe("Worksheet.writeRow and writeRows past Excel's limits", () => {
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheet();
 
-    expect(() => worksheet.writeRows(2 ** 32 - 1, 0, [[], [7]])).toThrow(limits);
+    expect(() => worksheet.writeRows(2 ** 32 - 1, 0, [[], [7]])).toThrow(
+      'The row must be a whole number from 0 to 1048575, got 4294967295',
+    );
     expect(sheetXml(workbook)).not.toContain('<c ');
   });
 

@@ -7,7 +7,9 @@ use rust_xlsxwriter::{
     FormatScript, FormatUnderline,
 };
 
-use crate::utils::{invalid_arg, parse_border, parse_color_or_default, whole_number};
+use crate::utils::{
+    invalid_arg, parse_border, parse_color_or_default, positive_number, whole_number,
+};
 
 /// The number format of a cell: a format string or the index of a built-in format.
 #[derive(Clone, PartialEq)]
@@ -167,7 +169,7 @@ impl RuscFormat {
     /// Set font size
     #[napi]
     pub fn set_font_size(&mut self, size: f64) -> Result<()> {
-        self.properties_mut().font_size = Some(size);
+        self.properties_mut().font_size = Some(positive_number("Font size", size)?);
         Ok(())
     }
 
@@ -380,25 +382,19 @@ impl RuscFormat {
 
     /// Set text indentation level (0-15)
     #[napi]
-    pub fn set_indent(&mut self, indent: u32) -> Result<()> {
-        if indent > 15 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "Indent level must be between 0 and 15".to_string(),
-            ));
-        }
+    pub fn set_indent(&mut self, indent: f64) -> Result<()> {
+        let indent = whole_number("Indent level", indent, 0.0, 15.0)?;
         self.properties_mut().indent = Some(indent as u8);
         Ok(())
     }
 
     /// Set text rotation in degrees (-90 to 90, or 270 for vertical text)
     #[napi]
-    pub fn set_rotation(&mut self, rotation: i32) -> Result<()> {
-        if !(-90..=90).contains(&rotation) && rotation != 270 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "Rotation must be between -90 and 90, or 270 for vertical text".to_string(),
-            ));
+    pub fn set_rotation(&mut self, rotation: f64) -> Result<()> {
+        if rotation.fract() != 0.0 || !((-90.0..=90.0).contains(&rotation) || rotation == 270.0) {
+            return Err(invalid_arg(format!(
+                "Rotation must be a whole number from -90 to 90, or 270 for vertical text, got {rotation}"
+            )));
         }
         self.properties_mut().rotation = Some(rotation as i16);
         Ok(())
@@ -567,14 +563,13 @@ impl RuscFormat {
 
     /// Set reading direction (0=context, 1=left-to-right, 2=right-to-left)
     #[napi]
-    pub fn set_reading_direction(&mut self, direction: u8) -> Result<()> {
-        if direction > 2 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "Reading direction must be 0 (context), 1 (LTR), or 2 (RTL)".to_string(),
-            ));
+    pub fn set_reading_direction(&mut self, direction: f64) -> Result<()> {
+        if ![0.0, 1.0, 2.0].contains(&direction) {
+            return Err(invalid_arg(format!(
+                "Reading direction must be 0 (context), 1 (LTR), or 2 (RTL), got {direction}"
+            )));
         }
-        self.properties_mut().reading_direction = Some(direction);
+        self.properties_mut().reading_direction = Some(direction as u8);
         Ok(())
     }
 

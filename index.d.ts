@@ -2150,7 +2150,7 @@ export declare class RuscWorksheet {
   addConditionalFormatFormula(firstRow: number, firstCol: number, lastRow: number, lastCol: number, formula: string, format: RuscFormat): void
   /** Add icon set conditional formatting */
   addConditionalFormatIconSet(firstRow: number, firstCol: number, lastRow: number, lastCol: number, iconType: string): void
-  /** Set page margins (in inches) */
+  /** Set page margins (in inches); -1 keeps a margin as it is */
   setMargins(left: number, right: number, top: number, bottom: number, header: number, footer: number): void
   /** Set page orientation to portrait */
   setPortrait(): void

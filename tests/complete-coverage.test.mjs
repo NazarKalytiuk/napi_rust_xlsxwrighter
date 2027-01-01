@@ -507,7 +507,7 @@ describe('Complete Coverage - Edge Cases and Enum Variations', () => {
 
     test('rejects style IDs outside 0-60', () => {
       expect(() => new Table().setStyle(61)).toThrow(
-        'Invalid table style: 61. Use 0 (none) or 1-60',
+        'The table style must be a whole number from 0 to 60, got 61',
       );
     });
   });

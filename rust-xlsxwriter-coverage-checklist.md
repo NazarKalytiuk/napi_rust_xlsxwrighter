@@ -35,19 +35,19 @@
 
 | Режим підрахунку | Усього rows/capabilities | N/A | Denominator | Full | Partial | Missing | Full % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Symbol rows | 1811 | 215 | 1596 | 1436 | 143 | 17 | 90.0% |
-| Grouped input capabilities | 1733 | 212 | 1521 | 1395 | 109 | 17 | 91.7% |
+| Symbol rows | 1811 | 215 | 1596 | 1443 | 136 | 17 | 90.4% |
+| Grouped input capabilities | 1733 | 212 | 1521 | 1402 | 102 | 17 | 92.2% |
 
 ## Dashboard і group milestones
 
 | Done | Група | Denominator | Full | Partial | Missing | N/A | Full % |
 |---|---|---:|---:|---:|---:|---:|---:|
 | [ ] | [Кнопки](coverage-checklist/01-button.md) | 8 | 7 | 1 | 0 | 0 | 87.5% |
-| [ ] | [Діаграми](coverage-checklist/02-chart.md) | 404 | 377 | 25 | 2 | 15 | 93.3% |
+| [ ] | [Діаграми](coverage-checklist/02-chart.md) | 404 | 378 | 24 | 2 | 15 | 93.6% |
 | [ ] | [Кольори](coverage-checklist/03-color.md) | 21 | 18 | 3 | 0 | 0 | 85.7% |
 | N/A | [Comment API](coverage-checklist/04-comment.md) | 0 | 0 | 0 | 0 | 1 | 0.0% |
 | [ ] | [Умовне форматування](coverage-checklist/05-conditional-format.md) | 181 | 177 | 0 | 4 | 51 | 97.8% |
-| [ ] | [Валідація даних](coverage-checklist/06-data-validation.md) | 39 | 37 | 2 | 0 | 17 | 94.9% |
+| [x] | [Валідація даних](coverage-checklist/06-data-validation.md) | 39 | 39 | 0 | 0 | 17 | 100.0% |
 | [ ] | [Дата й час](coverage-checklist/07-datetime.md) | 10 | 0 | 8 | 2 | 16 | 0.0% |
 | [ ] | [Помилки](coverage-checklist/08-error.md) | 38 | 0 | 38 | 0 | 3 | 0.0% |
 | [x] | [Фільтри](coverage-checklist/09-filter.md) | 22 | 22 | 0 | 0 | 5 | 100.0% |
@@ -65,7 +65,7 @@
 | [x] | [Гіперпосилання](coverage-checklist/21-url.md) | 4 | 4 | 0 | 0 | 0 | 100.0% |
 | [x] | [Допоміжні функції](coverage-checklist/22-utility.md) | 12 | 12 | 0 | 0 | 2 | 100.0% |
 | [ ] | [Workbook](coverage-checklist/23-workbook.md) | 35 | 30 | 2 | 3 | 4 | 85.7% |
-| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 135 | 24 | 4 | 44 | 82.8% |
+| [ ] | [Worksheet](coverage-checklist/24-worksheet.md) | 163 | 139 | 20 | 4 | 44 | 85.3% |
 
 ## Cross-cutting backlogs
 

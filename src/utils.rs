@@ -9,6 +9,13 @@ use rust_xlsxwriter::{
 pub const MAX_ROWS: u32 = 1_048_576;
 pub const MAX_COLS: u16 = 16_384;
 
+/// The size of a worksheet with the default column width and row height, in
+/// pixels. Objects such as charts and images have to fit into it:
+/// `rust_xlsxwriter` goes through the columns and rows under an object without
+/// checking that they exist.
+pub const MAX_OBJECT_WIDTH: f64 = MAX_COLS as f64 * 64.0;
+pub const MAX_OBJECT_HEIGHT: f64 = MAX_ROWS as f64 * 20.0;
+
 /// The error for an argument that this package rejects itself.
 pub fn invalid_arg(message: impl Into<String>) -> Error {
     Error::new(Status::InvalidArg, message.into())
@@ -23,6 +30,17 @@ pub fn whole_number(name: &str, value: f64, min: f64, max: f64) -> Result<f64> {
     }
     Err(invalid_arg(format!(
         "{name} must be a whole number from {min} to {max}, got {value}"
+    )))
+}
+
+/// Checks that a JavaScript number is from `min` to `max`. `name` names the value
+/// in errors.
+pub fn number_between(name: &str, value: f64, min: f64, max: f64) -> Result<f64> {
+    if (min..=max).contains(&value) {
+        return Ok(value);
+    }
+    Err(invalid_arg(format!(
+        "{name} must be from {min} to {max}, got {value}"
     )))
 }
 
@@ -46,6 +64,25 @@ pub fn non_negative_number(name: &str, value: f64) -> Result<f64> {
     Err(invalid_arg(format!(
         "{name} must not be negative, got {value}"
     )))
+}
+
+/// Checks that a JavaScript number is finite and above 0. `name` names the value
+/// in errors.
+pub fn positive_number(name: &str, value: f64) -> Result<f64> {
+    if finite_number(name, value)? > 0.0 {
+        return Ok(value);
+    }
+    Err(invalid_arg(format!("{name} must be above 0, got {value}")))
+}
+
+/// Checks the width of an object on a worksheet in pixels.
+pub fn object_width(name: &str, width: f64, min: f64) -> Result<u32> {
+    whole_number(name, width, min, MAX_OBJECT_WIDTH).map(|width| width as u32)
+}
+
+/// Checks the height of an object on a worksheet in pixels.
+pub fn object_height(name: &str, height: f64, min: f64) -> Result<u32> {
+    whole_number(name, height, min, MAX_OBJECT_HEIGHT).map(|height| height as u32)
 }
 
 /// The part of a formula string that Excel stores, without a leading `=` and

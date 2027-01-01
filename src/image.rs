@@ -6,7 +6,10 @@ use napi_derive::napi;
 use rust_xlsxwriter::{Image, XlsxError};
 
 use crate::url::{RuscUrlData, has_external_fragment, to_object_url};
-use crate::utils::{check_alt_text, parse_object_movement};
+use crate::utils::{
+    MAX_OBJECT_HEIGHT, MAX_OBJECT_WIDTH, check_alt_text, invalid_arg, object_height, object_width,
+    parse_object_movement, positive_number,
+};
 
 /// Wrapper for Image to insert images into worksheets
 #[napi]
@@ -27,6 +30,25 @@ pub struct RuscImage {
 pub(crate) struct ImageDescription {
     alt_text: String,
     decorative: bool,
+}
+
+/// Checks the width in pixels that an image has on a worksheet.
+fn check_shown_width(width: f64) -> Result<()> {
+    check_shown_size("width", width, MAX_OBJECT_WIDTH)
+}
+
+/// Checks the height in pixels that an image has on a worksheet.
+fn check_shown_height(height: f64) -> Result<()> {
+    check_shown_size("height", height, MAX_OBJECT_HEIGHT)
+}
+
+fn check_shown_size(name: &str, size: f64, max: f64) -> Result<()> {
+    if size > 0.0 && size <= max {
+        return Ok(());
+    }
+    Err(invalid_arg(format!(
+        "The {name} of an image on a worksheet must be above 0 and at most {max} pixels, got {size}"
+    )))
 }
 
 #[napi]
@@ -80,37 +102,52 @@ impl RuscImage {
 
     /// Set the width of the image in pixels
     #[napi]
-    pub fn set_width(&mut self, width: u32) -> &Self {
-        self.update(|image| image.set_width(width));
-        self
+    pub fn set_width(&mut self, width: f64) -> Result<&Self> {
+        let pixels = object_width("The width of an image", width, 1.0)?;
+        check_shown_width(width * self.width_ratio())?;
+        self.update(|image| image.set_width(pixels));
+        Ok(self)
     }
 
     /// Set the height of the image in pixels
     #[napi]
-    pub fn set_height(&mut self, height: u32) -> &Self {
-        self.update(|image| image.set_height(height));
-        self
+    pub fn set_height(&mut self, height: f64) -> Result<&Self> {
+        let pixels = object_height("The height of an image", height, 1.0)?;
+        check_shown_height(height * self.height_ratio())?;
+        self.update(|image| image.set_height(pixels));
+        Ok(self)
     }
 
     /// Scale the width of the image as a percentage
     #[napi]
-    pub fn set_scale_width(&mut self, scale: f64) -> &Self {
+    pub fn set_scale_width(&mut self, scale: f64) -> Result<&Self> {
+        let scale = positive_number("The width scale of an image", scale)?;
+        check_shown_width(self.width() * scale * self.width_ratio())?;
         self.update(|image| image.set_scale_width(scale));
-        self
+        Ok(self)
     }
 
     /// Scale the height of the image as a percentage
     #[napi]
-    pub fn set_scale_height(&mut self, scale: f64) -> &Self {
+    pub fn set_scale_height(&mut self, scale: f64) -> Result<&Self> {
+        let scale = positive_number("The height scale of an image", scale)?;
+        check_shown_height(self.height() * scale * self.height_ratio())?;
         self.update(|image| image.set_scale_height(scale));
-        self
+        Ok(self)
     }
 
     /// Scale the image to a specific size maintaining or ignoring aspect ratio
     #[napi]
-    pub fn set_scale_to_size(&mut self, width: f64, height: f64, keep_aspect_ratio: bool) -> &Self {
+    pub fn set_scale_to_size(
+        &mut self,
+        width: f64,
+        height: f64,
+        keep_aspect_ratio: bool,
+    ) -> Result<&Self> {
+        check_shown_width(width)?;
+        check_shown_height(height)?;
         self.update(|image| image.set_scale_to_size(width, height, keep_aspect_ratio));
-        self
+        Ok(self)
     }
 
     /// Set alt text for the image (for accessibility)
@@ -155,6 +192,16 @@ impl RuscImage {
         self.image = Some(image);
         self.has_link_fragment = has_link_fragment;
         Ok(self)
+    }
+
+    /// The width in pixels that one pixel of the file has on a worksheet, which
+    /// shows an image in its resolution.
+    fn width_ratio(&self) -> f64 {
+        96.0 / self.width_dpi()
+    }
+
+    fn height_ratio(&self) -> f64 {
+        96.0 / self.height_dpi()
     }
 
     fn from_file(path: &Path) -> std::result::Result<Self, XlsxError> {

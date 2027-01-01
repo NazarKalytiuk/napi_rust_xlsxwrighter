@@ -453,17 +453,17 @@ describe('Data validation XLSX output', () => {
     'rejects the text length %s',
     (length) => {
       expect(() => new DataValidation().allowTextLength('equal', length)).toThrow(
-        'Text length must be a non-negative integer',
+        'Text length must be a whole number from 0 to 4294967295',
       );
     },
   );
 
   test('rejects a negative or fractional text length range', () => {
     expect(() => new DataValidation().allowTextLengthBetween(-1, 5)).toThrow(
-      'Minimum text length must be a non-negative integer, got -1',
+      'Minimum text length must be a whole number from 0 to 4294967295, got -1',
     );
     expect(() => new DataValidation().allowTextLengthBetween(1, 5.5)).toThrow(
-      'Maximum text length must be a non-negative integer, got 5.5',
+      'Maximum text length must be a whole number from 0 to 4294967295, got 5.5',
     );
   });
 
@@ -577,7 +577,7 @@ describe('Values that are not between two others', () => {
 
   test('rejects a text length that is not a length', () => {
     expect(() => new DataValidation().allowTextLengthNotBetween(-1, 5)).toThrow(
-      invalidArg('Minimum text length must be a non-negative integer'),
+      invalidArg('Minimum text length must be a whole number from 0 to 4294967295'),
     );
   });
 });

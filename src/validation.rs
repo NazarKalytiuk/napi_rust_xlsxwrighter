@@ -33,19 +33,20 @@ impl RuscDataValidation {
 
     /// Allow whole number validation
     #[napi]
-    pub fn allow_whole_number(&mut self, rule: String, value: i32) -> Result<()> {
-        let rule_enum = parse_validation_rule(&rule, value)?;
+    pub fn allow_whole_number(&mut self, rule: String, value: f64) -> Result<()> {
+        let rule_enum = parse_validation_rule(&rule, whole_value("The value", value)?)?;
         self.validation = self.validation.clone().allow_whole_number(rule_enum);
         Ok(())
     }
 
     /// Allow whole number validation between two values
     #[napi]
-    pub fn allow_whole_number_between(&mut self, min: i32, max: i32) -> Result<()> {
-        self.validation = self
-            .validation
-            .clone()
-            .allow_whole_number(DataValidationRule::Between(min, max));
+    pub fn allow_whole_number_between(&mut self, min: f64, max: f64) -> Result<()> {
+        let rule = DataValidationRule::Between(
+            whole_value("The minimum", min)?,
+            whole_value("The maximum", max)?,
+        );
+        self.validation = self.validation.clone().allow_whole_number(rule);
         Ok(())
     }
 
@@ -77,7 +78,7 @@ impl RuscDataValidation {
     /// Allow decimal number validation
     #[napi]
     pub fn allow_decimal_number(&mut self, rule: String, value: f64) -> Result<()> {
-        let rule_enum = parse_validation_rule(&rule, value)?;
+        let rule_enum = parse_validation_rule(&rule, finite_number("The value", value)?)?;
         self.validation = self.validation.clone().allow_decimal_number(rule_enum);
         Ok(())
     }
@@ -85,10 +86,11 @@ impl RuscDataValidation {
     /// Allow decimal number validation between two values
     #[napi]
     pub fn allow_decimal_number_between(&mut self, min: f64, max: f64) -> Result<()> {
-        self.validation = self
-            .validation
-            .clone()
-            .allow_decimal_number(DataValidationRule::Between(min, max));
+        let rule = DataValidationRule::Between(
+            finite_number("The minimum", min)?,
+            finite_number("The maximum", max)?,
+        );
+        self.validation = self.validation.clone().allow_decimal_number(rule);
         Ok(())
     }
 
@@ -463,11 +465,5 @@ fn whole_value(name: &str, value: f64) -> Result<i32> {
 /// Converts a JavaScript number to a text length, which Excel stores as a
 /// non-negative integer. `name` names the value in errors.
 fn text_length(name: &str, length: f64) -> Result<u32> {
-    if length.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&length) {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!("{name} must be a non-negative integer, got {length}"),
-        ));
-    }
-    Ok(length as u32)
+    whole_number(name, length, 0.0, f64::from(u32::MAX)).map(|length| length as u32)
 }

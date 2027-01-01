@@ -3,9 +3,12 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{Sparkline, SparklineType};
 
+use crate::drawing::check_line_width;
 use crate::sheet_range::{SheetRange, parse_cell};
 use crate::utility::{check_sheet_name, range};
-use crate::utils::{invalid_arg, parse_cell_reference, parse_color, parse_empty_cells};
+use crate::utils::{
+    finite_number, invalid_arg, parse_cell_reference, parse_color, parse_empty_cells, whole_number,
+};
 
 /// A range as (first row, first col, last row, last col).
 type Cells = (u32, u16, u32, u16);
@@ -296,23 +299,26 @@ impl RuscSparkline {
 
     /// Set the line weight/width
     #[napi]
-    pub fn set_line_weight(&mut self, weight: f64) -> &Self {
+    pub fn set_line_weight(&mut self, weight: f64) -> Result<&Self> {
+        let weight = check_line_width("The line weight of a sparkline", weight)?;
         self.sparkline = self.sparkline.clone().set_line_weight(weight);
-        self
+        Ok(self)
     }
 
     /// Set the custom maximum value for vertical axis
     #[napi]
-    pub fn set_custom_max(&mut self, max: f64) -> &Self {
+    pub fn set_custom_max(&mut self, max: f64) -> Result<&Self> {
+        let max = finite_number("The maximum of a sparkline", max)?;
         self.sparkline = self.sparkline.clone().set_custom_max(max);
-        self
+        Ok(self)
     }
 
     /// Set the custom minimum value for vertical axis
     #[napi]
-    pub fn set_custom_min(&mut self, min: f64) -> &Self {
+    pub fn set_custom_min(&mut self, min: f64) -> Result<&Self> {
+        let min = finite_number("The minimum of a sparkline", min)?;
         self.sparkline = self.sparkline.clone().set_custom_min(min);
-        self
+        Ok(self)
     }
 
     /// Set maximum value based on group maximum
@@ -331,9 +337,10 @@ impl RuscSparkline {
 
     /// Set a predefined style (1-36)
     #[napi]
-    pub fn set_style(&mut self, style: u8) -> &Self {
-        self.sparkline = self.sparkline.clone().set_style(style);
-        self
+    pub fn set_style(&mut self, style: f64) -> Result<&Self> {
+        let style = whole_number("The style of a sparkline", style, 1.0, 36.0)?;
+        self.sparkline = self.sparkline.clone().set_style(style as u8);
+        Ok(self)
     }
 
     /// Set how empty cells are displayed: 'gaps', 'zero', or 'connected'

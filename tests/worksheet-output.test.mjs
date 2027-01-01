@@ -22,8 +22,8 @@ import {
 } from '../wrapper.ts';
 import { readCellStyle, readXlsxPart } from './test-helpers.mjs';
 
-const LIMITS = "Row or column exceeds Excel's allowed limits";
-const ORDER = 'First row or column in range is greater than last row or column';
+const LIMITS = 'must be a whole number from 0 to';
+const ORDER = 'The first row and column of a range must not be after the last ones';
 const DRAWING = 'xl/drawings/drawing1.xml';
 const VML = 'xl/drawings/vmlDrawing1.vml';
 
@@ -794,9 +794,8 @@ describe('Inserted objects', () => {
 const list = () => new DataValidation().allowListStrings(['a']);
 const sparkline = (range) => new Sparkline().setRange(range);
 
-describe('Arguments that rust_xlsxwriter rejects', () => {
+describe('Numbers that Excel does not have', () => {
   test.each([
-    ['writeString', (ws) => ws.writeString(0, 0, 'x'.repeat(32_768)), '32,767 characters'],
     ['writeNumber', (ws) => ws.writeNumber(0, 16_384, 1), LIMITS],
     ['writeBoolean', (ws) => ws.writeBoolean(1_048_576, 0, true), LIMITS],
     ['writeBlank', (ws) => ws.writeBlank(1_048_576, 0, bold()), LIMITS],
@@ -805,6 +804,9 @@ describe('Arguments that rust_xlsxwriter rejects', () => {
     ['writeArrayFormula', (ws) => ws.writeArrayFormula(1, 0, 0, 0, '=A1'), ORDER],
     ['setColumnWidth', (ws) => ws.setColumnWidth(16_384, 20), LIMITS],
     ['setRowHeight', (ws) => ws.setRowHeight(1_048_576, 20), LIMITS],
+    ['a small setPrintScale', (ws) => ws.setPrintScale(9), 'from 10 to 400, got 9'],
+    ['a large setPrintScale', (ws) => ws.setPrintScale(401), 'from 10 to 400, got 401'],
+    ['setDefaultRowHeight', (ws) => ws.setDefaultRowHeight(0), 'from 0.375 to 15728640, got 0'],
     ['setFreezePanes', (ws) => ws.setFreezePanes(1_048_576, 0), LIMITS],
     [
       'setFreezePanesTopCell',
@@ -813,16 +815,34 @@ describe('Arguments that rust_xlsxwriter rejects', () => {
     ],
     ['insertCheckbox', (ws) => ws.insertCheckbox(1_048_576, 0, true), LIMITS],
     ['unprotectRange', (ws) => ws.unprotectRange(2, 0, 1, 0), ORDER],
-    ['an empty setVbaName', (ws) => ws.setVbaName(''), 'VBA name cannot be blank'],
-    ['a long setVbaName', (ws) => ws.setVbaName('x'.repeat(32)), 'limit of 31 characters'],
-    ['setVbaName with a space', (ws) => ws.setVbaName('a b'), 'non-word character'],
-    ['setVbaName with a first digit', (ws) => ws.setVbaName('1a'), 'start with letter'],
     ['setTopLeftCell', (ws) => ws.setTopLeftCell(0, 16_384), LIMITS],
     ['setSelection', (ws) => ws.setSelection(0, 0, 1_048_576, 0), LIMITS],
     ['setPrintArea', (ws) => ws.setPrintArea(2, 0, 1, 0), ORDER],
     ['setRepeatRows', (ws) => ws.setRepeatRows(2, 1), ORDER],
     ['setRepeatColumns', (ws) => ws.setRepeatColumns(2, 1), ORDER],
     ['autofilter', (ws) => ws.autofilter(2, 0, 1, 0), ORDER],
+    ['insertImage', (ws) => ws.insertImage(1_048_576, 0, image()), LIMITS],
+    ['insertImageFitToCell', (ws) => ws.insertImageFitToCell(0, 16_384, image()), LIMITS],
+    ['insertShape', (ws) => ws.insertShape(0, 16_384, Shape.textbox()), LIMITS],
+    ['insertButton', (ws) => ws.insertButton(0, 16_384, new Button()), LIMITS],
+    ['addDataValidation', (ws) => ws.addDataValidation(3, 0, 0, 0, list()), ORDER],
+  ])('%s throws', (_method, call, message) => {
+    expect(() => call(new Workbook().addWorksheet())).toThrow(
+      expect.objectContaining({
+        code: 'InvalidArg',
+        message: expect.stringContaining(message),
+      }),
+    );
+  });
+});
+
+describe('Arguments that rust_xlsxwriter rejects', () => {
+  test.each([
+    ['writeString', (ws) => ws.writeString(0, 0, 'x'.repeat(32_768)), '32,767 characters'],
+    ['an empty setVbaName', (ws) => ws.setVbaName(''), 'VBA name cannot be blank'],
+    ['a long setVbaName', (ws) => ws.setVbaName('x'.repeat(32)), 'limit of 31 characters'],
+    ['setVbaName with a space', (ws) => ws.setVbaName('a b'), 'non-word character'],
+    ['setVbaName with a first digit', (ws) => ws.setVbaName('1a'), 'start with letter'],
     ['a single cell mergeRange', (ws) => ws.mergeRange(0, 0, 0, 0, 'x'), 'cannot be a single cell'],
     [
       'an overlapping mergeRange',
@@ -830,12 +850,7 @@ describe('Arguments that rust_xlsxwriter rejects', () => {
       'overlaps with previous merge range',
     ],
     ['insertChart', (ws) => ws.insertChart(0, 0, new Chart('bar')), 'at least one series'],
-    ['insertImage', (ws) => ws.insertImage(1_048_576, 0, image()), LIMITS],
-    ['insertImageFitToCell', (ws) => ws.insertImageFitToCell(0, 16_384, image()), LIMITS],
-    ['insertShape', (ws) => ws.insertShape(0, 16_384, Shape.textbox()), LIMITS],
-    ['insertButton', (ws) => ws.insertButton(0, 16_384, new Button()), LIMITS],
     ['insertNote', (ws) => ws.insertNote(0, 0, new Note('x'.repeat(32_767))), '32,767 characters'],
-    ['addDataValidation', (ws) => ws.addDataValidation(3, 0, 0, 0, list()), ORDER],
     ['a one-row addTable', (ws) => ws.addTable(0, 0, 0, 3, new Table()), 'at least one row'],
     [
       'an overlapping addTable',
@@ -860,10 +875,8 @@ describe('Arguments that rust_xlsxwriter rejects', () => {
 
   // rust_xlsxwriter prints a warning for these, or nothing, and keeps the value it had.
   test.each([
-    ['a print scale', (ws) => ws.setPrintScale(9).setPrintScale(401), 'scale='],
     ['a header', (ws) => ws.setHeader('x'.repeat(256)), '<oddHeader>'],
     ['a footer', (ws) => ws.setFooter('x'.repeat(256)), '<oddFooter>'],
-    ['a default row height', (ws) => ws.setDefaultRowHeight(0), 'customHeight'],
   ])("%s outside Excel's limits is ignored", (_value, set, xml) => {
     expect(sheetXml(set)).not.toContain(xml);
   });

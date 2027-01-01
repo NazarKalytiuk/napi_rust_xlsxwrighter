@@ -18,7 +18,7 @@ use crate::conditional_format::{
     RuscConditionalFormat, parse_average_rule, parse_cell_rule, parse_date_rule, parse_icon_type,
     parse_text_rule, parse_top_rule,
 };
-use crate::datetime::{DateTimeFormats, from_js_time, from_timestamp};
+use crate::datetime::{DateTimeFormats, and_hms, from_js_time, from_timestamp, from_ymd};
 use crate::filter::RuscFilterCondition;
 use crate::format::RuscFormat;
 use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
@@ -33,9 +33,25 @@ use crate::shared::SharedWorkbook;
 use crate::sparkline::RuscSparkline;
 use crate::table::RuscTable;
 use crate::url::{RuscUrlData, to_url};
-use crate::utility::{col_index, row_index};
-use crate::utils::{invalid_arg, parse_color_or_default, parse_ignore_error, parse_rgb_color};
+use crate::utility::{
+    cell, col_index, col_range, offsets, range, range_cells, row_index, row_range,
+};
+use crate::utils::{
+    MAX_OBJECT_HEIGHT, finite_number, invalid_arg, non_negative_number, number_between,
+    parse_color_or_default, parse_ignore_error, parse_rgb_color, whole_number,
+};
 use crate::validation::RuscDataValidation;
+use crate::workbook::default_row_height_pixels;
+
+/// The largest column width in characters.
+const MAX_COLUMN_WIDTH: f64 = 255.0;
+/// What `cellAutofitWidth()` adds to the width of a text.
+const AUTOFIT_PADDING: u32 = 7;
+/// The largest width in pixels of a column that `autofit()` widens.
+const MAX_AUTOFIT_WIDTH: f64 = 1790.0;
+/// The row heights in points that are one pixel and `MAX_OBJECT_HEIGHT` pixels.
+const MIN_DEFAULT_ROW_HEIGHT: f64 = 0.375;
+const MAX_ROW_HEIGHT: f64 = MAX_OBJECT_HEIGHT * 0.75;
 
 /// What this package has to remember of a sheet, because `rust_xlsxwriter` has no
 /// getter for it. All `RuscWorksheet`s of a sheet share it.
@@ -122,6 +138,13 @@ impl RuscWorksheet {
             index,
             state,
         }
+    }
+
+    /// Checks a column width in pixels. `cellAutofitWidth()` returns up to
+    /// `padding` more than the largest width.
+    fn column_width_pixels(&self, width: f64, padding: u32) -> Result<u32> {
+        let max = self.workbook.max_column_width() + padding;
+        whole_number("The column width", width, 0.0, f64::from(max)).map(|width| width as u32)
     }
 
     /// Whether rows are written to disk as they are completed, in constant and
@@ -302,11 +325,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         #[napi(ts_arg_type = "string | number | boolean | Date | null | undefined")] value: Unknown,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let value = CellValue::from_js(&value)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
@@ -330,11 +354,12 @@ impl RuscWorksheet {
     #[napi(strict)]
     pub fn write_row(
         &self,
-        row: u32,
-        start_col: u16,
+        row: f64,
+        start_col: f64,
         values: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, start_col) = cell(row, start_col)?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
@@ -349,11 +374,12 @@ impl RuscWorksheet {
     #[napi(strict)]
     pub fn write_rows(
         &self,
-        start_row: u32,
-        start_col: u16,
+        start_row: f64,
+        start_col: f64,
         rows: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (start_row, start_col) = cell(start_row, start_col)?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
@@ -373,11 +399,12 @@ impl RuscWorksheet {
     #[napi(strict)]
     pub fn write_column(
         &self,
-        start_row: u32,
-        col: u16,
+        start_row: f64,
+        col: f64,
         values: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (start_row, col) = cell(start_row, col)?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
 
@@ -395,11 +422,12 @@ impl RuscWorksheet {
     #[napi(strict)]
     pub fn write_column_matrix(
         &self,
-        start_row: u32,
-        start_col: u16,
+        start_row: f64,
+        start_col: f64,
         columns: Array,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (start_row, start_col) = cell(start_row, start_col)?;
         let dates = DateTimeFormats::new(format);
         let format = format.map(RuscFormat::to_format);
         let columns = (0..columns.len())
@@ -421,7 +449,8 @@ impl RuscWorksheet {
 
     /// Write a string to a cell
     #[napi]
-    pub fn write_string(&self, row: u32, col: u16, value: String) -> Result<()> {
+    pub fn write_string(&self, row: f64, col: f64, value: String) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -441,7 +470,8 @@ impl RuscWorksheet {
 
     /// Write a number to a cell
     #[napi]
-    pub fn write_number(&self, row: u32, col: u16, value: f64) -> Result<()> {
+    pub fn write_number(&self, row: f64, col: f64, value: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -461,7 +491,8 @@ impl RuscWorksheet {
 
     /// Write a boolean to a cell
     #[napi]
-    pub fn write_boolean(&self, row: u32, col: u16, value: bool) -> Result<()> {
+    pub fn write_boolean(&self, row: f64, col: f64, value: bool) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -481,7 +512,8 @@ impl RuscWorksheet {
 
     /// Write a blank cell with formatting
     #[napi]
-    pub fn write_blank(&self, row: u32, col: u16, format: &RuscFormat) -> Result<()> {
+    pub fn write_blank(&self, row: f64, col: f64, format: &RuscFormat) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -508,10 +540,11 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_rich_string(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         rich_text: Either<&RuscRichText, Vec<(String, Option<&RuscFormat>)>>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.write_rich_text(row, col, &rich_text, None)
     }
 
@@ -522,11 +555,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_rich_string_with_format(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         rich_text: Either<&RuscRichText, Vec<(String, Option<&RuscFormat>)>>,
         cell_format: &RuscFormat,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.write_rich_text(row, col, &rich_text, Some(cell_format))
     }
 
@@ -535,11 +569,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_datetime_from_timestamp(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         timestamp: f64,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -548,12 +583,8 @@ impl RuscWorksheet {
             )
         })?;
 
-        let datetime = from_timestamp(timestamp).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to create datetime from timestamp: {}", e),
-            )
-        })?;
+        let datetime = from_timestamp(timestamp)
+            .map_err(|e| invalid_arg(format!("Failed to create datetime from timestamp: {e}")))?;
 
         ws.write_datetime_with_format(
             row,
@@ -575,13 +606,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_datetime_from_ymd(
         &self,
-        row: u32,
-        col: u16,
-        year: u16,
-        month: u8,
-        day: u8,
+        row: f64,
+        col: f64,
+        year: f64,
+        month: f64,
+        day: f64,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -590,12 +622,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let datetime = ExcelDateTime::from_ymd(year, month, day).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to create datetime from ymd: {}", e),
-            )
-        })?;
+        let datetime = from_ymd(year, month, day)?;
 
         ws.write_datetime_with_format(
             row,
@@ -619,16 +646,17 @@ impl RuscWorksheet {
     #[allow(clippy::too_many_arguments)]
     pub fn write_datetime_from_ymd_hms(
         &self,
-        row: u32,
-        col: u16,
-        year: u16,
-        month: u8,
-        day: u8,
-        hour: u16,
-        min: u8,
+        row: f64,
+        col: f64,
+        year: f64,
+        month: f64,
+        day: f64,
+        hour: f64,
+        min: f64,
         sec: f64,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -637,17 +665,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        let datetime = ExcelDateTime::from_ymd(year, month, day)
-            .map_err(|e| {
-                Error::new(
-                    Status::GenericFailure,
-                    format!("Failed to create date: {}", e),
-                )
-            })?
-            .and_hms(hour, min, sec)
-            .map_err(|e| {
-                Error::new(Status::GenericFailure, format!("Failed to add time: {}", e))
-            })?;
+        let datetime = and_hms(from_ymd(year, month, day)?, hour, min, sec)?;
 
         ws.write_datetime_with_format(
             row,
@@ -669,11 +687,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_datetime_from_string(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         datetime_str: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -710,8 +729,8 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_with_format(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         #[napi(ts_arg_type = "string | number | boolean | Date | null | undefined")] value: Unknown,
         format: &RuscFormat,
     ) -> Result<()> {
@@ -720,7 +739,9 @@ impl RuscWorksheet {
 
     /// Set the width of a column
     #[napi]
-    pub fn set_column_width(&self, col: u16, width: f64) -> Result<()> {
+    pub fn set_column_width(&self, col: f64, width: f64) -> Result<()> {
+        let col = col_index("The column", col)?;
+        let width = number_between("The column width", width, 0.0, MAX_COLUMN_WIDTH)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -740,7 +761,9 @@ impl RuscWorksheet {
 
     /// Set the height of a row
     #[napi]
-    pub fn set_row_height(&self, row: u32, height: f64) -> Result<()> {
+    pub fn set_row_height(&self, row: f64, height: f64) -> Result<()> {
+        let row = row_index("The row", row)?;
+        let height = number_between("The row height", height, 0.0, MAX_ROW_HEIGHT)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -761,6 +784,12 @@ impl RuscWorksheet {
     /// Set the default height for all worksheet rows efficiently
     #[napi]
     pub fn set_default_row_height(&self, height: f64) -> Result<()> {
+        let height = number_between(
+            "The default row height",
+            height,
+            MIN_DEFAULT_ROW_HEIGHT,
+            MAX_ROW_HEIGHT,
+        )?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -774,7 +803,9 @@ impl RuscWorksheet {
     }
     /// Set the width of a column in pixels
     #[napi]
-    pub fn set_column_width_pixels(&self, col: u16, width: u32) -> Result<()> {
+    pub fn set_column_width_pixels(&self, col: f64, width: f64) -> Result<()> {
+        let col = col_index("The column", col)?;
+        let width = self.column_width_pixels(width, 0)?;
         self.with_worksheet(|ws| {
             ws.set_column_width_pixels(col, width)
                 .or_js_error("set column width")
@@ -783,7 +814,9 @@ impl RuscWorksheet {
 
     /// Set the width of a range of columns in character units
     #[napi]
-    pub fn set_column_range_width(&self, first_col: u16, last_col: u16, width: f64) -> Result<()> {
+    pub fn set_column_range_width(&self, first_col: f64, last_col: f64, width: f64) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
+        let width = number_between("The column width", width, 0.0, MAX_COLUMN_WIDTH)?;
         self.with_worksheet(|ws| {
             ws.set_column_range_width(first_col, last_col, width)
                 .or_js_error("set column range width")
@@ -794,10 +827,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_column_range_width_pixels(
         &self,
-        first_col: u16,
-        last_col: u16,
-        width: u32,
+        first_col: f64,
+        last_col: f64,
+        width: f64,
     ) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
+        let width = self.column_width_pixels(width, 0)?;
         self.with_worksheet(|ws| {
             ws.set_column_range_width_pixels(first_col, last_col, width)
                 .or_js_error("set column range width")
@@ -807,7 +842,9 @@ impl RuscWorksheet {
     /// Set the width of a column in pixels in auto-fit mode: as with a column
     /// Excel auto-fitted, Excel widens it when a number in it gets more digits
     #[napi]
-    pub fn set_column_autofit_width(&self, col: u16, width: u32) -> Result<()> {
+    pub fn set_column_autofit_width(&self, col: f64, width: f64) -> Result<()> {
+        let col = col_index("The column", col)?;
+        let width = self.column_width_pixels(width, AUTOFIT_PADDING)?;
         self.with_worksheet(|ws| {
             ws.set_column_autofit_width(col, width)
                 .or_js_error("set column autofit width")
@@ -816,7 +853,8 @@ impl RuscWorksheet {
 
     /// Set the default format of a column, used by its cells that have no format
     #[napi]
-    pub fn set_column_format(&self, col: u16, format: &RuscFormat) -> Result<()> {
+    pub fn set_column_format(&self, col: f64, format: &RuscFormat) -> Result<()> {
+        let col = col_index("The column", col)?;
         self.with_worksheet(|ws| {
             ws.set_column_format(col, &format.to_format())
                 .or_js_error("set column format")
@@ -827,10 +865,11 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_column_range_format(
         &self,
-        first_col: u16,
-        last_col: u16,
+        first_col: f64,
+        last_col: f64,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
         self.with_worksheet(|ws| {
             ws.set_column_range_format(first_col, last_col, &format.to_format())
                 .or_js_error("set column range format")
@@ -839,13 +878,15 @@ impl RuscWorksheet {
 
     /// Hide a column
     #[napi]
-    pub fn set_column_hidden(&self, col: u16) -> Result<()> {
+    pub fn set_column_hidden(&self, col: f64) -> Result<()> {
+        let col = col_index("The column", col)?;
         self.with_worksheet(|ws| ws.set_column_hidden(col).or_js_error("hide column"))
     }
 
     /// Hide a range of columns
     #[napi]
-    pub fn set_column_range_hidden(&self, first_col: u16, last_col: u16) -> Result<()> {
+    pub fn set_column_range_hidden(&self, first_col: f64, last_col: f64) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
         self.with_worksheet(|ws| {
             ws.set_column_range_hidden(first_col, last_col)
                 .or_js_error("hide column range")
@@ -854,7 +895,9 @@ impl RuscWorksheet {
 
     /// Set the height of a row in pixels
     #[napi]
-    pub fn set_row_height_pixels(&self, row: u32, height: u32) -> Result<()> {
+    pub fn set_row_height_pixels(&self, row: f64, height: f64) -> Result<()> {
+        let row = row_index("The row", row)?;
+        let height = whole_number("The row height", height, 0.0, MAX_OBJECT_HEIGHT)? as u32;
         self.with_worksheet(|ws| {
             ws.set_row_height_pixels(row, height)
                 .or_js_error("set row height")
@@ -863,7 +906,8 @@ impl RuscWorksheet {
 
     /// Set the default height of all worksheet rows in pixels
     #[napi]
-    pub fn set_default_row_height_pixels(&self, height: u32) -> Result<()> {
+    pub fn set_default_row_height_pixels(&self, height: f64) -> Result<()> {
+        let height = default_row_height_pixels(height)?;
         self.with_worksheet(|ws| {
             ws.set_default_row_height_pixels(height);
             Ok(())
@@ -872,7 +916,8 @@ impl RuscWorksheet {
 
     /// Set the default format of a row, used by its cells that have no format
     #[napi]
-    pub fn set_row_format(&self, row: u32, format: &RuscFormat) -> Result<()> {
+    pub fn set_row_format(&self, row: f64, format: &RuscFormat) -> Result<()> {
+        let row = row_index("The row", row)?;
         self.with_worksheet(|ws| {
             ws.set_row_format(row, &format.to_format())
                 .or_js_error("set row format")
@@ -881,13 +926,15 @@ impl RuscWorksheet {
 
     /// Hide a row
     #[napi]
-    pub fn set_row_hidden(&self, row: u32) -> Result<()> {
+    pub fn set_row_hidden(&self, row: f64) -> Result<()> {
+        let row = row_index("The row", row)?;
         self.with_worksheet(|ws| ws.set_row_hidden(row).or_js_error("hide row"))
     }
 
     /// Unhide a row hidden with setRowHidden()
     #[napi]
-    pub fn set_row_unhidden(&self, row: u32) -> Result<()> {
+    pub fn set_row_unhidden(&self, row: f64) -> Result<()> {
+        let row = row_index("The row", row)?;
         self.with_worksheet(|ws| ws.set_row_unhidden(row).or_js_error("unhide row"))
     }
 
@@ -905,14 +952,16 @@ impl RuscWorksheet {
     /// group adds a nested level. In constant or low memory mode, group rows before
     /// writing them.
     #[napi]
-    pub fn group_rows(&self, first_row: u32, last_row: u32) -> Result<()> {
+    pub fn group_rows(&self, first_row: f64, last_row: f64) -> Result<()> {
+        let (first_row, last_row) = row_range(first_row, last_row)?;
         self.with_worksheet(|ws| ws.group_rows(first_row, last_row).or_js_error("group rows"))
     }
 
     /// Group a range of rows into a collapsed outline level. In constant or low
     /// memory mode, group rows before writing them.
     #[napi]
-    pub fn group_rows_collapsed(&self, first_row: u32, last_row: u32) -> Result<()> {
+    pub fn group_rows_collapsed(&self, first_row: f64, last_row: f64) -> Result<()> {
+        let (first_row, last_row) = row_range(first_row, last_row)?;
         self.with_worksheet(|ws| {
             ws.group_rows_collapsed(first_row, last_row)
                 .or_js_error("group rows")
@@ -922,7 +971,8 @@ impl RuscWorksheet {
     /// Group a range of columns into an outline level; a range inside an existing
     /// group adds a nested level
     #[napi]
-    pub fn group_columns(&self, first_col: u16, last_col: u16) -> Result<()> {
+    pub fn group_columns(&self, first_col: f64, last_col: f64) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
         self.with_worksheet(|ws| {
             ws.group_columns(first_col, last_col)
                 .or_js_error("group columns")
@@ -931,7 +981,8 @@ impl RuscWorksheet {
 
     /// Group a range of columns into a collapsed outline level
     #[napi]
-    pub fn group_columns_collapsed(&self, first_col: u16, last_col: u16) -> Result<()> {
+    pub fn group_columns_collapsed(&self, first_col: f64, last_col: f64) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
         self.with_worksheet(|ws| {
             ws.group_columns_collapsed(first_col, last_col)
                 .or_js_error("group columns")
@@ -959,7 +1010,8 @@ impl RuscWorksheet {
 
     /// Set the format of a cell, keeping its data, or of an empty cell
     #[napi]
-    pub fn set_cell_format(&self, row: u32, col: u16, format: &RuscFormat) -> Result<()> {
+    pub fn set_cell_format(&self, row: f64, col: f64, format: &RuscFormat) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.with_worksheet(|ws| {
             ws.set_cell_format(row, col, &format.to_format())
                 .or_js_error("set cell format")
@@ -970,12 +1022,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_range_format(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         self.with_worksheet(|ws| {
             ws.set_range_format(
                 first_row,
@@ -993,13 +1047,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_range_format_with_border(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         cell_format: &RuscFormat,
         border_format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         self.with_worksheet(|ws| {
             ws.set_range_format_with_border(
                 first_row,
@@ -1015,7 +1071,8 @@ impl RuscWorksheet {
 
     /// Remove the data and format of a cell
     #[napi]
-    pub fn clear_cell(&self, row: u32, col: u16) -> Result<()> {
+    pub fn clear_cell(&self, row: f64, col: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.with_worksheet(|ws| {
             ws.clear_cell(row, col);
             Ok(())
@@ -1024,7 +1081,8 @@ impl RuscWorksheet {
 
     /// Remove the format of a cell, keeping its data
     #[napi]
-    pub fn clear_cell_format(&self, row: u32, col: u16) -> Result<()> {
+    pub fn clear_cell_format(&self, row: f64, col: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.with_worksheet(|ws| {
             ws.clear_cell_format(row, col);
             Ok(())
@@ -1034,7 +1092,8 @@ impl RuscWorksheet {
     /// Turn off an Excel warning, such as "number stored as text", for a cell.
     /// Excel allows one rule per cell or range.
     #[napi]
-    pub fn ignore_error(&self, row: u32, col: u16, error_type: String) -> Result<()> {
+    pub fn ignore_error(&self, row: f64, col: f64, error_type: String) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let error_type = parse_ignore_error(&error_type)?;
         self.with_worksheet(|ws| {
             ws.ignore_error(row, col, error_type)
@@ -1047,12 +1106,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn ignore_error_range(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         error_type: String,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let error_type = parse_ignore_error(&error_type)?;
         self.with_worksheet(|ws| {
             ws.ignore_error_range(first_row, first_col, last_row, last_col, error_type)
@@ -1062,7 +1123,8 @@ impl RuscWorksheet {
 
     /// Set the exclusive upper row bound inspected by autofit.
     #[napi]
-    pub fn set_autofit_max_row(&self, max_row: u32) -> Result<()> {
+    pub fn set_autofit_max_row(&self, max_row: f64) -> Result<()> {
+        let max_row = row_index("The maximum row", max_row)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -1077,7 +1139,9 @@ impl RuscWorksheet {
 
     /// Limit the autofitted column width in pixels.
     #[napi]
-    pub fn set_autofit_max_width(&self, max_width: u32) -> Result<()> {
+    pub fn set_autofit_max_width(&self, max_width: f64) -> Result<()> {
+        let max_width =
+            whole_number("The maximum width", max_width, 0.0, MAX_AUTOFIT_WIDTH)? as u32;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -1135,13 +1199,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn merge_range(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         value: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -1188,10 +1254,10 @@ impl RuscWorksheet {
     #[napi]
     pub fn merge_range_with_format(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         value: String,
         format: &RuscFormat,
     ) -> Result<()> {
@@ -1207,7 +1273,8 @@ impl RuscWorksheet {
 
     /// Insert a note (post-it style comment) to a cell
     #[napi]
-    pub fn insert_note(&self, row: u32, col: u16, note: &RuscNote) -> Result<()> {
+    pub fn insert_note(&self, row: f64, col: f64, note: &RuscNote) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -1261,11 +1328,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_formula(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         formula: Either<&RuscFormula, RuscFormulaData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let formula = to_formula(formula);
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
@@ -1295,11 +1363,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_dynamic_formula(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         formula: Either<&RuscFormula, RuscFormulaData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let formula = to_formula(formula);
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
@@ -1329,13 +1398,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_array_formula(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         formula: Either<&RuscFormula, RuscFormulaData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let formula = to_formula(formula);
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
@@ -1367,13 +1438,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_dynamic_array_formula(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         formula: Either<&RuscFormula, RuscFormulaData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let formula = to_formula(formula);
         self.with_worksheet(|ws| {
             match format {
@@ -1395,7 +1468,8 @@ impl RuscWorksheet {
     /// Set the result of a formula that is already written, for applications
     /// that don't recalculate. Not available in constant and low memory mode.
     #[napi]
-    pub fn set_formula_result(&self, row: u32, col: u16, result: String) -> Result<()> {
+    pub fn set_formula_result(&self, row: f64, col: f64, result: String) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         // There `rust_xlsxwriter` looks for the formula in the row being
         // written, whatever `row` is.
         if self.writes_rows_to_disk() {
@@ -1467,11 +1541,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_checkbox(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         checked: bool,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.with_worksheet(|ws| {
             match format {
                 Some(format) => {
@@ -1487,12 +1562,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_data_validation(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         validation: &RuscDataValidation,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -1522,11 +1599,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_url(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         url: Either<String, RuscUrlData>,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.write_link(row, col, &to_url(url.into())?, format)
     }
 
@@ -1535,12 +1613,13 @@ impl RuscWorksheet {
     #[napi]
     pub fn write_url_with_text(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         url: Either<String, RuscUrlData>,
         text: String,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.write_link(row, col, &to_url(url.into())?.set_text(text), format)
     }
 
@@ -1549,11 +1628,13 @@ impl RuscWorksheet {
     #[napi]
     pub fn autofilter(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         self.check_filters_hid_no_rows()?;
         self.with_worksheet(|ws| {
             ws.autofilter(first_row, first_col, last_row, last_col)
@@ -1567,7 +1648,8 @@ impl RuscWorksheet {
     /// the rows that don't match, unless `filterAutomaticOff()` was called, which
     /// constant and low memory mode need.
     #[napi]
-    pub fn filter_column(&self, col: u16, condition: &RuscFilterCondition) -> Result<()> {
+    pub fn filter_column(&self, col: f64, condition: &RuscFilterCondition) -> Result<()> {
+        let col = col_index("The column", col)?;
         let automatic = !self.state.filter_automatic_off.get();
         // `rust_xlsxwriter` hides rows on saving, by the data it has in memory.
         if automatic && self.writes_rows_to_disk() {
@@ -1606,7 +1688,8 @@ impl RuscWorksheet {
 
     /// Freeze panes at the specified row and column
     #[napi]
-    pub fn set_freeze_panes(&self, row: u32, col: u16) -> Result<()> {
+    pub fn set_freeze_panes(&self, row: f64, col: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.with_worksheet(|ws| {
             ws.set_freeze_panes(row, col)
                 // (0, 0) is the default: the first cell that isn't frozen. The
@@ -1621,7 +1704,8 @@ impl RuscWorksheet {
     /// Set the first visible cell in the scrolling area of the frozen panes.
     /// Call it after `setFreezePanes`, which resets it.
     #[napi]
-    pub fn set_freeze_panes_top_cell(&self, row: u32, col: u16) -> Result<()> {
+    pub fn set_freeze_panes_top_cell(&self, row: f64, col: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let (freeze_row, freeze_col) = self.state.freeze_cell.get();
         if (freeze_row, freeze_col) == (0, 0) {
             return Err(Error::new(
@@ -1648,12 +1732,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         conditional_format: RuscConditionalFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let range = (first_row, first_col, last_row, last_col);
         match conditional_format {
             Either13::A(cell) => self.add_complete_conditional_format(range, &cell.format),
@@ -1680,13 +1766,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_2color_scale(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         min_color: String,
         max_color: String,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormat2ColorScale::new()
             .set_minimum_color(parse_rgb_color("min color", &min_color)?)
             .set_maximum_color(parse_rgb_color("max color", &max_color)?);
@@ -1703,14 +1791,16 @@ impl RuscWorksheet {
     #[allow(clippy::too_many_arguments)]
     pub fn add_conditional_format_3color_scale(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         min_color: String,
         mid_color: String,
         max_color: String,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormat3ColorScale::new()
             .set_minimum_color(parse_rgb_color("min color", &min_color)?)
             .set_midpoint_color(parse_rgb_color("mid color", &mid_color)?)
@@ -1726,12 +1816,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_data_bar(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         bar_color: String,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatDataBar::new()
             .set_fill_color(parse_rgb_color("bar color", &bar_color)?);
         self.apply_conditional_format(
@@ -1747,16 +1839,21 @@ impl RuscWorksheet {
     #[allow(clippy::too_many_arguments)]
     pub fn add_conditional_format_cell(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         rule: String,
         value: f64,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatCell::new()
-            .set_rule(parse_cell_rule(&rule, value)?)
+            .set_rule(parse_cell_rule(
+                &rule,
+                finite_number("The value of a cell rule", value)?,
+            )?)
             .set_format(&*format.to_format());
         self.apply_conditional_format(
             (first_row, first_col, last_row, last_col),
@@ -1771,14 +1868,16 @@ impl RuscWorksheet {
     #[allow(clippy::too_many_arguments)]
     pub fn add_conditional_format_text(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         rule: String,
         text: String,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatText::new()
             .set_rule(parse_text_rule(&rule, text)?)
             .set_format(&*format.to_format());
@@ -1793,13 +1892,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_average(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatAverage::new()
             .set_rule(parse_average_rule(&rule)?)
             .set_format(&*format.to_format());
@@ -1816,14 +1917,16 @@ impl RuscWorksheet {
     #[allow(clippy::too_many_arguments)]
     pub fn add_conditional_format_top(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         rule: String,
-        value: u16,
+        value: f64,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatTop::new()
             .set_rule(parse_top_rule(&rule, value)?)
             .set_format(&*format.to_format());
@@ -1838,13 +1941,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_duplicate(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut conditional_format =
             ConditionalFormatDuplicate::new().set_format(&*format.to_format());
         if invert {
@@ -1861,13 +1966,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_blank(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut conditional_format = ConditionalFormatBlank::new().set_format(&*format.to_format());
         if invert {
             conditional_format = conditional_format.invert();
@@ -1883,13 +1990,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_error(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         invert: bool,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut conditional_format = ConditionalFormatError::new().set_format(&*format.to_format());
         if invert {
             conditional_format = conditional_format.invert();
@@ -1905,13 +2014,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_date(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         rule: String,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatDate::new()
             .set_rule(parse_date_rule(&rule)?)
             .set_format(&*format.to_format());
@@ -1926,13 +2037,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_formula(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         formula: String,
         format: &RuscFormat,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format = ConditionalFormatFormula::new()
             .set_rule(&*formula)
             .set_format(&*format.to_format());
@@ -1947,12 +2060,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_conditional_format_icon_set(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         icon_type: String,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let conditional_format =
             ConditionalFormatIconSet::new().set_icon_type(parse_icon_type(&icon_type)?);
         self.apply_conditional_format(
@@ -1962,7 +2077,7 @@ impl RuscWorksheet {
         )
     }
 
-    /// Set page margins (in inches)
+    /// Set page margins (in inches); -1 keeps a margin as it is
     #[napi]
     pub fn set_margins(
         &self,
@@ -1973,6 +2088,20 @@ impl RuscWorksheet {
         header: f64,
         footer: f64,
     ) -> Result<()> {
+        // `rust_xlsxwriter` keeps a margin for which it gets -1, and also for any other
+        // negative number, which is a mistake.
+        for (name, margin) in [
+            ("left", left),
+            ("right", right),
+            ("top", top),
+            ("bottom", bottom),
+            ("header", header),
+            ("footer", footer),
+        ] {
+            if margin != -1.0 {
+                non_negative_number(&format!("The {name} margin"), margin)?;
+            }
+        }
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2017,7 +2146,8 @@ impl RuscWorksheet {
 
     /// Set paper size (1=Letter, 9=A4, etc.)
     #[napi]
-    pub fn set_paper_size(&self, paper_size: u8) -> Result<()> {
+    pub fn set_paper_size(&self, paper_size: f64) -> Result<()> {
+        let paper_size = whole_number("The paper size", paper_size, 0.0, f64::from(u8::MAX))? as u8;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2086,11 +2216,13 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_print_area(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2171,7 +2303,10 @@ impl RuscWorksheet {
 
     /// Fit worksheet to N pages wide by M pages tall when printing
     #[napi]
-    pub fn set_print_fit_to_pages(&self, width: u16, height: u16) -> Result<()> {
+    pub fn set_print_fit_to_pages(&self, width: f64, height: f64) -> Result<()> {
+        let max = f64::from(u16::MAX);
+        let width = whole_number("The number of pages wide", width, 0.0, max)? as u16;
+        let height = whole_number("The number of pages tall", height, 0.0, max)? as u16;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2186,7 +2321,8 @@ impl RuscWorksheet {
 
     /// Set print scale as a percentage (10-400)
     #[napi]
-    pub fn set_print_scale(&self, scale: u16) -> Result<()> {
+    pub fn set_print_scale(&self, scale: f64) -> Result<()> {
+        let scale = whole_number("The print scale", scale, 10.0, 400.0)? as u16;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2201,7 +2337,13 @@ impl RuscWorksheet {
 
     /// Set the first page number for printing
     #[napi]
-    pub fn set_print_first_page_number(&self, page_number: u16) -> Result<()> {
+    pub fn set_print_first_page_number(&self, page_number: f64) -> Result<()> {
+        let page_number = whole_number(
+            "The first page number",
+            page_number,
+            0.0,
+            f64::from(u16::MAX),
+        )? as u16;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2261,7 +2403,8 @@ impl RuscWorksheet {
 
     /// Repeat rows at the top of each printed page
     #[napi]
-    pub fn set_repeat_rows(&self, first_row: u32, last_row: u32) -> Result<()> {
+    pub fn set_repeat_rows(&self, first_row: f64, last_row: f64) -> Result<()> {
+        let (first_row, last_row) = row_range(first_row, last_row)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2281,7 +2424,8 @@ impl RuscWorksheet {
 
     /// Repeat columns at the left of each printed page
     #[napi]
-    pub fn set_repeat_columns(&self, first_col: u16, last_col: u16) -> Result<()> {
+    pub fn set_repeat_columns(&self, first_col: f64, last_col: f64) -> Result<()> {
+        let (first_col, last_col) = col_range(first_col, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2460,14 +2604,8 @@ impl RuscWorksheet {
 
     /// Set the worksheet zoom level (10-400)
     #[napi]
-    pub fn set_zoom(&self, zoom: u16) -> Result<()> {
-        if !(10..=400).contains(&zoom) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Zoom must be between 10 and 400, got {}", zoom),
-            ));
-        }
-
+    pub fn set_zoom(&self, zoom: f64) -> Result<()> {
+        let zoom = whole_number("Zoom", zoom, 10.0, 400.0)? as u16;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2512,11 +2650,13 @@ impl RuscWorksheet {
     #[napi]
     pub fn set_selection(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range_cells(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2537,7 +2677,8 @@ impl RuscWorksheet {
 
     /// Set which cell appears in the top-left corner when opening the worksheet
     #[napi]
-    pub fn set_top_left_cell(&self, row: u32, col: u16) -> Result<()> {
+    pub fn set_top_left_cell(&self, row: f64, col: f64) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2625,13 +2766,15 @@ impl RuscWorksheet {
     #[napi]
     pub fn unprotect_range(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         name: Option<String>,
         password: Option<String>,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         // `rust_xlsxwriter` takes an empty name or password as none.
         let name = name.unwrap_or_default();
         let password = password.unwrap_or_default();
@@ -2660,7 +2803,8 @@ impl RuscWorksheet {
 
     /// Insert a chart at the specified cell position
     #[napi]
-    pub fn insert_chart(&self, row: u32, col: u16, chart: &RuscChart) -> Result<()> {
+    pub fn insert_chart(&self, row: f64, col: f64, chart: &RuscChart) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.place_chart("insert chart", chart, (row, col, 0, 0))
     }
 
@@ -2668,12 +2812,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_chart_with_offset(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         chart: &RuscChart,
-        x_offset: u32,
-        y_offset: u32,
+        x_offset: f64,
+        y_offset: f64,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
+        let (x_offset, y_offset) = offsets(x_offset, y_offset)?;
         self.place_chart(
             "insert chart with offset",
             chart,
@@ -2683,7 +2829,8 @@ impl RuscWorksheet {
 
     /// Insert an image at the specified cell position
     #[napi]
-    pub fn insert_image(&self, row: u32, col: u16, image: &RuscImage) -> Result<()> {
+    pub fn insert_image(&self, row: f64, col: f64, image: &RuscImage) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2706,12 +2853,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_image_with_offset(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         image: &RuscImage,
-        x_offset: u32,
-        y_offset: u32,
+        x_offset: f64,
+        y_offset: f64,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
+        let (x_offset, y_offset) = offsets(x_offset, y_offset)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2735,11 +2884,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_image_fit_to_cell(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         image: &RuscImage,
         keep_aspect_ratio: bool,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2762,10 +2912,11 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_image_fit_to_cell_centered(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         image: &RuscImage,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2789,11 +2940,12 @@ impl RuscWorksheet {
     #[napi]
     pub fn embed_image(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         image: &RuscImage,
         format: Option<&RuscFormat>,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         // `rust_xlsxwriter` writes the fragment of a cell link apart from the
         // URL, but for an embedded image also leaves it in the URL.
         if image.has_link_fragment() {
@@ -2828,12 +2980,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_table(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         table: &RuscTable,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2888,7 +3042,8 @@ impl RuscWorksheet {
 
     /// Add a sparkline to a single cell
     #[napi]
-    pub fn add_sparkline(&self, row: u32, col: u16, sparkline: &RuscSparkline) -> Result<()> {
+    pub fn add_sparkline(&self, row: f64, col: f64, sparkline: &RuscSparkline) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2912,12 +3067,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn add_sparkline_group(
         &self,
-        first_row: u32,
-        first_col: u16,
-        last_row: u32,
-        last_col: u16,
+        first_row: f64,
+        first_col: f64,
+        last_row: f64,
+        last_col: f64,
         sparkline: &RuscSparkline,
     ) -> Result<()> {
+        let (first_row, first_col, last_row, last_col) =
+            range(first_row, first_col, last_row, last_col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2940,7 +3097,8 @@ impl RuscWorksheet {
 
     /// Insert a button at the specified cell position
     #[napi]
-    pub fn insert_button(&self, row: u32, col: u16, button: &RuscButton) -> Result<()> {
+    pub fn insert_button(&self, row: f64, col: f64, button: &RuscButton) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2964,12 +3122,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_button_with_offset(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         button: &RuscButton,
-        x_offset: u32,
-        y_offset: u32,
+        x_offset: f64,
+        y_offset: f64,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
+        let (x_offset, y_offset) = offsets(x_offset, y_offset)?;
         let mut wb = self.workbook.lock()?;
         let ws = wb.worksheet_from_index(self.index).map_err(|e| {
             Error::new(
@@ -2991,7 +3151,8 @@ impl RuscWorksheet {
 
     /// Insert a shape (textbox) at the specified cell position
     #[napi]
-    pub fn insert_shape(&self, row: u32, col: u16, shape: &RuscShape) -> Result<()> {
+    pub fn insert_shape(&self, row: f64, col: f64, shape: &RuscShape) -> Result<()> {
+        let (row, col) = cell(row, col)?;
         self.place_shape("insert shape", shape, (row, col, 0, 0))
     }
 
@@ -2999,12 +3160,14 @@ impl RuscWorksheet {
     #[napi]
     pub fn insert_shape_with_offset(
         &self,
-        row: u32,
-        col: u16,
+        row: f64,
+        col: f64,
         shape: &RuscShape,
-        x_offset: u32,
-        y_offset: u32,
+        x_offset: f64,
+        y_offset: f64,
     ) -> Result<()> {
+        let (row, col) = cell(row, col)?;
+        let (x_offset, y_offset) = offsets(x_offset, y_offset)?;
         self.place_shape(
             "insert shape with offset",
             shape,

@@ -67,7 +67,7 @@ describe('Worksheet.ignoreError and ignoreErrorRange', () => {
     const worksheet = new Workbook().addWorksheet();
 
     expect(() => worksheet.ignoreErrorRange(3, 0, 1, 0, 'formulaError')).toThrow(
-      'Failed to ignore error: First row or column in range is greater than last row or column.',
+      'The first row and column of a range must not be after the last ones',
     );
   });
 

@@ -13,7 +13,7 @@ const PNG_PATH = path.join(import.meta.dirname, 'test-image.png');
 const PNG = fs.readFileSync(PNG_PATH);
 const SHEET = 'xl/worksheets/sheet1.xml';
 const VML = 'xl/drawings/vmlDrawing1.vml';
-const LIMITS = "Row or column exceeds Excel's allowed limits";
+const LIMITS = /must be a whole number from 0 to (1048575|16383), got/;
 
 /** A BMP file of one color; different colors make different files. */
 function bmp(width, height, color = 0) {

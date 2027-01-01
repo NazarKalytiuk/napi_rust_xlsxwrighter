@@ -272,7 +272,7 @@ describe('Worksheet method chaining', () => {
 
     expect(() =>
       worksheet.writeNumber(0, 0, 1).writeNumber(1_048_576, 0, 2).writeNumber(2, 0, 3),
-    ).toThrow("Row or column exceeds Excel's allowed limits");
+    ).toThrow('The row must be a whole number from 0 to 1048575, got 1048576');
 
     const sheet = readXlsxPart(workbook.saveToBuffer(), 'xl/worksheets/sheet1.xml');
     const cells = [...sheet.matchAll(/<c r="([A-Z]+\d+)"/g)].map(([, cell]) => cell);

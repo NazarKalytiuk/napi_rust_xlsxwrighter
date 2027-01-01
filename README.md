@@ -607,6 +607,13 @@ chart.addSeries({ values: sales });
 
 Rows and columns outside Excel's limits throw.
 
+### Numbers
+
+A number that an argument can't have throws an `Error` with the `code` `InvalidArg`, and its message has the name of the argument, the limits and the number: `The column must be a whole number from 0 to 16383, got 16384`. This goes for rows, columns, sizes, scales, offsets and all other settings: nothing is rounded, cut off or ignored. There are two exceptions:
+
+- `NaN` and infinite numbers as cell values are written as strings, see `setNanValue()`.
+- -1 in `setMargins()` keeps the margin as it is.
+
 ## Examples
 
 See the `examples/` directory for complete examples:

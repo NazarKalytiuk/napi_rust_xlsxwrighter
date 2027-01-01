@@ -13,7 +13,7 @@ use crate::properties::RuscDocProperties;
 use crate::save::{SaveTask, save_to_file, save_to_vec};
 use crate::shared::SharedWorkbook;
 use crate::utility::check_sheet_name;
-use crate::utils::{invalid_arg, whole_number};
+use crate::utils::{MAX_OBJECT_HEIGHT, invalid_arg, whole_number};
 use crate::worksheet::{OrJsError, RuscWorksheet, SheetState};
 
 /// The kind of a sheet that is added to a workbook.
@@ -68,6 +68,36 @@ fn check_vba_signature(path: &str) -> Result<()> {
     Err(invalid_arg(format!(
         "The file '{path}' isn't a VBA signature: extract xl/vbaProjectSignature.bin from a signed .xlsm file"
     )))
+}
+
+/// Checks the default row height in pixels. With rows of no height,
+/// `rust_xlsxwriter` would look for the end of an object forever.
+pub(crate) fn default_row_height_pixels(height: f64) -> Result<u32> {
+    whole_number("The default row height", height, 1.0, MAX_OBJECT_HEIGHT)
+        .map(|height| height as u32)
+}
+
+/// Checks the default column width in pixels, which stands for a default font.
+/// Returns it with the largest column width for that font, as in
+/// `rust_xlsxwriter`.
+fn default_column_width(width: f64) -> Result<(u32, u32)> {
+    const WIDTHS: [(u32, u32); 7] = [
+        (56, 1533),
+        (64, 1790),
+        (72, 2043),
+        (80, 2300),
+        (96, 2810),
+        (104, 3065),
+        (120, 3323),
+    ];
+    WIDTHS
+        .into_iter()
+        .find(|(default, _)| f64::from(*default) == width)
+        .ok_or_else(|| {
+            invalid_arg(format!(
+                "The default column width must be 56, 64, 72, 80, 96, 104 or 120 pixels, got {width}"
+            ))
+        })
 }
 
 fn read_file(kind: &str, path: &str) -> Result<Vec<u8>> {
@@ -321,9 +351,11 @@ impl RuscWorkbook {
     pub fn set_default_format(
         &self,
         format: &RuscFormat,
-        row_height: u32,
-        column_width: u32,
+        row_height: f64,
+        column_width: f64,
     ) -> Result<()> {
+        let row_height = default_row_height_pixels(row_height)?;
+        let (column_width, max_column_width) = default_column_width(column_width)?;
         let mut wb = self.workbook.lock()?;
         let format = format.to_format();
         wb.set_default_format(&format, row_height, column_width)
@@ -333,23 +365,15 @@ impl RuscWorkbook {
                     format!("Failed to set default format: {}", e),
                 )
             })?;
+        self.workbook.set_max_column_width(max_column_width);
         Ok(())
     }
 
     /// Set the zip compression level of the xlsx container (1-9, default 6).
     /// Lower levels are faster, higher levels produce smaller files.
     #[napi]
-    pub fn set_zip_compression_level(&self, level: u8) -> Result<()> {
-        if !(1..=9).contains(&level) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Zip compression level must be between 1 and 9, got {}",
-                    level
-                ),
-            ));
-        }
-
+    pub fn set_zip_compression_level(&self, level: f64) -> Result<()> {
+        let level = whole_number("Zip compression level", level, 1.0, 9.0)? as u8;
         self.workbook.lock()?.set_zip_compression_level(level);
         Ok(())
     }
@@ -385,14 +409,8 @@ impl RuscWorkbook {
     /// Set the width of the worksheet tab bar as a percentage (0-100, default
     /// 60) of the space it shares with the horizontal scroll bar.
     #[napi]
-    pub fn set_tab_ratio(&self, ratio: u8) -> Result<()> {
-        if ratio > 100 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Tab ratio must be between 0 and 100, got {}", ratio),
-            ));
-        }
-
+    pub fn set_tab_ratio(&self, ratio: f64) -> Result<()> {
+        let ratio = whole_number("Tab ratio", ratio, 0.0, 100.0)? as u8;
         self.workbook.lock()?.set_tab_ratio(ratio);
         Ok(())
     }

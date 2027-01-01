@@ -961,15 +961,16 @@ describe('addConditionalFormat', () => {
   });
 
   test.each([
-    ['reversed', [5, 0, 1, 0], 'First row or column in range is greater'],
-    ['too large', [0, 0, 1_048_576, 0], "exceeds Excel's allowed limits"],
+    ['reversed', [5, 0, 1, 0], 'must not be after the last ones'],
+    [
+      'too large',
+      [0, 0, 1_048_576, 0],
+      'The last row must be a whole number from 0 to 1048575, got 1048576',
+    ],
   ])('rejects a %s range', (_kind, range, message) => {
     const worksheet = new Workbook().addWorksheet();
     expect(() => worksheet.addConditionalFormat(...range, new ConditionalFormatBlank())).toThrow(
-      expect.objectContaining({
-        code: 'GenericFailure',
-        message: expect.stringContaining(message),
-      }),
+      invalidArg(message),
     );
   });
 });
