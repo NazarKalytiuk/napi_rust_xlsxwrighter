@@ -2569,7 +2569,7 @@ impl RuscWorksheet {
 
         // Create a clone of the chart since rust_xlsxwriter takes by reference
         // Note: This is a workaround. In the future, we might need to handle chart lifecycle differently
-        ws.insert_chart(row, col, &chart.chart).map_err(|e| {
+        ws.insert_chart(row, col, chart.checked()?).map_err(|e| {
             Error::new(
                 Status::GenericFailure,
                 format!("Failed to insert chart: {}", e),
@@ -2597,7 +2597,7 @@ impl RuscWorksheet {
             )
         })?;
 
-        ws.insert_chart_with_offset(row, col, &chart.chart, x_offset, y_offset)
+        ws.insert_chart_with_offset(row, col, chart.checked()?, x_offset, y_offset)
             .map_err(|e| {
                 Error::new(
                     Status::GenericFailure,

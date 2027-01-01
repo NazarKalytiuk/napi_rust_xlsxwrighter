@@ -19,13 +19,13 @@ pub trait FromName: Sized {
     fn from_name(name: &str) -> Option<Self>;
 }
 
-/// Gives the variants of several enums the same names.
+/// Gives the variants of one or several enums names, the same for each enum.
 macro_rules! impl_from_name {
     ([$($enum:ty),+], $variants:tt) => {
         $(impl_from_name!(@one $enum, $variants);)+
     };
     (@one $enum:ty, { $($name:literal => $variant:ident,)+ }) => {
-        impl FromName for $enum {
+        impl $crate::drawing::FromName for $enum {
             fn from_name(name: &str) -> Option<Self> {
                 match name {
                     $($name => Some(Self::$variant),)+
@@ -35,6 +35,8 @@ macro_rules! impl_from_name {
         }
     };
 }
+
+pub(crate) use impl_from_name;
 
 impl_from_name!([ShapeLineDashType, ChartLineDashType], {
     "solid" => Solid,

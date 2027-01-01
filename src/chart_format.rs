@@ -42,6 +42,15 @@ pub(crate) fn to_chart_format(format: &RuscChartFormatLike) -> Result<ChartForma
     Ok(copy)
 }
 
+/// Whether the argument of a `setFormat()` method has a solid fill.
+pub(crate) fn has_solid_fill(format: &RuscChartFormatLike) -> bool {
+    match format {
+        Either5::A(format) => matches!(format.fill, Some(Fill::Solid(_))),
+        Either5::C(_) => true,
+        _ => false,
+    }
+}
+
 /// The fill of a [`RuscChartFormat`].
 enum Fill {
     None,
@@ -415,6 +424,7 @@ impl RuscChartGradientFill {
 #[napi]
 pub struct RuscChartFont {
     pub(crate) font: ChartFont,
+    pub(crate) has_color: bool,
 }
 
 impl Default for RuscChartFont {
@@ -430,6 +440,7 @@ impl RuscChartFont {
     pub fn new() -> Self {
         RuscChartFont {
             font: ChartFont::new(),
+            has_color: false,
         }
     }
 
@@ -487,6 +498,7 @@ impl RuscChartFont {
     #[napi]
     pub fn set_color(&mut self, color: String) -> Result<&Self> {
         self.font.set_color(parse_color(&color)?);
+        self.has_color = true;
         Ok(self)
     }
 

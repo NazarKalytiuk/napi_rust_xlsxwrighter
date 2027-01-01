@@ -3,6 +3,8 @@ import { expectTypeOf } from 'vitest';
 import {
   type CellValue,
   Chart,
+  ChartDataLabel,
+  type ChartDataLabelPosition,
   ChartFont,
   ChartFormat,
   type ChartFormatLike,
@@ -10,8 +12,11 @@ import {
   ChartGradientStop,
   ChartLayout,
   ChartLine,
+  ChartMarker,
   ChartPatternFill,
   type ChartPatternFillType,
+  ChartPoint,
+  ChartSeries,
   ChartSolidFill,
   type ChartTitle,
   type Color,
@@ -266,3 +271,26 @@ new ChartFormat()
 chart.chartArea().setFormat(format);
 // @ts-expect-error -- not a gradient type
 new ChartGradientFill().setType('conic');
+
+// A series is a value of its own, and its setters chain.
+const series = new ChartSeries()
+  .setName('Sales')
+  .setCategories('Sheet1!$A$2:$A$7')
+  .setValues('Sheet1!$B$2:$B$7')
+  .setFormat(new ChartLine().setColor('red'))
+  .setMarker(new ChartMarker().setType('circle').setSize(8).setFormat(new ChartSolidFill()))
+  .setPoints([new ChartPoint().setFormat(new ChartSolidFill())])
+  .setPointColors(['red', 'theme:4:0'])
+  .setDataLabel(new ChartDataLabel().showValue().setPosition('above').setSeparator('\n'))
+  .setCustomDataLabels([new ChartDataLabel().toCustom().setValue('Start')])
+  .setSecondaryAxis(true)
+  .deleteFromLegend(true);
+expectTypeOf(series).toEqualTypeOf<ChartSeries>();
+expectTypeOf(chart.pushSeries(series)).toEqualTypeOf<Chart>();
+expectTypeOf(new ChartDataLabel().setPosition).parameter(0).toEqualTypeOf<ChartDataLabelPosition>();
+// @ts-expect-error -- addSeries() takes options, and pushSeries() a ChartSeries
+chart.addSeries(series);
+// @ts-expect-error -- not a marker type
+new ChartMarker().setType('dot');
+// @ts-expect-error -- not a separator
+new ChartDataLabel().setSeparator('-');

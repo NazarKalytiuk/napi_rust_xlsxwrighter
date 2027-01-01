@@ -12,22 +12,42 @@
 //!   calls `setTitleFont()`. There is no native object per element, and so
 //!   nothing to share, lock or finalize.
 //! - Everything else is a value class with a constructor: the formats, fonts
-//!   and layouts in `chart_format.rs`. They are copied when they are passed on.
+//!   and layouts in `chart_format.rs`, and the series with their markers, points
+//!   and data labels in `chart_series.rs`. They are copied when they are passed
+//!   on.
+//!
+//! What a setting needs is checked as soon as it is known: a value in its
+//! setter, a series when a chart of some type takes it, and how the series of a
+//! chart go together when the chart is inserted.
 //!
 //! A chart needs no lock either: inserting it copies it into the worksheet, so
 //! only the JavaScript thread uses a `RuscChart`, also during a background save.
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use rust_xlsxwriter::{Chart, ChartTitle};
+use rust_xlsxwriter::{Chart, ChartType};
 
 use crate::chart_format::{RuscChartFont, RuscChartFormatLike, RuscChartLayout, to_chart_format};
-use crate::utils::{invalid_arg, parse_chart_type};
+use crate::chart_range::ElementName;
+use crate::chart_series::{RuscChartSeries, SeriesPlacement, check_series_placement};
+use crate::utils::parse_chart_type;
 
 /// Chart wrapper for Excel charts
 #[napi]
 pub struct RuscChart {
-    pub(crate) chart: Chart,
+    chart: Chart,
+    chart_type: ChartType,
+    title_name: ElementName,
+    /// The placement of each series.
+    series: Vec<SeriesPlacement>,
+}
+
+impl RuscChart {
+    /// The chart, for inserting it into a worksheet.
+    pub(crate) fn checked(&self) -> Result<&Chart> {
+        check_series_placement(self.chart_type, &self.series)?;
+        Ok(&self.chart)
+    }
 }
 
 #[napi]
@@ -35,9 +55,12 @@ impl RuscChart {
     /// Create a new chart with the specified type
     #[napi(constructor)]
     pub fn new(chart_type: String) -> Result<Self> {
-        let chart_type_enum = parse_chart_type(&chart_type)?;
+        let chart_type = parse_chart_type(&chart_type)?;
         Ok(RuscChart {
-            chart: Chart::new(chart_type_enum),
+            chart: Chart::new(chart_type),
+            chart_type,
+            title_name: ElementName::default(),
+            series: Vec::new(),
         })
     }
 
@@ -61,12 +84,23 @@ impl RuscChart {
             series.set_name(&*n);
         }
 
+        self.series.push(SeriesPlacement::default());
+        Ok(())
+    }
+
+    /// Add a copy of a series. Fails if it has settings that charts of this type
+    /// don't have and that would make the file invalid.
+    #[napi]
+    pub fn push_series(&mut self, series: &RuscChartSeries) -> Result<()> {
+        self.chart.push_series(series.checked(self.chart_type)?);
+        self.series.push(series.placement);
         Ok(())
     }
 
     /// Set the chart title
     #[napi]
     pub fn set_title(&mut self, title: String) -> Result<()> {
+        self.title_name.note(&title);
         self.chart.title().set_name(&title);
         Ok(())
     }
@@ -113,7 +147,9 @@ impl RuscChart {
     /// `=Sheet1!$A$1`. An empty string removes it.
     #[napi]
     pub fn set_title_name(&mut self, name: String) -> Result<()> {
-        set_title_name(self.chart.title(), &name)
+        let name = self.title_name.replace("a chart title", &name)?;
+        self.chart.title().set_name(&name);
+        Ok(())
     }
 
     /// Hide the title, also the one that Excel adds to a chart with one series
@@ -177,20 +213,4 @@ impl RuscChart {
     pub fn set_plot_area_layout(&mut self, layout: &RuscChartLayout) {
         self.chart.plot_area().set_layout(&layout.layout);
     }
-}
-
-/// Sets the name of a title. Fails if a cell reference would replace a text:
-/// `rust_xlsxwriter` 0.107.0 keeps the text then, and writes that.
-fn set_title_name(title: &mut ChartTitle, name: &str) -> Result<()> {
-    let mut replaced = title.clone();
-    replaced.set_name("").set_name(name);
-    let mut updated = title.clone();
-    updated.set_name(name);
-    if updated != replaced {
-        return Err(invalid_arg(format!(
-            "The cell reference {name} can't replace the text of a chart title: clear the text with an empty string first"
-        )));
-    }
-    *title = updated;
-    Ok(())
 }

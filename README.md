@@ -36,7 +36,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Date-based rules (10 types)
   - Formula-based rules, blanks and errors
   - Several ranges in one rule, Stop If True
-- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), formatted titles and areas, gradients
+- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), series with markers, points and data labels, formatted titles and areas, gradients
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
@@ -403,13 +403,42 @@ chart
 worksheet.insertChart(1, 3, chart);
 ```
 
+`addSeries()` is the short form for values, categories and a name. `pushSeries()` takes a `ChartSeries`, which has all settings and checks its ranges:
+
+```javascript
+const line = new Chart('line').pushSeries(
+  new ChartSeries()
+    .setName('=Sales!$B$1')
+    .setCategories('Sales!$A$2:$A$5')
+    .setValues('Sales!$B$2:$B$5')
+    .setFormat(new ChartLine().setColor('navy').setWidth(2))
+    .setMarker(new ChartMarker().setType('circle').setSize(8))
+    .setDataLabel(new ChartDataLabel().showValue().setPosition('above'))
+    .setCustomDataLabels([new ChartDataLabel().setValue('Start')]),
+);
+const pie = new Chart('pie').pushSeries(
+  new ChartSeries()
+    .setValues('Sales!$B$2:$B$5')
+    .setPointColors(['#1F77B4', '#FF7F0E', '#2CA02C', '#D62728'])
+    .setDataLabel(new ChartDataLabel().showPercentage()),
+);
+```
+
+- **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels only work with `addSeries()`, and need data in each row: saving ends the process otherwise.
+- **Chart types**: `pushSeries()` throws if Excel couldn't open a chart of that type with the series: markers are for line, scatter, radar and stock charts, `setInvertIfNegative()` for bar and column charts, and label positions depend on the type. Settings without an effect, such as `setSmooth()` in a column chart, are ignored.
+- **Points and custom labels** are lists that start at the first point, and can't be longer than the values. A new `ChartPoint` or `ChartDataLabel` leaves its point as it is.
+- **Whole chart**: `setGap()` and `setOverlap()` count for all series on the same axis. At least one series must be on the primary axis.
 - **Elements**: `title()` with `setName()`, `setFont()`, `setFormat()`, `setLayout()`, `setOverlay()` and `setHidden()`; `chartArea()` with `setFormat()`; `plotArea()` with `setFormat()` and `setLayout()`. `setTitle()` sets the name of the same title.
 - **Formats**: `setFormat()` takes a `ChartFormat` with a fill and a border, or a single line or fill: `chart.chartArea().setFormat(new ChartSolidFill().setColor('#F2F2F2'))`. The last fill and the last line of a `ChartFormat` are used.
-- Charts and their elements keep a copy of formats, fonts and layouts, and worksheets keep a copy of charts. So they can be changed and used again.
-- The title can be a cell, as in `setName('=Sales!$B$1')`. To replace a text by a cell, clear the text with `setName('')` first.
+- Charts and their elements keep a copy of series, formats, fonts and layouts, and worksheets keep a copy of charts. So they can be changed and used again.
+- The title, the name of a series and the value of a custom data label can be a cell, as in `setName('=Sales!$B$1')`. To replace a text by a cell, clear the text with `setName('')` or `setValue('')` first.
 
 ### Supporting Classes
 - **Chart**: 25 chart types with series, titles, legends, 48 styles (see [Chart](#chart))
+- **ChartSeries**: `setValues()`, `setCategories()`, `setName()`, `setFormat()`, `setMarker()`, `setDataLabel()`, `setCustomDataLabels()`, `setPoints()`, `setPointColors()`, `setSecondaryAxis()`, `setGap()`, `setOverlap()`, `setSmooth()`, `setInvertIfNegative()`, `setInvertIfNegativeColor()`, `deleteFromLegend()`
+- **ChartMarker**: 9 types, size and format, or `setAutomatic()` or `setNone()`
+- **ChartPoint**: the format of one point, such as a slice of a pie
+- **ChartDataLabel**: value, category, percentage, series name, legend key and leader lines; 10 positions, separator, number format, font and format. Custom labels also have `setValue()` and `setHidden()`
 - **ChartFormat**: `setSolidFill()`, `setPatternFill()`, `setGradientFill()`, `setNoFill()`, `setLine()` or `setBorder()`, `setNoLine()` or `setNoBorder()`
 - **ChartSolidFill** / **ChartPatternFill** / **ChartLine**: the same colors, transparency, patterns and dash types as for shapes. A transparent line needs a color
 - **ChartGradientFill** / **ChartGradientStop**: 2 to 10 colors in a `linear` (with an angle), `radial`, `rectangular` or `path` gradient

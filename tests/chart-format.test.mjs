@@ -131,12 +131,23 @@ describe('Chart title', () => {
     expect(titleXml(chart)).toBeUndefined();
   });
 
+  test('rejects an invalid cell reference', () => {
+    expect(() => newChart().title().setName('=Data')).toThrow(
+      invalidArg(
+        'Invalid cell reference for the text of a chart title: =Data. It needs a worksheet name, as in Sheet1!$A$1:$A$5',
+      ),
+    );
+  });
+
   test('shares its settings with setTitle()', () => {
     const chart = newChart();
     chart.title().setFont(new ChartFont().setBold());
     chart.setTitle('Sales');
 
     expect(titleXml(chart)).toContain('<a:rPr lang="en-US" b="1"/><a:t>Sales</a:t>');
+    expect(() => chart.title().setName('=Data!$B$1')).toThrow(
+      invalidArg(expect.stringContaining("can't replace the text of a chart title")),
+    );
   });
 
   test('hides the title for good', () => {

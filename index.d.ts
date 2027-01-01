@@ -32,6 +32,11 @@ export declare class RuscChart {
   constructor(chartType: string)
   /** Add a data series to the chart */
   addSeries(categories: string | undefined | null, values: string, name?: string | undefined | null): void
+  /**
+   * Add a copy of a series. Fails if it has settings that charts of this type
+   * don't have and that would make the file invalid.
+   */
+  pushSeries(series: RuscChartSeries): void
   /** Set the chart title */
   setTitle(title: string): void
   /** Set the X-axis label */
@@ -66,6 +71,59 @@ export declare class RuscChart {
   setPlotAreaFormat(format: RuscChartFormatLike): void
   /** Set the position and size of the plot area. The chart keeps a copy. */
   setPlotAreaLayout(layout: RuscChartLayout): void
+}
+
+/** The data labels of a series, or the custom label of one of its points. */
+export declare class RuscChartDataLabel {
+  /**
+   * Create a data label. In a series it shows the value unless it is told to
+   * show something else.
+   */
+  constructor()
+  /** Show the value of the point */
+  showValue(): this
+  /** Show the category of the point */
+  showCategoryName(): this
+  /** Show the Y value of the point, the same as `showValue()` */
+  showYValue(): this
+  /** Show the X value of the point, the same as `showCategoryName()` */
+  showXValue(): this
+  /** Show the name of the series */
+  showSeriesName(): this
+  /** Show the legend key of the series */
+  showLegendKey(): this
+  /** Show the percentage of the whole, in a pie or doughnut chart */
+  showPercentage(): this
+  /** Show lines from the points to labels that aren't next to them */
+  showLeaderLines(): this
+  /**
+   * Set the position of the label. Which ones there are depends on the type
+   * of the chart.
+   */
+  setPosition(position: string): this
+  /** Set the fill and border of the label. The label keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /** Set the font of the label. The label keeps a copy. */
+  setFont(font: RuscChartFont): this
+  /**
+   * Set the number format of the label, e.g. "0.00". An empty string goes
+   * back to the one of the cells.
+   */
+  setNumFormat(numFormat: string): this
+  /**
+   * Set what separates the parts of the label: a comma, semicolon, period,
+   * newline or space
+   */
+  setSeparator(separator: string): this
+  /**
+   * Set the text of a custom label, or the cell to take it from. An empty
+   * string goes back to the value of the point.
+   */
+  setValue(value: string): this
+  /** Hide a custom label */
+  setHidden(): this
+  /** Copy the label */
+  toCustom(): RuscChartDataLabel
 }
 
 /** The font of a chart element. */
@@ -199,6 +257,27 @@ export declare class RuscChartLine {
   setHidden(hidden: boolean): this
 }
 
+/**
+ * The markers of a series.
+ *
+ * A `ChartMarker` keeps its type when it is turned off or made automatic, so
+ * the last setting is kept here instead.
+ */
+export declare class RuscChartMarker {
+  /** Create a marker, which needs a type, or to be automatic or none */
+  constructor()
+  /** Let Excel choose the type, size and format of the markers */
+  setAutomatic(): this
+  /** Show no markers */
+  setNone(): this
+  /** Set the type of the markers */
+  setType(markerType: string): this
+  /** Set the size of the markers, from 2 to 72 */
+  setSize(size: number): this
+  /** Set the fill and border of the markers. The marker keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+}
+
 /** A pattern fill of a chart element. */
 export declare class RuscChartPatternFill {
   /** Create a pattern fill: `dotted5Percent` in Excel's default colors */
@@ -215,6 +294,73 @@ export declare class RuscChartPatternFill {
    * `theme:<color>:<shade>`
    */
   setBackgroundColor(color: string): this
+}
+
+/** The format of one point of a series. */
+export declare class RuscChartPoint {
+  /** Create a point with the format of its series */
+  constructor()
+  /** Set the fill and border of the point. The point keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+}
+
+/** A series of a chart. */
+export declare class RuscChartSeries {
+  /** Create a series, which needs values */
+  constructor()
+  /** Set the range of the values, e.g. `Sheet1!$B$2:$B$7` */
+  setValues(range: string): this
+  /** Set the range of the categories, or the X values of a scatter chart */
+  setCategories(range: string): this
+  /**
+   * Set the name to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setName(name: string): this
+  /** Set the fill and line of the series. The series keeps a copy. */
+  setFormat(format: RuscChartFormatLike): this
+  /**
+   * Set the markers of a line, scatter, radar or stock series. The series
+   * keeps a copy.
+   */
+  setMarker(marker: RuscChartMarker): this
+  /** Add data labels to all points. The series keeps a copy. */
+  setDataLabel(dataLabel: RuscChartDataLabel): this
+  /**
+   * Set the data labels of the first points one by one. An empty label stands
+   * for the one of the series. The series keeps copies.
+   */
+  setCustomDataLabels(dataLabels: Array<RuscChartDataLabel>): this
+  /** Set the formats of the first points one by one. The series keeps copies. */
+  setPoints(points: Array<RuscChartPoint>): this
+  /**
+   * Set the fill colors of the first points: color names, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setPointColors(colors: Array<string>): this
+  /** Plot the series on the secondary axis, or on the primary one */
+  setSecondaryAxis(enable: boolean): this
+  /**
+   * Set the overlap of the bars or columns of a chart in percent, from -100
+   * to 100
+   */
+  setOverlap(overlap: number): this
+  /**
+   * Set the gap between the groups of bars or columns of a chart, in percent
+   * of their width, from 0 to 500
+   */
+  setGap(gap: number): this
+  /** Smooth the line of a line or scatter series, or not */
+  setSmooth(enable: boolean): this
+  /** Show negative values of a bar or column series in inverted colors */
+  setInvertIfNegative(): this
+  /**
+   * Show negative values of a bar or column series in a color: a color name,
+   * `#RRGGBB` or `theme:<color>:<shade>`. The series needs a solid fill.
+   */
+  setInvertIfNegativeColor(color: string): this
+  /** Leave the series out of the legend, or show it again */
+  deleteFromLegend(enable: boolean): this
 }
 
 /** A solid fill of a chart element. */

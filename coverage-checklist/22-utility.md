@@ -63,4 +63,4 @@
 
 ## `worksheet_range_absolute`
 
-- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range_absolute#function` — → `worksheetRangeAbsolute::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:48`, `tests/utility.test.mjs:53`, `tests/utility.test.mjs:59` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range_absolute#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range_absolute#function` — → `worksheetRangeAbsolute::function` — evidence: `runtime` — tests: `tests/chart-series.test.mjs:226`, `tests/utility.test.mjs:48`, `tests/utility.test.mjs:53` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range_absolute#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range_absolute#function -->

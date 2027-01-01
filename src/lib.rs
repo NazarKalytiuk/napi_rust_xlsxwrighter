@@ -2,6 +2,8 @@
 mod button;
 mod chart;
 mod chart_format;
+mod chart_range;
+mod chart_series;
 mod conditional_format;
 mod datetime;
 mod drawing;
@@ -34,6 +36,7 @@ pub use chart_format::{
     RuscChartFont, RuscChartFormat, RuscChartGradientFill, RuscChartGradientStop, RuscChartLayout,
     RuscChartLine, RuscChartPatternFill, RuscChartSolidFill,
 };
+pub use chart_series::{RuscChartDataLabel, RuscChartMarker, RuscChartPoint, RuscChartSeries};
 pub use conditional_format::{
     RuscConditionalFormat2ColorScale, RuscConditionalFormat3ColorScale,
     RuscConditionalFormatAverage, RuscConditionalFormatBlank, RuscConditionalFormatCell,

@@ -13,12 +13,17 @@ import { __napiBindingTarget } from '../../browser.js';
 import {
   Button,
   Chart,
+  ChartDataLabel,
   ChartFont,
   ChartFormat,
   ChartGradientFill,
   ChartGradientStop,
   ChartLayout,
   ChartLine,
+  ChartMarker,
+  ChartPoint,
+  ChartSeries,
+  ChartSolidFill,
   ConditionalFormatCell,
   ConditionalFormatCustomIcon,
   ConditionalFormatIconSet,
@@ -181,6 +186,18 @@ describe('Browser entry', () => {
           .setBorder(new ChartLine().setColor('gray').setDashType('dash')),
       );
     data.insertChart(12, 0, chart);
+    data.insertChart(
+      12,
+      12,
+      new Chart('line').pushSeries(
+        new ChartSeries()
+          .setValues('Data!$B$2:$B$7')
+          .setMarker(new ChartMarker().setType('diamond').setSize(9))
+          .setPoints([new ChartPoint().setFormat(new ChartSolidFill().setColor('red'))])
+          .setDataLabel(new ChartDataLabel().showValue().setPosition('above'))
+          .setCustomDataLabels([new ChartDataLabel().setValue('Start')]),
+      ),
+    );
     data.insertImage(12, 8, Image.fromBuffer(await imageBytes()));
     data.insertButton(30, 0, new Button().setCaption('Run'));
     data.insertShape(
@@ -267,6 +284,15 @@ describe('Browser entry', () => {
       '<a:prstDash val="dash"/>',
     ]) {
       expect(chartXml).toContain(element);
+    }
+    const lineChartXml = await commands.readXlsxPart(base64, 'xl/charts/chart2.xml');
+    for (const element of [
+      '<c:marker><c:symbol val="diamond"/><c:size val="9"/></c:marker>',
+      '<c:dPt><c:idx val="0"/>',
+      '<a:t>Start</a:t>',
+      '<c:dLblPos val="t"/><c:showVal val="1"/></c:dLbls>',
+    ]) {
+      expect(lineChartXml).toContain(element);
     }
     const drawing = await commands.readXlsxPart(base64, 'xl/drawings/drawing1.xml');
     for (const element of [

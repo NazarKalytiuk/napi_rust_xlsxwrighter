@@ -9,13 +9,17 @@ import {
   __napiBindingTarget,
   RuscButton,
   RuscChart,
+  RuscChartDataLabel,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,
   RuscChartGradientStop,
   RuscChartLayout,
   RuscChartLine,
+  RuscChartMarker,
   RuscChartPatternFill,
+  RuscChartPoint,
+  RuscChartSeries,
   RuscChartSolidFill,
   type RuscConditionalFormat,
   RuscConditionalFormat2ColorScale,
@@ -5127,7 +5131,9 @@ export class Chart {
   }
 
   /**
-   * Add a data series to the chart
+   * Add a data series with values, categories and a name: a short form of
+   * {@link pushSeries}, which has all settings and checks the ranges. An invalid range here
+   * only fails when the chart is inserted or the workbook is saved.
    * @param options - Series configuration options
    * @example
    * chart.addSeries({
@@ -5139,6 +5145,25 @@ export class Chart {
   addSeries(options: ChartSeriesOptions): void {
     const { categories, values, name } = options;
     return this._native.addSeries(categories || null, values, name || null);
+  }
+
+  /**
+   * Add a data series with markers, points, data labels and other settings. The chart keeps a
+   * copy of `series`.
+   * @param series - Chart series with values
+   * @throws If the series has no values, or settings that a chart of this type can't have and
+   *   with which Excel couldn't open the file: see {@link ChartSeries}
+   * @example
+   * chart.pushSeries(
+   *   new ChartSeries()
+   *     .setValues('Sheet1!$B$2:$B$7')
+   *     .setFormat(new ChartSolidFill().setColor('#4C9900'))
+   *     .setDataLabel(new ChartDataLabel().showValue())
+   * );
+   */
+  pushSeries(series: ChartSeries): this {
+    this._native.pushSeries(series._native);
+    return this;
   }
 
   /**
@@ -5247,8 +5272,8 @@ export class ChartTitle {
    * Set the text of the title, or the cell to take it from
    * @param name - Title text or a cell reference such as `'=Sheet1!$A$1'`; an empty
    *   string removes the title
-   * @throws If a cell reference would replace a text. Clear the text first, with
-   *   `setName('')`.
+   * @throws If the reference is invalid, or if it would replace a text. Clear the text first,
+   *   with `setName('')`.
    */
   setName(name: string): this {
     this._native.setTitleName(name);
@@ -5363,6 +5388,511 @@ export class ChartPlotArea {
   setLayout(layout: ChartLayout): this {
     this._native.setPlotAreaLayout(layout._native);
     return this;
+  }
+}
+
+/** Symbol of a {@link ChartMarker}. */
+export type ChartMarkerType =
+  | 'square'
+  | 'diamond'
+  | 'triangle'
+  | 'x'
+  | 'star'
+  | 'shortDash'
+  | 'longDash'
+  | 'circle'
+  | 'plusSign';
+
+/**
+ * Position of a {@link ChartDataLabel}, next to or in its point. Which ones there are
+ * depends on the type of the chart:
+ *
+ * - Line, stock and scatter: `center`, `left`, `right`, `above` and `below`
+ * - Bar and column: `center`, `insideBase`, `insideEnd` and `outsideEnd`; stacked ones have
+ *   no `outsideEnd`
+ * - Pie: `center`, `insideEnd`, `outsideEnd` and `bestFit`
+ * - Area, doughnut and radar: none
+ *
+ * `default` leaves the position to Excel, for every type.
+ */
+export type ChartDataLabelPosition =
+  | 'default'
+  | 'center'
+  | 'right'
+  | 'left'
+  | 'above'
+  | 'below'
+  | 'insideBase'
+  | 'insideEnd'
+  | 'outsideEnd'
+  | 'bestFit';
+
+/** What separates the parts of a {@link ChartDataLabel}. */
+export type ChartDataLabelSeparator = ',' | ';' | '.' | '\n' | ' ';
+
+/**
+ * Series of a chart with all of its settings, for {@link Chart.pushSeries}. It needs
+ * {@link setValues}. A chart keeps a copy, so a series can be changed and added again.
+ *
+ * Ranges are strings such as `'Sheet1!$A$1:$A$5'`: one row or column, with or without `$`
+ * and a leading `=`. A worksheet name with spaces or punctuation is quoted, and a quote in
+ * it doubled: `"'Sales 2026'!$A$1:$A$5"`. `worksheetRangeAbsolute()` makes such a string
+ * from numbers. Several areas, `'=(Sheet1!$A$1:$A$2,Sheet1!$A$4:$A$5)'`, and table columns,
+ * `'=Table1[Sales]'`, work too, but programs other than Excel may show no data for them.
+ *
+ * @example
+ * const series = new ChartSeries()
+ *   .setName('=Sheet1!$B$1')
+ *   .setCategories('Sheet1!$A$2:$A$7')
+ *   .setValues('Sheet1!$B$2:$B$7')
+ *   .setFormat(new ChartLine().setColor('navy').setWidth(2))
+ *   .setMarker(new ChartMarker().setType('circle').setSize(8))
+ *   .setDataLabel(new ChartDataLabel().showValue().setPosition('above'));
+ * new Chart('line').pushSeries(series);
+ */
+export class ChartSeries {
+  /** Internal native binding */
+  _native: RuscChartSeries;
+
+  constructor() {
+    this._native = new RuscChartSeries();
+  }
+
+  /**
+   * Set the values to plot: the Y values of a scatter chart
+   * @param range - Range of one row or column
+   * @throws If the range is invalid
+   * @example
+   * series.setValues('Sheet1!$B$2:$B$7');
+   * series.setValues(worksheetRangeAbsolute('Sales 2026', 1, 1, 6, 1));
+   */
+  setValues(range: string): this {
+    this._native.setValues(range);
+    return this;
+  }
+
+  /**
+   * Set the categories, which label the values: the X values of a scatter chart, which needs
+   * them
+   * @param range - Range of one row or column
+   * @throws If the range is invalid
+   */
+  setCategories(range: string): this {
+    this._native.setCategories(range);
+    return this;
+  }
+
+  /**
+   * Set the name, which the legend shows. Excel names a series without one `Series1`.
+   * @param name - Text, or a reference to the cell with the text such as `'=Sheet1!$B$1'`;
+   *   an empty string removes the name. A text with the form of a reference, like
+   *   `'Sheet1!B1'`, is one.
+   * @throws If the reference is invalid, or if it would replace a text. Clear the text first,
+   *   with `setName('')`.
+   */
+  setName(name: string): this {
+    this._native.setName(name);
+    return this;
+  }
+
+  /**
+   * Set the fill and line of the series. The series keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the markers of the points. Only line, scatter, radar and stock charts have markers;
+   * other types don't take a series with them. The series keeps a copy of `marker`.
+   * @param marker - Marker with a type, or an automatic one or none
+   */
+  setMarker(marker: ChartMarker): this {
+    this._native.setMarker(marker._native);
+    return this;
+  }
+
+  /**
+   * Add data labels to all points. The series keeps a copy of `dataLabel`.
+   * @param dataLabel - Data label. A new `ChartDataLabel` shows the value.
+   * @throws If the label has a value of its own or is hidden, which is only for
+   *   {@link setCustomDataLabels}, or if it would show nothing besides the series name or
+   *   legend key
+   */
+  setDataLabel(dataLabel: ChartDataLabel): this {
+    this._native.setDataLabel(dataLabel._native);
+    return this;
+  }
+
+  /**
+   * Set the data labels of single points. The series keeps copies.
+   *
+   * The points without a custom label, and those with a new and unchanged `ChartDataLabel`,
+   * have the one of {@link setDataLabel}, or else a label with the value.
+   * @param dataLabels - Labels of the first points, in order, and no more than there are
+   *   values. Each needs something to show, or `setHidden()`. A custom label takes nothing
+   *   from the one of the series.
+   * @example
+   * series.setCustomDataLabels([
+   *   new ChartDataLabel().setValue('Start'),
+   *   new ChartDataLabel(),
+   *   new ChartDataLabel().setHidden(),
+   *   new ChartDataLabel().setValue('=Sheet1!$C$5'),
+   * ]);
+   */
+  setCustomDataLabels(dataLabels: ChartDataLabel[]): this {
+    this._native.setCustomDataLabels(dataLabels.map((dataLabel) => dataLabel._native));
+    return this;
+  }
+
+  /**
+   * Set the formats of single points, such as the slices of a pie. The series keeps copies,
+   * in place of earlier points and point colors.
+   * @param points - Formats of the first points, in order, and no more than there are values.
+   *   A new `ChartPoint` leaves the format of a point unchanged.
+   * @example
+   * series.setPoints([
+   *   new ChartPoint().setFormat(new ChartSolidFill().setColor('green')),
+   *   new ChartPoint(),
+   *   new ChartPoint().setFormat(new ChartLine().setColor('red')),
+   * ]);
+   */
+  setPoints(points: ChartPoint[]): this {
+    this._native.setPoints(points.map((point) => point._native));
+    return this;
+  }
+
+  /**
+   * Set the fill colors of single points: a short form of {@link setPoints}
+   * @param colors - Colors of the first points, in order, and no more than there are values
+   * @example
+   * series.setPointColors(['#FF9900', 'green', 'theme:4:0']);
+   */
+  setPointColors(colors: Color[]): this {
+    this._native.setPointColors(colors);
+    return this;
+  }
+
+  /**
+   * Plot the series on the secondary axis, on the other side of the chart. A chart needs at
+   * least one series on the primary axis.
+   * @param enable - True for the secondary axis; off by default
+   */
+  setSecondaryAxis(enable: boolean): this {
+    this._native.setSecondaryAxis(enable);
+    return this;
+  }
+
+  /**
+   * Set how far the bars or columns of a category overlap. It counts for all series of the
+   * chart, so set it for one of them. A series on the secondary axis can have another one.
+   * Other chart types ignore it.
+   * @param overlap - Integer percentage from -100 (apart) to 100 (on top of each other)
+   */
+  setOverlap(overlap: number): this {
+    this._native.setOverlap(overlap);
+    return this;
+  }
+
+  /**
+   * Set the gap between the categories of a bar or column chart. It counts for all series of
+   * the chart, so set it for one of them. A series on the secondary axis can have another
+   * one. Other chart types ignore it.
+   * @param gap - Integer percentage of the width of a bar, from 0 to 500; 150 by default
+   */
+  setGap(gap: number): this {
+    this._native.setGap(gap);
+    return this;
+  }
+
+  /**
+   * Smooth the line between the points. Only for line and scatter charts; other types ignore
+   * it.
+   * @param enable - True for a smooth line; the default depends on the chart type
+   */
+  setSmooth(enable: boolean): this {
+    this._native.setSmooth(enable);
+    return this;
+  }
+
+  /**
+   * Show negative values with a white fill. Only bar and column charts take a series with this
+   * setting.
+   */
+  setInvertIfNegative(): this {
+    this._native.setInvertIfNegative();
+    return this;
+  }
+
+  /**
+   * Show negative values with another fill color. Only bar and column charts take a series
+   * with this setting, and the series needs a solid fill.
+   * @param color - Color name, hex code or theme color
+   * @example
+   * series
+   *   .setFormat(new ChartSolidFill().setColor('green'))
+   *   .setInvertIfNegativeColor('red');
+   */
+  setInvertIfNegativeColor(color: Color): this {
+    this._native.setInvertIfNegativeColor(color);
+    return this;
+  }
+
+  /**
+   * Leave the series out of the legend. Pie and doughnut charts don't take such a series:
+   * their legends have the points. In a chart with a secondary axis, add the series on that
+   * axis last.
+   * @param enable - True to leave it out; off by default
+   */
+  deleteFromLegend(enable: boolean): this {
+    this._native.deleteFromLegend(enable);
+    return this;
+  }
+}
+
+/**
+ * Markers of the points of a line, scatter, radar or stock series. A marker needs
+ * {@link setType}, {@link setAutomatic} or {@link setNone}, and the last one counts.
+ *
+ * @example
+ * const marker = new ChartMarker()
+ *   .setType('diamond')
+ *   .setSize(10)
+ *   .setFormat(new ChartSolidFill().setColor('red'));
+ * series.setMarker(marker);
+ */
+export class ChartMarker {
+  /** Internal native binding */
+  _native: RuscChartMarker;
+
+  constructor() {
+    this._native = new RuscChartMarker();
+  }
+
+  /** Let Excel choose the symbol, size and format */
+  setAutomatic(): this {
+    this._native.setAutomatic();
+    return this;
+  }
+
+  /** Show no markers */
+  setNone(): this {
+    this._native.setNone();
+    return this;
+  }
+
+  /**
+   * Set the symbol
+   * @param markerType - Marker type
+   */
+  setType(markerType: ChartMarkerType): this {
+    this._native.setType(markerType);
+    return this;
+  }
+
+  /**
+   * Set the size
+   * @param size - Integer from 2 to 72
+   */
+  setSize(size: number): this {
+    this._native.setSize(size);
+    return this;
+  }
+
+  /**
+   * Set the fill and border. The marker keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+}
+
+/**
+ * Format of one point of a series: a slice, bar, marker or line segment. A new point keeps
+ * the format of the series.
+ *
+ * @example
+ * series.setPoints([new ChartPoint().setFormat(new ChartSolidFill().setColor('#FF9900'))]);
+ */
+export class ChartPoint {
+  /** Internal native binding */
+  _native: RuscChartPoint;
+
+  constructor() {
+    this._native = new RuscChartPoint();
+  }
+
+  /**
+   * Set the fill and border. The point keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+}
+
+/**
+ * Data labels of a series, for {@link ChartSeries.setDataLabel}, or the label of one point,
+ * for {@link ChartSeries.setCustomDataLabels}.
+ *
+ * @example
+ * // Percentages on the slices of a pie
+ * new ChartDataLabel()
+ *   .showPercentage()
+ *   .setNumFormat('0.0%')
+ *   .setPosition('insideEnd')
+ *   .setFont(new ChartFont().setBold().setColor('white'));
+ *
+ * @example
+ * // A text on one point
+ * new ChartDataLabel().setValue('Record').setPosition('above');
+ */
+export class ChartDataLabel {
+  /** Internal native binding */
+  _native: RuscChartDataLabel;
+
+  constructor() {
+    this._native = new RuscChartDataLabel();
+  }
+
+  /** Show the value of the point */
+  showValue(): this {
+    this._native.showValue();
+    return this;
+  }
+
+  /** Show the category of the point */
+  showCategoryName(): this {
+    this._native.showCategoryName();
+    return this;
+  }
+
+  /** Show the Y value of a scatter chart: the same as {@link showValue} */
+  showYValue(): this {
+    this._native.showYValue();
+    return this;
+  }
+
+  /** Show the X value of a scatter chart: the same as {@link showCategoryName} */
+  showXValue(): this {
+    this._native.showXValue();
+    return this;
+  }
+
+  /** Show the name of the series. The label of a whole series needs something else as well. */
+  showSeriesName(): this {
+    this._native.showSeriesName();
+    return this;
+  }
+
+  /**
+   * Show the legend key, the color of the series. The label of a whole series needs something
+   * else as well.
+   */
+  showLegendKey(): this {
+    this._native.showLegendKey();
+    return this;
+  }
+
+  /** Show the percentage of the whole. Only pie and doughnut charts have percentages. */
+  showPercentage(): this {
+    this._native.showPercentage();
+    return this;
+  }
+
+  /**
+   * Show lines between the points and the labels that were moved away from them. Not for a
+   * custom label.
+   */
+  showLeaderLines(): this {
+    this._native.showLeaderLines();
+    return this;
+  }
+
+  /**
+   * Set where the label is. A chart doesn't take a series with a position that its type
+   * doesn't have.
+   * @param position - Position, `'default'` by default
+   */
+  setPosition(position: ChartDataLabelPosition): this {
+    this._native.setPosition(position);
+    return this;
+  }
+
+  /**
+   * Set the fill and border of the label. The label keeps a copy of `format`.
+   * @param format - Chart format, or one line or fill
+   */
+  setFormat(format: ChartFormatLike): this {
+    this._native.setFormat(format._native);
+    return this;
+  }
+
+  /**
+   * Set the font. The label keeps a copy of `font`.
+   * @param font - Chart font. In a custom label with a value or number format but without a
+   *   format, it needs a color.
+   */
+  setFont(font: ChartFont): this {
+    this._native.setFont(font._native);
+    return this;
+  }
+
+  /**
+   * Set the number format of the value or percentage
+   * @param numFormat - Number format such as `'0.00'`; an empty string goes back to the one
+   *   of the cells
+   */
+  setNumFormat(numFormat: string): this {
+    this._native.setNumFormat(numFormat);
+    return this;
+  }
+
+  /**
+   * Set what separates the parts of a label that shows several ones
+   * @param separator - Separator, `','` by default
+   */
+  setSeparator(separator: ChartDataLabelSeparator): this {
+    this._native.setSeparator(separator);
+    return this;
+  }
+
+  /**
+   * Set the text of a custom label, in place of the value of the point
+   * @param value - Text, or a reference to the cell with the text such as `'=Sheet1!$C$2'`;
+   *   an empty string goes back to the value of the point
+   * @throws If the reference is invalid, or if it would replace a text. Clear the text first,
+   *   with `setValue('')`.
+   */
+  setValue(value: string): this {
+    this._native.setValue(value);
+    return this;
+  }
+
+  /** Hide a custom label, so that its point has none */
+  setHidden(): this {
+    this._native.setHidden();
+    return this;
+  }
+
+  /**
+   * Copy the label, to make custom labels from a common one
+   * @example
+   * const label = new ChartDataLabel().setFont(new ChartFont().setColor('red'));
+   * series.setCustomDataLabels([
+   *   label.toCustom().setValue('First'),
+   *   label.toCustom().setValue('Second'),
+   * ]);
+   */
+  toCustom(): ChartDataLabel {
+    const copy = new ChartDataLabel();
+    copy._native = this._native.toCustom();
+    return copy;
   }
 }
 
@@ -7209,13 +7739,17 @@ export {
   RuscDataValidation,
   RuscFilterCondition,
   RuscChart,
+  RuscChartDataLabel,
   RuscChartFont,
   RuscChartFormat,
   RuscChartGradientFill,
   RuscChartGradientStop,
   RuscChartLayout,
   RuscChartLine,
+  RuscChartMarker,
   RuscChartPatternFill,
+  RuscChartPoint,
+  RuscChartSeries,
   RuscChartSolidFill,
   RuscWorkbook,
   RuscWorksheet,
