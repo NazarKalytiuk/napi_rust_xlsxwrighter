@@ -7,16 +7,16 @@ use rust_xlsxwriter::utility;
 
 use crate::utils::{MAX_COLS, MAX_ROWS, invalid_arg, whole_number};
 
-fn row_index(name: &str, row: f64) -> Result<u32> {
+pub(crate) fn row_index(name: &str, row: f64) -> Result<u32> {
     whole_number(name, row, 0.0, f64::from(MAX_ROWS - 1)).map(|row| row as u32)
 }
 
-fn col_index(name: &str, col: f64) -> Result<u16> {
+pub(crate) fn col_index(name: &str, col: f64) -> Result<u16> {
     whole_number(name, col, 0.0, f64::from(MAX_COLS - 1)).map(|col| col as u16)
 }
 
 /// Checks a range (first row, first column, last row, last column).
-fn range(
+pub(crate) fn range(
     first_row: f64,
     first_col: f64,
     last_row: f64,

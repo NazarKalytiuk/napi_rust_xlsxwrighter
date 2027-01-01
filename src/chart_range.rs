@@ -1,115 +1,33 @@
-//! The cell ranges of charts. They are strings such as `Sheet1!$A$1:$A$5`, which
-//! are parsed here: `rust_xlsxwriter` drops a range that it can't parse, or
-//! writes it as a text.
+//! The cell ranges of charts, which are strings such as `Sheet1!$A$1:$A$5`.
 
 use napi::bindgen_prelude::*;
 use rust_xlsxwriter::{ChartRange, utility};
 
-use crate::utils::{invalid_arg, parse_cell_reference};
+use crate::sheet_range::{SheetRange, parse_cell};
+use crate::utils::invalid_arg;
 
-/// A range of cells in a worksheet, with the name of the worksheet unquoted.
-struct Area {
-    sheet_name: String,
-    first: (u32, u16),
-    last: (u32, u16),
-}
-
-impl Area {
-    /// Takes a reference such as `Sheet1!$A$1:$A$5` or `'Sales 2026'!B1` from
-    /// the start of `text`, up to a comma or the end. Returns the rest as well.
-    /// The error is the reason.
-    fn take(text: &str) -> std::result::Result<(Self, &str), String> {
-        const NO_SHEET_NAME: &str = "It needs a worksheet name, as in Sheet1!$A$1:$A$5";
-
-        let (sheet_name, rest) = match text.strip_prefix('\'') {
-            Some(quoted) => take_quoted(quoted)
-                .and_then(|(name, rest)| Some((name, rest.strip_prefix('!')?)))
-                .ok_or("The quotes around the worksheet name are incomplete")?,
-            None => text
-                .split_once('!')
-                .map(|(name, rest)| (name.to_string(), rest))
-                .ok_or(NO_SHEET_NAME)?,
-        };
-        if sheet_name.is_empty() {
-            return Err(NO_SHEET_NAME.to_string());
-        }
-        utility::check_sheet_name(&sheet_name).map_err(|e| e.to_string())?;
-
-        let (cells, rest) = rest.split_at(rest.find(',').unwrap_or(rest.len()));
-        let (first, last) = cells.split_once(':').unwrap_or((cells, cells));
-        let area = Area {
-            sheet_name,
-            first: parse_cell(first)?,
-            last: parse_cell(last)?,
-        };
-        if area.first.0 > area.last.0 || area.first.1 > area.last.1 {
-            return Err("The first cell must not be after the last one".to_string());
-        }
-        Ok((area, rest))
-    }
-
-    /// Checks that the area is one row or one column. Excel takes larger ones
-    /// only for categories with several levels, but `rust_xlsxwriter` 0.107.0
-    /// panics for those while saving if the worksheet has no data in a row.
-    fn check_line(&self) -> std::result::Result<(), String> {
-        if self.first.0 != self.last.0 && self.first.1 != self.last.1 {
-            return Err("It must be one row or one column".to_string());
-        }
-        Ok(())
-    }
-
-    fn point_count(&self) -> usize {
-        let rows = self.last.0 - self.first.0;
-        let cols = u32::from(self.last.1 - self.first.1);
-        rows.max(cols) as usize + 1
-    }
-
-    fn to_chart_range(&self) -> ChartRange {
-        ChartRange::new_from_range(
-            &self.sheet_name,
-            self.first.0,
-            self.first.1,
-            self.last.0,
-            self.last.1,
-        )
-    }
-
-    fn to_reference(&self) -> String {
-        utility::worksheet_range_absolute(
-            &self.sheet_name,
-            self.first.0,
-            self.first.1,
-            self.last.0,
-            self.last.1,
-        )
-    }
-}
-
-/// Takes a quoted name, without its first quote, from the start of `text`. A
-/// quote inside of the name is doubled.
-fn take_quoted(text: &str) -> Option<(String, &str)> {
-    let mut name = String::new();
-    let mut rest = text;
-    loop {
-        let (part, after) = rest.split_once('\'')?;
-        name.push_str(part);
-        match after.strip_prefix('\'') {
-            Some(after) => {
-                name.push('\'');
-                rest = after;
-            }
-            None => return Some((name, after)),
-        }
-    }
+/// Takes a reference from the start of `text`, see [`SheetRange::take()`].
+fn take_area(text: &str) -> std::result::Result<(SheetRange, &str), String> {
+    SheetRange::take(text, parse_upper_case_cell)
 }
 
 /// Parses a cell in the form that Excel writes, with the column in upper case. A
 /// lower case one would make a name such as `Well done!b2` a reference.
-fn parse_cell(cell: &str) -> std::result::Result<(u32, u16), String> {
+fn parse_upper_case_cell(cell: &str) -> std::result::Result<(u32, u16), String> {
     if cell.contains(|c: char| c.is_ascii_lowercase()) {
         return Err(format!("The column of {cell} must be in upper case"));
     }
-    parse_cell_reference(cell).map_err(|e| e.reason.to_string())
+    parse_cell(cell)
+}
+
+/// Checks that an area is one row or one column. Excel takes larger ones only for
+/// categories with several levels, but `rust_xlsxwriter` 0.107.0 panics for those
+/// while saving if the worksheet has no data in a row.
+fn check_line(area: &SheetRange) -> std::result::Result<(), String> {
+    if area.first.0 != area.last.0 && area.first.1 != area.last.1 {
+        return Err("It must be one row or one column".to_string());
+    }
+    Ok(())
 }
 
 /// A parsed range of a chart.
@@ -134,33 +52,41 @@ impl DataRange {
         if is_table_reference(reference) {
             return Ok(Self::unparsed(reference));
         }
-        match Area::take(reference)? {
+        match take_area(reference)? {
             (area, "") => Self::from_area(&area),
             _ => Err("Several areas must be in parentheses".to_string()),
         }
     }
 
     fn parse_areas(areas: &str) -> std::result::Result<Self, String> {
-        let (first, mut rest) = Area::take(areas)?;
+        let (first, mut rest) = take_area(areas)?;
         if rest.is_empty() {
             return Self::from_area(&first);
         }
-        first.check_line()?;
+        check_line(&first)?;
         let mut references = vec![first.to_reference()];
         while let Some(next) = rest.strip_prefix(',') {
-            let (area, after) = Area::take(next)?;
-            area.check_line()?;
+            let (area, after) = take_area(next)?;
+            check_line(&area)?;
             references.push(area.to_reference());
             rest = after;
         }
         Ok(Self::unparsed(&format!("({})", references.join(","))))
     }
 
-    fn from_area(area: &Area) -> std::result::Result<Self, String> {
-        area.check_line()?;
+    fn from_area(area: &SheetRange) -> std::result::Result<Self, String> {
+        check_line(area)?;
+        let rows = area.last.0 - area.first.0;
+        let cols = u32::from(area.last.1 - area.first.1);
         Ok(DataRange {
-            range: area.to_chart_range(),
-            point_count: Some(area.point_count()),
+            range: ChartRange::new_from_range(
+                &area.sheet_name,
+                area.first.0,
+                area.first.1,
+                area.last.0,
+                area.last.1,
+            ),
+            point_count: Some(rows.max(cols) as usize + 1),
         })
     }
 
@@ -254,7 +180,7 @@ impl ElementName {
 fn parse_name(name: &str) -> std::result::Result<Option<ChartRange>, String> {
     match name.strip_prefix('=') {
         Some(reference) => DataRange::parse(reference).map(|parsed| Some(parsed.range)),
-        None => match Area::take(name) {
+        None => match take_area(name) {
             Ok((area, "")) => DataRange::from_area(&area).map(|parsed| Some(parsed.range)),
             _ => Ok(None),
         },

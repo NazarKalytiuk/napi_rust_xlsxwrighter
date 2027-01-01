@@ -59,7 +59,7 @@
 
 ## `worksheet_range`
 
-- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range#function` — → `worksheetRange::function` — evidence: `runtime` — tests: `tests/utility.test.mjs:47`, `tests/utility.test.mjs:52`, `tests/utility.test.mjs:75` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range#function -->
+- [x] **FULL** `rust_xlsxwriter::utility::worksheet_range#function` — → `worksheetRange::function` — evidence: `runtime` — tests: `tests/pivot-table.test.mjs:373`, `tests/utility.test.mjs:47`, `tests/utility.test.mjs:52` <!-- coverage-capability:rust_xlsxwriter::utility::worksheet_range#function --><!-- coverage-row:rust_xlsxwriter::utility::worksheet_range#function -->
 
 ## `worksheet_range_absolute`
 

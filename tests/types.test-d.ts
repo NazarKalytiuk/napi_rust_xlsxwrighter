@@ -45,6 +45,11 @@ import {
   Image,
   Note,
   type ObjectMovement,
+  PivotTable,
+  type PivotTableFunction,
+  type PivotTableLayout,
+  type PivotTableStyle,
+  PivotTableValueField,
   RichText,
   Shape,
   ShapeFont,
@@ -425,3 +430,34 @@ chart.addSeries(series);
 new ChartMarker().setType('dot');
 // @ts-expect-error -- not a separator
 new ChartDataLabel().setSeparator('-');
+
+// A pivot table takes its source as a range or by position.
+const valueField = new PivotTableValueField('Volume')
+  .setFunction('countNumbers')
+  .setCustomName('Sales')
+  .setNumFormat('0');
+expectTypeOf(valueField).toEqualTypeOf<PivotTableValueField>();
+expectTypeOf(valueField.setFunction).parameters.toEqualTypeOf<[PivotTableFunction]>();
+const pivotTable = new PivotTable()
+  .setDataSource('Data!A1:D9')
+  .setDataSource('Data', 0, 0, 8, 3)
+  .setFieldNames(['Region', 'Item', 'Volume', 'Month'])
+  .addRowField('Region')
+  .addColumnField('Item')
+  .addFilterField('Month')
+  .addValueField(valueField)
+  .setLayout('tabular')
+  .setStyle('medium28')
+  .setRowGrandTotals(false)
+  .setColumnGrandTotals(false);
+expectTypeOf(pivotTable).toEqualTypeOf<PivotTable>();
+expectTypeOf(pivotTable.setLayout).parameters.toEqualTypeOf<[PivotTableLayout]>();
+expectTypeOf(pivotTable.setStyle).parameters.toEqualTypeOf<[PivotTableStyle]>();
+expectTypeOf<'none' | 'light1' | 'dark28'>().toExtend<PivotTableStyle>();
+expectTypeOf(worksheet.addPivotTable(0, 0, pivotTable)).toEqualTypeOf<Worksheet>();
+// @ts-expect-error -- the numbers end at 28
+pivotTable.setStyle('dark29');
+// @ts-expect-error -- a position has four numbers
+pivotTable.setDataSource('Data', 0, 0, 8);
+// @ts-expect-error -- a value field is an object, as it has settings
+pivotTable.addValueField('Volume');

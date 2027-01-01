@@ -1302,6 +1302,61 @@ export declare class RuscNote {
   setAltText(altText: string): void
 }
 
+/** A pivot table: its source, fields and look. */
+export declare class RuscPivotTable {
+  /** Create a pivot table, which needs a data source */
+  constructor()
+  /**
+   * Set the source to a range such as `Sheet1!A1:D9`, whose first row has the
+   * field names
+   */
+  setDataSource(range: string): this
+  /**
+   * Set the source to a range of the worksheet `sheet_name`, whose first row
+   * has the field names
+   */
+  setDataSourceRange(sheetName: string, firstRow: number, firstCol: number, lastRow: number, lastCol: number): this
+  /**
+   * Set the names in the header row of the source, which must be given if the
+   * source worksheet is in constant or low memory mode
+   */
+  setFieldNames(fieldNames: Array<string>): this
+  /** Show the values of a field as row labels */
+  addRowField(name: string): this
+  /** Show the values of a field as column labels */
+  addColumnField(name: string): this
+  /** Add a filter for a field above the pivot table */
+  addFilterField(name: string): this
+  /** Summarize the values of a field. The pivot table keeps a copy. */
+  addValueField(valueField: RuscPivotTableValueField): this
+  /** Set the layout: 'compact', 'outline' or 'tabular' */
+  setLayout(layout: string): this
+  /**
+   * Set the style: 'none', or 'light', 'medium' or 'dark' with a number from
+   * 1 to 28
+   */
+  setStyle(style: string): this
+  /** Show the grand totals of the rows, in the last column, or not */
+  setRowGrandTotals(enable: boolean): this
+  /** Show the grand totals of the columns, in the last row, or not */
+  setColumnGrandTotals(enable: boolean): this
+}
+
+/** A field whose values a pivot table summarizes. */
+export declare class RuscPivotTableValueField {
+  /** Create a value field that sums the source column with the header `field` */
+  constructor(field: string)
+  /**
+   * Set the function: 'sum', 'count', 'average', 'max', 'min', 'product',
+   * 'countNumbers', 'stdDev', 'stdDevP', 'var' or 'varP'
+   */
+  setFunction(func: string): this
+  /** Set the name to show instead of one like "Sum of Volume" */
+  setCustomName(name: string): this
+  /** Set the number format of the values */
+  setNumFormat(numFormat: string): this
+}
+
 /** Wrapper for ProtectionOptions to configure worksheet protection */
 export declare class RuscProtectionOptions {
   /** Create a new ProtectionOptions object with default settings */
@@ -2073,6 +2128,11 @@ export declare class RuscWorksheet {
   insertBackgroundImage(image: RuscImage): void
   /** Add a table to the worksheet */
   addTable(firstRow: number, firstCol: number, lastRow: number, lastCol: number, table: RuscTable): void
+  /**
+   * Add a pivot table whose top left cell is at the position. The worksheet
+   * keeps a copy.
+   */
+  addPivotTable(row: number, col: number, pivotTable: RuscPivotTable): void
   /** Add a sparkline to a single cell */
   addSparkline(row: number, col: number, sparkline: RuscSparkline): void
   /** Add a sparkline group to a range of cells */

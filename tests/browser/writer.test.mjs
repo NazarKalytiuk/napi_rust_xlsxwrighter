@@ -37,6 +37,8 @@ import {
   Formula,
   Image,
   Note,
+  PivotTable,
+  PivotTableValueField,
   ProtectionOptions,
   RichText,
   Shape,
@@ -340,6 +342,35 @@ describe('Browser entry', () => {
     ]) {
       expect(drawing).toContain(element);
     }
+  });
+
+  test('writes pivot tables and reports invalid ones', async () => {
+    const workbook = new Workbook();
+    workbook
+      .addWorksheet('Data')
+      .writeRow(0, 0, ['Region', 'Volume'])
+      .writeRows(1, 0, [
+        ['East', 9000],
+        ['West', 5000],
+      ]);
+    const pivotTable = new PivotTable()
+      .setDataSource('Data!A1:B3')
+      .addRowField('Region')
+      .addValueField(new PivotTableValueField('Volume').setFunction('max').setNumFormat('#,##0'))
+      .setStyle('dark2');
+    const report = workbook.addWorksheet('Report').addPivotTable(2, 0, pivotTable);
+
+    expect(() => report.addPivotTable(2, 0, pivotTable)).toThrow(/overlaps a previous pivot table/);
+    expect(() => report.addPivotTable(0, 5, new PivotTable())).toThrow(/needs a data source/);
+
+    const base64 = workbook.saveToBuffer().toString('base64');
+    const xml = await commands.readXlsxPart(base64, 'xl/pivotTables/pivotTable1.xml');
+    expect(xml).toContain('<rowFields count="1"><field x="0"/></rowFields>');
+    expect(xml).toContain('<dataField name="Max of Volume" fld="1" subtotal="max"');
+    expect(xml).toContain('<pivotTableStyleInfo name="PivotStyleDark2" ');
+    expect(
+      await commands.readXlsxPart(base64, 'xl/pivotCache/pivotCacheDefinition1.xml'),
+    ).toContain('<worksheetSource ref="A1:B3" sheet="Data"/>');
   });
 
   test('embeds images and sets header, footer and background images', async () => {

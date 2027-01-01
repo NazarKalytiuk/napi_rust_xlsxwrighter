@@ -39,6 +39,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
 - **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), series with markers, points and data labels, axes with scales, units and gridlines, combined charts, legends and data tables, formatted titles and areas, gradients
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
+- **Pivot Tables**: Row, column, filter and value fields, 11 functions, 3 layouts, 85 styles; Excel fills them when it opens the file
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
 - **Rich Text**: Multi-format strings within cells
 - **Notes**: Cell comments with custom styling and fonts
@@ -280,7 +281,7 @@ worksheet
 - **Rows & columns**: `setColumnFormat()`, `setColumnRangeFormat()`, `setColumnHidden()`, `setColumnRangeHidden()`, `setRowFormat()`, `setRowHidden()`, `setRowUnhidden()`, `hideUnusedRows()`
 - **Outlines**: `groupRows()`, `groupRowsCollapsed()`, `groupColumns()`, `groupColumnsCollapsed()`, `groupSymbolsAbove()`, `groupSymbolsToLeft()`
 - **Cell formatting**: `setCellFormat()`, `setRangeFormat()`, `setRangeFormatWithBorder()`, `clearCell()`, `clearCellFormat()`
-- **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `addTable()`, `insertButton()`, `insertShape()`
+- **Features**: `insertNote()`, `showAllNotes()`, `addDataValidation()`, `insertChart()`, `addTable()`, `addPivotTable()` (see [Pivot tables](#pivot-tables)), `insertButton()`, `insertShape()`
 - **Images**: `insertImage()`, `insertImageWithOffset()`, `insertImageFitToCell()` and `insertImageFitToCellCentered()` place an image over the cells, `embedImage()` in a cell (Excel 365), `insertBackgroundImage()` behind the sheet, `setHeaderImage()` and `setFooterImage()` on printed pages (see [Images](#images))
 - **Conditional Formatting**: `addConditionalFormat()` for conditional formats of any type, and 13 short forms such as `addConditionalFormatCell()` (see [Conditional formats](#conditional-formats))
 - **Page Setup**: 29 methods for printing, margins, headers, page breaks (`setPageBreaks()`, `setVerticalPageBreaks()`), page order (`setPageOrder()`), etc.
@@ -366,6 +367,25 @@ orders.forEach((order, index) => {
 ```
 
 Rows hidden by a save stay hidden, so the filters of a worksheet can't be changed after it.
+
+#### Pivot tables
+```javascript
+const pivotTable = new PivotTable()
+  .setDataSource('Data!A1:D9')
+  .addRowField('Region')
+  .addColumnField('Item')
+  .addFilterField('Month')
+  .addValueField(new PivotTableValueField('Volume').setNumFormat('#,##0'))
+  .setStyle('medium4');
+
+workbook.addWorksheet('Report').addPivotTable(0, 0, pivotTable);
+```
+
+- **The file has no content of a pivot table, only its settings.** Excel builds it from the source data when it opens the file, and asks to save the file on closing. In applications that don't do this the pivot table is empty; so it is in Excel on a protected worksheet, and in Protected View until editing is enabled.
+- The source is a worksheet range with a header row and at least one row of data. Its worksheet can also be added later. Fields are named by their headers, in the same upper and lower case. Saving fails for a field without a header, and for headers that are empty, used twice or formulas without a result. Use texts as headers, not dates or formatted numbers: Excel names a field by the text it shows.
+- If the source worksheet is in constant or low memory mode, its headers can't be read back, so name them with `setFieldNames(['Region', 'Item', 'Volume', 'Month'])`.
+- The size of a pivot table isn't known before Excel builds it. So `addPivotTable()` checks only the first column, down to the first row below the filters, for tables, merged cells, other pivot tables and the source data. Leave enough room around a pivot table: Excel reports an error if two of them overlap.
+- `PivotTableValueField` has `setFunction()`, `setCustomName()` and `setNumFormat()`; `PivotTable` also has `setLayout()`, `setRowGrandTotals()` and `setColumnGrandTotals()`. Both are copied, so they can be changed and used again.
 
 ### Format (40 methods)
 - **Font**: `setBold()`, `setItalic()`, `setFontSize()`, `setFontColor()`, `setFontName()`, `setFontScheme()`, `setUnderline()`, `setStrikethrough()`, `setFontScript()`
@@ -526,6 +546,7 @@ const scatter = new Chart('scatter').pushSeries(
 - **ChartLayout**: position and size as fractions of the chart, from 0 to 1. A title has only a position
 - **Image**: Load from a path or with `Image.fromBuffer()`; scaling, positioning, alt text, URLs; `width()`, `height()`, `widthDpi()` and `heightDpi()` of the file
 - **Table**: Custom columns, total rows, alternative text, 60 styles
+- **PivotTable** / **PivotTableValueField**: fields, layout, style and grand totals; the function, name and number format of values (see [Pivot tables](#pivot-tables))
 - **Sparkline**: 3 types, markers, colors, 36 styles
 - **DataValidation**: Lists, custom formulas, whole and decimal numbers, dates, times and text lengths, with messages and `setMultiRange()`. Each of the last five has the same methods, e.g. `allowDate()`, `allowDateBetween()`, `allowDateNotBetween()`, `allowDateFormula()`, `allowDateFormulaBetween()` and `allowDateFormulaNotBetween()`. Dates take the forms of `writeDatetime()`, times are `'09:30'` or `{ hour: 9, min: 30 }`
 - **FilterCondition**: list values and blanks, or one or two custom filters with 12 criteria
@@ -571,6 +592,7 @@ See the `examples/` directory for complete examples:
 - `advanced-features.js` - Formulas, data validation, hyperlinks, freeze panes
 - `charts.js` - Column, line, pie, bar, and scatter charts
 - `tables.js` - Excel tables with totals, formulas, and styles
+- `pivot-tables.js` - Pivot tables with filters, several functions, layouts and styles
 - `images.js` - Inserting images from buffers with scaling and links
 - `sparklines.js` - Line, column, and win/lose sparklines
 - `rich-text.js` - Multi-format text within cells
@@ -790,6 +812,7 @@ the workload sequentially by row.
 
 - ❌ **Read-only**: Cannot read existing Excel files (rust_xlsxwriter is write-only)
 - ❌ **Memory mode constraints**: Constant/low memory modes require sequential row writing, and row settings and groups must be set before the row is written
+- ❌ **Pivot tables are written without their content**: Excel builds them when it opens the file, other applications may show them empty
 
 ## Contributing
 

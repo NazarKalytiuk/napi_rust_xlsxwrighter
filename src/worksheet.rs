@@ -23,6 +23,7 @@ use crate::formula::{RuscFormula, RuscFormulaData, to_formula};
 use crate::header_footer::{HeaderFooter, Section};
 use crate::image::RuscImage;
 use crate::note::RuscNote;
+use crate::pivot_table::RuscPivotTable;
 use crate::protection::RuscProtectionOptions;
 use crate::richtext::{RuscRichText, rich_string_segments};
 use crate::shape::RuscShape;
@@ -30,7 +31,8 @@ use crate::shared::SharedWorkbook;
 use crate::sparkline::RuscSparkline;
 use crate::table::RuscTable;
 use crate::url::{RuscUrlData, to_url};
-use crate::utils::{parse_color, parse_ignore_error, parse_rgb_color};
+use crate::utility::{col_index, row_index};
+use crate::utils::{invalid_arg, parse_color, parse_ignore_error, parse_rgb_color};
 use crate::validation::RuscDataValidation;
 
 /// Worksheet wrapper for Excel sheet manipulation
@@ -50,6 +52,9 @@ pub struct RuscWorksheet {
     /// The number of saves before the first filter condition that hides rows
     /// automatically was set; `None` without such a condition.
     hides_rows_after_saves: Cell<Option<u32>>,
+    /// The cells that pivot tables are known to have: a column with the first and
+    /// the last row.
+    pivot_table_cells: RefCell<Vec<(u16, u32, u32)>>,
 }
 
 impl RuscWorksheet {
@@ -58,6 +63,9 @@ impl RuscWorksheet {
         index: usize,
         writes_rows_to_disk: bool,
     ) -> Self {
+        if writes_rows_to_disk {
+            workbook.note_disk_worksheet(index);
+        }
         Self {
             workbook,
             index,
@@ -67,6 +75,7 @@ impl RuscWorksheet {
             footer: RefCell::new(HeaderFooter::new("footer")),
             filter_automatic_off: Cell::new(false),
             hides_rows_after_saves: Cell::new(None),
+            pivot_table_cells: RefCell::new(vec![]),
         }
     }
 }
@@ -1077,6 +1086,17 @@ impl RuscWorksheet {
                 format!("Failed to get worksheet: {}", e),
             )
         })?;
+
+        // `rust_xlsxwriter` checks this only for a pivot table over merged cells.
+        let pivot_tables = self.pivot_table_cells.borrow();
+        if let Some((col, row, _)) = pivot_tables.iter().find(|(col, first, last)| {
+            (first_col..=last_col).contains(col) && first_row <= *last && last_row >= *first
+        }) {
+            return Err(invalid_arg(format!(
+                "The range to merge overlaps the pivot table at {}",
+                rust_xlsxwriter::utility::row_col_to_cell(*row, *col)
+            )));
+        }
 
         if let Some(fmt) = format {
             let f = fmt.to_format();
@@ -2777,6 +2797,38 @@ impl RuscWorksheet {
                 )
             })?;
 
+        Ok(())
+    }
+
+    /// Add a pivot table whose top left cell is at the position. The worksheet
+    /// keeps a copy.
+    #[napi]
+    pub fn add_pivot_table(&self, row: f64, col: f64, pivot_table: &RuscPivotTable) -> Result<()> {
+        let row = row_index("The row", row)?;
+        let col = col_index("The column", col)?;
+        let (table, source) = pivot_table.checked()?;
+        pivot_table.check_position(row, col)?;
+
+        let mut wb = self.workbook.lock()?;
+        let source_index = wb
+            .worksheets()
+            .iter()
+            .position(|ws| ws.name() == source.sheet_name);
+        if !pivot_table.has_field_names()
+            && source_index.is_some_and(|index| self.workbook.is_disk_worksheet(index))
+        {
+            return Err(invalid_arg(format!(
+                "The headers in the worksheet '{}' are already written to disk in constant or low memory mode: set them for the pivot table with setFieldNames()",
+                source.sheet_name
+            )));
+        }
+        // What is left to check is whether the position is free.
+        wb.worksheet_from_index(self.index)
+            .and_then(|ws| ws.add_pivot_table(row, col, &table).map(drop))
+            .map_err(|e| invalid_arg(format!("Failed to add pivot table: {e}")))?;
+        self.pivot_table_cells
+            .borrow_mut()
+            .push((col, row, pivot_table.body_row(row)));
         Ok(())
     }
 

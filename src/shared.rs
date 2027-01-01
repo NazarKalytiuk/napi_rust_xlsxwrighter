@@ -1,7 +1,7 @@
 //! The `rust_xlsxwriter` workbook that a `RuscWorkbook`, its worksheets and
 //! its background saves share.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -20,6 +20,8 @@ pub(crate) struct SharedWorkbook {
     /// The descriptions of the image files embedded in cells, by the hash of
     /// the file.
     embedded_images: Mutex<HashMap<u64, ImageDescription>>,
+    /// The indices of the worksheets in constant and low memory mode.
+    disk_worksheets: Mutex<HashSet<usize>>,
 }
 
 impl SharedWorkbook {
@@ -29,6 +31,7 @@ impl SharedWorkbook {
             saving: AtomicBool::new(false),
             save_count: AtomicU32::new(0),
             embedded_images: Mutex::new(HashMap::new()),
+            disk_worksheets: Mutex::new(HashSet::new()),
         }
     }
 
@@ -62,6 +65,16 @@ impl SharedWorkbook {
         }
         self.save_count.fetch_add(1, Ordering::Relaxed);
         Ok(PendingSave(Arc::clone(self)))
+    }
+
+    /// Takes note of a worksheet that writes its rows to disk as they are
+    /// completed.
+    pub(crate) fn note_disk_worksheet(&self, index: usize) {
+        self.disk_worksheets.lock().insert(index);
+    }
+
+    pub(crate) fn is_disk_worksheet(&self, index: usize) -> bool {
+        self.disk_worksheets.lock().contains(&index)
     }
 
     /// Embeds an image in a cell with `embed`. Fails if the workbook has the
