@@ -7,7 +7,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, 'tests/browser/**'],
     coverage: {
       provider: 'v8',
-      include: ['wrapper.ts'],
+      include: ['wrapper/**/*.ts'],
       reporter: ['text', 'html', 'lcov'],
     },
   },

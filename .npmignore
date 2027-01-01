@@ -24,6 +24,7 @@ test-*.xlsx
 vitest.config.mts
 tsdown.config.mts
 wrapper.ts
+wrapper/
 .oxlintrc.json
 .oxfmtrc.json
 coverage/

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Measures line coverage of the Rust sources by running the Vitest suite
 # against an instrumented debug build of the native addon. `npm run
-# test:coverage` only measures wrapper.ts, which forwards to Rust.
+# test:coverage` only measures wrapper/, which forwards to Rust.
 #
 # Needs cargo-llvm-cov and the llvm-tools component of the active Rust
 # toolchain. Writes coverage/rust.lcov, and the per-file report to the output

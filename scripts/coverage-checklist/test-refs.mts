@@ -2,7 +2,7 @@
 // point at their call sites instead of hand-maintained line numbers.
 //
 // Receivers are typed with a small source-order inference over the test files:
-// `new Format()` is a Format, `format.setBold()` returns what wrapper.ts
+// `new Format()` is a Format, `format.setBold()` returns what the wrapper
 // declares (`this` keeps the receiver type), bindings carry the type of their
 // latest assignment, local helpers return the type of what they return, and
 // object literals keep their property types through destructuring.
@@ -46,6 +46,12 @@ export interface CallSite {
   line: number;
 }
 
+/** One of the TypeScript files that declare an API together. The first is the entry. */
+export interface SourceFile {
+  name: string;
+  text: string;
+}
+
 interface ClassShape {
   methods: Map<string, string | null>;
   statics: Map<string, string | null>;
@@ -60,10 +66,23 @@ type ValueType =
   | { literals: Literal[] }
   | { elements: (ValueType | null)[] };
 
-/** Reads method return types of the exported classes in wrapper.ts. */
-export function readApiShapes(wrapperSource: string, fileName: string): Map<string, ClassShape> {
+/** The sources of the wrapper: wrapper.ts, which lists the exports, and its modules. */
+export function wrapperSources(root: string): SourceFile[] {
+  const modules = fs
+    .readdirSync(path.join(root, 'wrapper'))
+    .filter((file) => file.endsWith('.ts'))
+    .toSorted()
+    .map((file) => `wrapper/${file}`);
+  return ['wrapper.ts', ...modules].map((name) => ({
+    name,
+    text: fs.readFileSync(path.join(root, name), 'utf8'),
+  }));
+}
+
+/** Reads method return types of the classes that the entry exports. */
+export function readApiShapes(sources: SourceFile[]): Map<string, ClassShape> {
   const shapes = new Map<string, ClassShape>();
-  for (const [className, members] of classMembers(wrapperSource, fileName)) {
+  for (const [className, members] of parseApi(sources).classes) {
     const shape: ClassShape = { methods: new Map(), statics: new Map() };
     for (const member of members) {
       if (member.type !== 'MethodDefinition' || member.kind !== 'method') continue;
@@ -77,19 +96,13 @@ export function readApiShapes(wrapperSource: string, fileName: string): Map<stri
 
 /**
  * Public API keys (`Format.prototype.setBold`, `Image.static.fromBuffer`,
- * `Format::constructor`, `cellRange::function`) declared by the classes and exported
- * functions in a TypeScript source.
+ * `Format::constructor`, `cellRange::function`) of the classes and functions that the
+ * entry exports.
  */
-export function declaredApis(source: string, fileName: string): Set<string> {
-  const apis = new Set<string>();
-  for (const statement of parseProgram(source, fileName).body) {
-    if (statement.type !== 'ExportNamedDeclaration') continue;
-    const { declaration } = statement;
-    if (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'TSDeclareFunction') {
-      apis.add(`${declaration.id.name}::function`);
-    }
-  }
-  for (const [className, members] of classMembers(source, fileName)) {
+export function declaredApis(sources: SourceFile[]): Set<string> {
+  const { classes, functions } = parseApi(sources);
+  const apis = new Set(functions.map((name) => `${name}::function`));
+  for (const [className, members] of classes) {
     for (const member of members) {
       if (member.type !== 'MethodDefinition' || (member.accessibility ?? 'public') !== 'public') {
         continue;
@@ -108,24 +121,45 @@ function parseProgram(source: string, fileName: string): any {
 }
 
 /**
- * The members of each class in a TypeScript source, after those it inherits
- * from a class declared before it in the same source. Abstract classes are only
- * listed through the classes that extend them: they have no instances.
+ * The functions that the entry exports, and the members of each class that it
+ * exports, after those the class inherits. Abstract classes are only listed
+ * through the classes that extend them: they have no instances.
  */
-function classMembers(source: string, fileName: string): Map<string, any[]> {
-  const program = parseProgram(source, fileName);
-  const all = new Map<string, any[]>();
-  const concrete = new Map<string, any[]>();
-  for (const statement of program.body) {
-    const declaration =
-      statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-    if (declaration?.type !== 'ClassDeclaration') continue;
-    const inherited = all.get(declaration.superClass?.name) ?? [];
-    const members = [...inherited, ...declaration.body.body];
-    all.set(declaration.id.name, members);
-    if (!declaration.abstract) concrete.set(declaration.id.name, members);
+function parseApi(sources: SourceFile[]): { classes: Map<string, any[]>; functions: string[] } {
+  const exported = new Set<string>();
+  const declaredClasses = new Map<string, any>();
+  const declaredFunctions = new Set<string>();
+  for (const [index, { name, text }] of sources.entries()) {
+    for (const statement of parseProgram(text, name).body) {
+      const isExport = statement.type === 'ExportNamedDeclaration';
+      const declaration = isExport ? statement.declaration : statement;
+      if (isExport && index === 0) {
+        for (const specifier of statement.specifiers) exported.add(specifier.exported.name);
+        if (declaration?.id) exported.add(declaration.id.name);
+      }
+      if (declaration?.type === 'ClassDeclaration') {
+        declaredClasses.set(declaration.id.name, declaration);
+      } else if (
+        declaration?.type === 'FunctionDeclaration' ||
+        declaration?.type === 'TSDeclareFunction'
+      ) {
+        declaredFunctions.add(declaration.id.name);
+      }
+    }
   }
-  return concrete;
+  const membersOf = (className: string | undefined): any[] => {
+    const declaration = className === undefined ? undefined : declaredClasses.get(className);
+    if (!declaration) return [];
+    return [...membersOf(declaration.superClass?.name), ...declaration.body.body];
+  };
+  const classes = new Map<string, any[]>();
+  for (const [className, declaration] of declaredClasses) {
+    if (exported.has(className) && !declaration.abstract) {
+      classes.set(className, membersOf(className));
+    }
+  }
+  const functions = [...declaredFunctions].filter((name) => exported.has(name));
+  return { classes, functions };
 }
 
 function returnTypeName(annotation: any, className: string): string | null {

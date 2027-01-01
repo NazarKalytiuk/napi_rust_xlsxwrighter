@@ -43,6 +43,7 @@ import {
   collectCallSites,
   declaredApis,
   readApiShapes,
+  wrapperSources,
 } from './test-refs.mts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -294,11 +295,13 @@ function newCapability(
   };
 }
 
-/** Fails on mappings to APIs that wrapper.ts and index.d.ts no longer declare. */
+/** Fails on mappings to APIs that neither the wrapper nor index.d.ts exports. */
 export function validateMappings(groups: Iterable<Group>): void {
   const apis = new Set([
-    ...declaredApis(fs.readFileSync(path.join(ROOT, 'wrapper.ts'), 'utf8'), 'wrapper.ts'),
-    ...declaredApis(fs.readFileSync(path.join(ROOT, 'index.d.ts'), 'utf8'), 'index.d.ts'),
+    ...declaredApis(wrapperSources(ROOT)),
+    ...declaredApis([
+      { name: 'index.d.ts', text: fs.readFileSync(path.join(ROOT, 'index.d.ts'), 'utf8') },
+    ]),
   ]);
   const stale: string[] = [];
   for (const group of groups) {
@@ -327,10 +330,7 @@ function callSiteKeys(capability: Capability): string[] {
 
 /** Points every row at the first call sites of the APIs it maps to. */
 export function refreshTests(groups: Iterable<Group>): void {
-  const shapes = readApiShapes(
-    fs.readFileSync(path.join(ROOT, 'wrapper.ts'), 'utf8'),
-    'wrapper.ts',
-  );
+  const shapes = readApiShapes(wrapperSources(ROOT));
   const testFiles = fs
     .readdirSync(path.join(ROOT, 'tests'))
     .filter((file) => file.endsWith('.test.mjs'))

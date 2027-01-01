@@ -47,7 +47,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
-      # `prepare` builds wrapper.js + wrapper.d.ts from wrapper.ts with tsdown.
+      # `prepare` builds wrapper.js + wrapper.d.ts from wrapper.ts and wrapper/ with tsdown.
       - name: Install dependencies
         run: npm ci
 
@@ -215,7 +215,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # `npm run test:coverage` only measures wrapper.ts; this runs the suite
+      # `npm run test:coverage` only measures wrapper/; this runs the suite
       # against an instrumented build to measure the Rust sources it forwards to.
       - name: Measure Rust coverage
         run: npm run test:coverage:rust

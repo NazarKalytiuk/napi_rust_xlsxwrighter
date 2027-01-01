@@ -654,13 +654,13 @@ See the `examples/` directory for complete examples:
 git clone https://github.com/NazarKalytiuk/napi_rust_xlsxwrighter.git
 cd napi_rust_xlsxwrighter
 
-# Install dependencies (also builds wrapper.js + wrapper.d.ts from wrapper.ts via tsdown)
+# Install dependencies (also builds wrapper.js + wrapper.d.ts from wrapper.ts and wrapper/ via tsdown)
 npm install
 
 # Build native module
 npm run build
 
-# Rebuild the JavaScript wrapper after editing wrapper.ts
+# Rebuild the JavaScript wrapper after editing wrapper.ts or wrapper/
 npm run build:wrapper
 
 # Build the WebAssembly module and run the suite on it, and in browsers
@@ -672,7 +672,7 @@ npm run test:browser
 # Run tests (Vitest)
 npm test
 npm run test:watch      # re-run on change
-npm run test:coverage   # V8 coverage report for wrapper.ts
+npm run test:coverage   # V8 coverage report for wrapper/
 npm run test:coverage:rust  # line coverage of src/*.rs via an instrumented addon;
                             # needs cargo-llvm-cov and `rustup component add llvm-tools`
 

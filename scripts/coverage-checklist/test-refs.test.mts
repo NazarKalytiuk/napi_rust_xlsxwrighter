@@ -10,9 +10,12 @@ import {
   declaredApis,
   literalArgument,
   readApiShapes,
+  type SourceFile,
 } from './test-refs.mts';
 
-const WRAPPER = `
+const wrapper = (text: string): SourceFile[] => [{ name: 'wrapper.ts', text }];
+
+const WRAPPER = wrapper(`
 export class Workbook {
   private constructor() {}
   static create(): Workbook { return new Workbook(); }
@@ -29,7 +32,7 @@ export class Note {
 }
 export function columnName(column: number): string { return String(column); }
 function internal(): void {}
-`;
+`);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coverage-refs-'));
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -37,11 +40,7 @@ afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 function sitesFor(source: string): Map<string, number[]> {
   fs.mkdirSync(path.join(root, 'tests'), { recursive: true });
   fs.writeFileSync(path.join(root, 'tests', 'sample.test.mjs'), source);
-  const sites = collectCallSites(
-    root,
-    ['tests/sample.test.mjs'],
-    readApiShapes(WRAPPER, 'wrapper.ts'),
-  );
+  const sites = collectCallSites(root, ['tests/sample.test.mjs'], readApiShapes(WRAPPER));
   return new Map([...sites].map(([key, list]) => [key, list.map((site) => site.line)]));
 }
 
@@ -168,7 +167,7 @@ describe('collectCallSites', () => {
 });
 
 test('declaredApis lists public members and skips private constructors', () => {
-  expect([...declaredApis(WRAPPER, 'wrapper.ts')].toSorted()).toEqual([
+  expect([...declaredApis(WRAPPER)].toSorted()).toEqual([
     'Note.prototype.setWidth',
     'Note::constructor',
     'Workbook.prototype.addWorksheet',
@@ -179,7 +178,7 @@ test('declaredApis lists public members and skips private constructors', () => {
     'columnName::function',
   ]);
   expect([
-    ...declaredApis('export declare function cellRange(row: number): string', 'index.d.ts'),
+    ...declaredApis(wrapper('export declare function cellRange(row: number): string')),
   ]).toEqual(['cellRange::function']);
 });
 
@@ -194,17 +193,54 @@ test('a class has the members of the abstract class it extends', () => {
       setValue(value: number): this { return this; }
     }
   `;
-  expect([...declaredApis(source, 'wrapper.ts')].toSorted()).toEqual([
+  expect([...declaredApis(wrapper(source))].toSorted()).toEqual([
     'Rule.prototype.setRange',
     'Rule.prototype.setValue',
     'Rule::constructor',
   ]);
-  expect(readApiShapes(source, 'wrapper.ts').get('Rule')?.methods).toEqual(
+  expect(readApiShapes(wrapper(source)).get('Rule')?.methods).toEqual(
     new Map([
       ['setRange', 'Rule'],
       ['setValue', 'Rule'],
     ]),
   );
+});
+
+test('only what the entry exports from its modules is an API', () => {
+  const sources: SourceFile[] = [
+    {
+      name: 'wrapper.ts',
+      text: `
+        export { Rule, type Limit } from './wrapper/rule.ts';
+        export { convert } from './wrapper/convert.ts';
+      `,
+    },
+    {
+      name: 'wrapper/rule.ts',
+      text: `
+        import { Base } from './base.ts';
+        export type Limit = number;
+        export class Rule extends Base {
+          setValue(value: Limit): this { return this; }
+        }
+        export class Helper { run(): void {} }
+      `,
+    },
+    {
+      name: 'wrapper/base.ts',
+      text: 'export abstract class Base { setRange(range: string): this { return this; } }',
+    },
+    {
+      name: 'wrapper/convert.ts',
+      text: 'export function convert(): void {} export function internal(): void {}',
+    },
+  ];
+  expect([...declaredApis(sources)].toSorted()).toEqual([
+    'Rule.prototype.setRange',
+    'Rule.prototype.setValue',
+    'convert::function',
+  ]);
+  expect([...readApiShapes(sources).keys()]).toEqual(['Rule']);
 });
 
 test('API keys name an API, optionally with one literal argument', () => {

@@ -608,7 +608,14 @@ async function methodsWithNumbers() {
     expect(errors).toEqual([]);
     return program.body;
   };
-  const source = parse('wrapper.ts');
+  const exported = new Set(
+    parse('wrapper.ts').flatMap(({ specifiers = [] }) =>
+      specifiers.map((specifier) => specifier.exported.name),
+    ),
+  );
+  const source = fs
+    .readdirSync(new URL('../wrapper', import.meta.url))
+    .flatMap((file) => parse(`wrapper/${file}`));
   const named = new Map(
     declarations(source)
       .filter(({ type }) => type === 'TSTypeAliasDeclaration' || type === 'TSInterfaceDeclaration')
@@ -639,15 +646,8 @@ async function methodsWithNumbers() {
       methods.push([`${id.name}.${member.key.name}`, indexes(member.value)]);
     }
   }
-  const native = new Set(
-    source
-      .filter((statement) => statement.type === 'ExportNamedDeclaration' && statement.source)
-      .flatMap(({ specifiers }) => specifiers.map(({ local }) => local.name)),
-  );
-  for (const declaration of [
-    ...source.flatMap((statement) => statement.declaration ?? []),
-    ...declarations(parse('index.d.ts')).filter(({ id }) => native.has(id?.name)),
-  ]) {
+  for (const declaration of declarations([...source, ...parse('index.d.ts')])) {
+    if (!exported.has(declaration.id?.name)) continue;
     if (declaration.params) methods.push([declaration.id.name, indexes(declaration)]);
   }
   return methods.filter(([, found]) => found.length > 0);

@@ -32,7 +32,7 @@ coverage/
 # TypeScript
 *.tsbuildinfo
 
-# Generated from wrapper.ts by tsdown (`npm run build:wrapper`)
+# Generated from wrapper.ts and wrapper/ by tsdown (`npm run build:wrapper`)
 /wrapper.js
 /wrapper.d.ts
 /wrapper.browser.mjs
