@@ -42,6 +42,189 @@ export declare class RuscChart {
   setStyle(style: number): void
   /** Hide the chart legend */
   setLegendHidden(): void
+  /**
+   * Set the title to a text or the cell of a reference such as
+   * `=Sheet1!$A$1`. An empty string removes it.
+   */
+  setTitleName(name: string): void
+  /** Hide the title, also the one that Excel adds to a chart with one series */
+  setTitleHidden(): void
+  /** Set the fill and border of the title. The chart keeps a copy. */
+  setTitleFormat(format: RuscChartFormatLike): void
+  /** Set the font of the title. The chart keeps a copy. */
+  setTitleFont(font: RuscChartFont): void
+  /**
+   * Set the position of the title, with a layout that has no dimensions. The
+   * chart keeps a copy.
+   */
+  setTitleLayout(layout: RuscChartLayout): void
+  /** Let the title overlap the plot area, or not */
+  setTitleOverlay(enable: boolean): void
+  /** Set the fill and border of the chart area. The chart keeps a copy. */
+  setChartAreaFormat(format: RuscChartFormatLike): void
+  /** Set the fill and border of the plot area. The chart keeps a copy. */
+  setPlotAreaFormat(format: RuscChartFormatLike): void
+  /** Set the position and size of the plot area. The chart keeps a copy. */
+  setPlotAreaLayout(layout: RuscChartLayout): void
+}
+
+/** The font of a chart element. */
+export declare class RuscChartFont {
+  /** Create a chart font with Excel's defaults for the element */
+  constructor()
+  /** Set the font name, e.g. "Arial" */
+  setName(name: string): this
+  /** Set the font size in points, from 1 to 4000 */
+  setSize(size: number): this
+  /** Make the text bold */
+  setBold(): this
+  /** Make the text not bold, for elements that are bold by default */
+  unsetBold(): this
+  /** Make the text italic */
+  setItalic(): this
+  /** Underline the text with a single line */
+  setUnderline(): this
+  /** Strike through the text with a single line */
+  setStrikethrough(): this
+  /** Set the text color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /**
+   * Set the rotation of the text in degrees, from -90 to 90, or 270 for
+   * stacked and 271 for stacked East Asian text
+   */
+  setRotation(rotation: number): this
+  /** Show the text from right to left, or from left to right */
+  setRightToLeft(enable: boolean): this
+  /**
+   * Set the pitch and family of the font, for programs that don't have it:
+   * the pitch (0 to 2) plus the family (0 to 5) times 16
+   */
+  setPitchFamily(family: number): this
+  /** Set the character set of the font, from 0 to 127 */
+  setCharacterSet(characterSet: number): this
+}
+
+/**
+ * The fill and line of a chart element.
+ *
+ * A `ChartFormat` keeps every fill it was given and writes the one that comes
+ * first in a fixed order, so the last one is kept here instead.
+ */
+export declare class RuscChartFormat {
+  /** Create a chart format with Excel's default fill and line */
+  constructor()
+  /** Fill the element with a solid color. The format keeps a copy. */
+  setSolidFill(fill: RuscChartSolidFill): this
+  /** Fill the element with a pattern. The format keeps a copy. */
+  setPatternFill(fill: RuscChartPatternFill): this
+  /**
+   * Fill the element with a gradient, which needs its stops. The format
+   * keeps a copy.
+   */
+  setGradientFill(fill: RuscChartGradientFill): this
+  /** Give the element no fill */
+  setNoFill(): this
+  /** Set the line of the element. The format keeps a copy. */
+  setLine(line: RuscChartLine): this
+  /** Set the border of the element, the same as `setLine()` */
+  setBorder(line: RuscChartLine): this
+  /** Give the element no line */
+  setNoLine(): this
+  /** Give the element no border, the same as `setNoLine()` */
+  setNoBorder(): this
+}
+
+/** A gradient fill of a chart element. */
+export declare class RuscChartGradientFill {
+  /** Create a linear gradient fill at 90 degrees, from top to bottom */
+  constructor()
+  /**
+   * Set the shape of the gradient: 'linear', 'radial', 'rectangular' or
+   * 'path'
+   */
+  setType(gradientType: string): this
+  /** Set the 2 to 10 colors of the gradient. The fill keeps a copy. */
+  setGradientStops(stops: Array<RuscChartGradientStop>): this
+  /** Set the angle of a linear gradient in degrees, from 0 to 359 */
+  setAngle(angle: number): this
+}
+
+/** A color at a position of a gradient. */
+export declare class RuscChartGradientStop {
+  /**
+   * Create a gradient stop from a color (a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`) and its position in percent, from 0 to 100
+   */
+  constructor(color: string, position: number)
+}
+
+/** The position and size of a chart element, relative to the chart. */
+export declare class RuscChartLayout {
+  /** Create an empty layout, with which Excel places the element itself */
+  constructor()
+  /**
+   * Set the distance from the left and top edge of the chart, as fractions
+   * of its width and height from 0 to 1
+   */
+  setOffset(xOffset: number, yOffset: number): this
+  /**
+   * Set the width and height, as fractions of those of the chart, above 0
+   * and up to 1
+   */
+  setDimensions(width: number, height: number): this
+}
+
+/** The line or border of a chart element. */
+export declare class RuscChartLine {
+  /**
+   * Create a chart line: a solid line in the color and width that Excel
+   * gives the element
+   */
+  constructor()
+  /** Set the line color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /**
+   * Set the line width in points, from 0 to 1584. Excel rounds it to the
+   * nearest quarter point.
+   */
+  setWidth(width: number): this
+  /** Set the dash style of the line */
+  setDashType(dashType: string): this
+  /**
+   * Set the line transparency in percent, from 0 (opaque) to 100. The line
+   * needs a color as well.
+   */
+  setTransparency(transparency: number): this
+  /** Hide the line, or show it again */
+  setHidden(hidden: boolean): this
+}
+
+/** A pattern fill of a chart element. */
+export declare class RuscChartPatternFill {
+  /** Create a pattern fill: `dotted5Percent` in Excel's default colors */
+  constructor()
+  /** Set the pattern */
+  setPattern(pattern: string): this
+  /**
+   * Set the color of the pattern: a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setForegroundColor(color: string): this
+  /**
+   * Set the color behind the pattern: a color name, `#RRGGBB` or
+   * `theme:<color>:<shade>`
+   */
+  setBackgroundColor(color: string): this
+}
+
+/** A solid fill of a chart element. */
+export declare class RuscChartSolidFill {
+  /** Create a black solid fill */
+  constructor()
+  /** Set the fill color: a color name, `#RRGGBB` or `theme:<color>:<shade>` */
+  setColor(color: string): this
+  /** Set the fill transparency in percent, from 0 (opaque) to 100 */
+  setTransparency(transparency: number): this
 }
 
 /** A conditional format that colors cells on a scale of two colors. */
@@ -1595,6 +1778,12 @@ export declare function rowColToCell(row: number, col: number): string
  * rowColToCellAbsolute(0, 0); // '$A$1'
  */
 export declare function rowColToCellAbsolute(row: number, col: number): string
+
+/**
+ * What the `setFormat()` methods of chart elements take: a format, or one
+ * line or fill as the whole format.
+ */
+export type RuscChartFormatLike = RuscChartFormat | RuscChartLine | RuscChartSolidFill | RuscChartPatternFill | RuscChartGradientFill
 
 /** A conditional format of any type. */
 export type RuscConditionalFormat = RuscConditionalFormatCell | RuscConditionalFormatText | RuscConditionalFormatTop | RuscConditionalFormatAverage | RuscConditionalFormatDate | RuscConditionalFormatFormula | RuscConditionalFormatBlank | RuscConditionalFormatError | RuscConditionalFormatDuplicate | RuscConditionalFormat2ColorScale | RuscConditionalFormat3ColorScale | RuscConditionalFormatDataBar | RuscConditionalFormatIconSet

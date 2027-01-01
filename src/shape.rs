@@ -2,11 +2,13 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rust_xlsxwriter::{
-    Shape, ShapeFont, ShapeFormat, ShapeLine, ShapeLineDashType, ShapePatternFill,
-    ShapePatternFillType, ShapeSolidFill, ShapeText, ShapeTextDirection,
-    ShapeTextHorizontalAlignment, ShapeTextVerticalAlignment,
+    Shape, ShapeFont, ShapeFormat, ShapeLine, ShapePatternFill, ShapeSolidFill, ShapeText,
+    ShapeTextDirection, ShapeTextHorizontalAlignment, ShapeTextVerticalAlignment,
 };
 
+use crate::drawing::{
+    check_font_size, check_line_width, parse_dash_type, parse_pattern, parse_transparency,
+};
 use crate::utils::{parse_color, parse_object_movement};
 
 #[napi]
@@ -180,12 +182,7 @@ impl RuscShapeLine {
     /// nearest quarter point.
     #[napi]
     pub fn set_width(&mut self, width: f64) -> Result<&Self> {
-        if !(0.0..=1584.0).contains(&width) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Shape line width must be between 0 and 1584 points, got {width}"),
-            ));
-        }
+        let width = check_line_width("Shape line width", width)?;
         self.line = self.line.clone().set_width(width);
         Ok(self)
     }
@@ -196,7 +193,7 @@ impl RuscShapeLine {
         self.line = self
             .line
             .clone()
-            .set_dash_type(parse_dash_type(&dash_type)?);
+            .set_dash_type(parse_dash_type("shape line dash type", &dash_type)?);
         Ok(self)
     }
 
@@ -283,7 +280,8 @@ impl RuscShapePatternFill {
     /// Set the pattern
     #[napi]
     pub fn set_pattern(&mut self, pattern: String) -> Result<&Self> {
-        self.fill = self.fill.clone().set_pattern(parse_pattern(&pattern)?);
+        let pattern = parse_pattern("shape pattern fill type", &pattern)?;
+        self.fill = self.fill.clone().set_pattern(pattern);
         Ok(self)
     }
 
@@ -336,14 +334,7 @@ impl RuscShapeFont {
     /// Set the font size in points, from 1 to 4000
     #[napi]
     pub fn set_size(&mut self, size: f64) -> Result<&Self> {
-        // DrawingML allows 100 to 400000 hundredths of a point; rust_xlsxwriter
-        // rounds the size to a whole number of them.
-        if !(1.0..=4000.0).contains(&size) {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Shape font size must be between 1 and 4000 points, got {size}"),
-            ));
-        }
+        let size = check_font_size("Shape font size", size)?;
         self.font = self.font.clone().set_size(size);
         Ok(self)
     }
@@ -471,97 +462,4 @@ impl RuscShapeText {
         self.text = self.text.clone().set_direction(direction);
         Ok(self)
     }
-}
-
-/// Checks a transparency percentage, which rust_xlsxwriter would otherwise
-/// ignore silently when it is over 100.
-fn parse_transparency(transparency: f64) -> Result<u8> {
-    if transparency.fract() != 0.0 || !(0.0..=100.0).contains(&transparency) {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!("Transparency must be an integer from 0 to 100, got {transparency}"),
-        ));
-    }
-    Ok(transparency as u8)
-}
-
-fn parse_dash_type(dash_type: &str) -> Result<ShapeLineDashType> {
-    Ok(match dash_type {
-        "solid" => ShapeLineDashType::Solid,
-        "roundDot" => ShapeLineDashType::RoundDot,
-        "squareDot" => ShapeLineDashType::SquareDot,
-        "dash" => ShapeLineDashType::Dash,
-        "dashDot" => ShapeLineDashType::DashDot,
-        "longDash" => ShapeLineDashType::LongDash,
-        "longDashDot" => ShapeLineDashType::LongDashDot,
-        "longDashDotDot" => ShapeLineDashType::LongDashDotDot,
-        _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Invalid shape line dash type: {dash_type}. Use 'solid', 'roundDot', 'squareDot', 'dash', 'dashDot', 'longDash', 'longDashDot' or 'longDashDotDot'"
-                ),
-            ));
-        }
-    })
-}
-
-fn parse_pattern(pattern: &str) -> Result<ShapePatternFillType> {
-    use ShapePatternFillType as P;
-    Ok(match pattern {
-        "dotted5Percent" => P::Dotted5Percent,
-        "dotted10Percent" => P::Dotted10Percent,
-        "dotted20Percent" => P::Dotted20Percent,
-        "dotted25Percent" => P::Dotted25Percent,
-        "dotted30Percent" => P::Dotted30Percent,
-        "dotted40Percent" => P::Dotted40Percent,
-        "dotted50Percent" => P::Dotted50Percent,
-        "dotted60Percent" => P::Dotted60Percent,
-        "dotted70Percent" => P::Dotted70Percent,
-        "dotted75Percent" => P::Dotted75Percent,
-        "dotted80Percent" => P::Dotted80Percent,
-        "dotted90Percent" => P::Dotted90Percent,
-        "diagonalStripesLightDownwards" => P::DiagonalStripesLightDownwards,
-        "diagonalStripesLightUpwards" => P::DiagonalStripesLightUpwards,
-        "diagonalStripesDarkDownwards" => P::DiagonalStripesDarkDownwards,
-        "diagonalStripesDarkUpwards" => P::DiagonalStripesDarkUpwards,
-        "diagonalStripesWideDownwards" => P::DiagonalStripesWideDownwards,
-        "diagonalStripesWideUpwards" => P::DiagonalStripesWideUpwards,
-        "verticalStripesLight" => P::VerticalStripesLight,
-        "horizontalStripesLight" => P::HorizontalStripesLight,
-        "verticalStripesNarrow" => P::VerticalStripesNarrow,
-        "horizontalStripesNarrow" => P::HorizontalStripesNarrow,
-        "verticalStripesDark" => P::VerticalStripesDark,
-        "horizontalStripesDark" => P::HorizontalStripesDark,
-        "stripesBackslashes" => P::StripesBackslashes,
-        "stripesForwardSlashes" => P::StripesForwardSlashes,
-        "horizontalStripesAlternating" => P::HorizontalStripesAlternating,
-        "verticalStripesAlternating" => P::VerticalStripesAlternating,
-        "smallConfetti" => P::SmallConfetti,
-        "largeConfetti" => P::LargeConfetti,
-        "zigzag" => P::Zigzag,
-        "wave" => P::Wave,
-        "diagonalBrick" => P::DiagonalBrick,
-        "horizontalBrick" => P::HorizontalBrick,
-        "weave" => P::Weave,
-        "plaid" => P::Plaid,
-        "divot" => P::Divot,
-        "dottedGrid" => P::DottedGrid,
-        "dottedDiamond" => P::DottedDiamond,
-        "shingle" => P::Shingle,
-        "trellis" => P::Trellis,
-        "sphere" => P::Sphere,
-        "smallGrid" => P::SmallGrid,
-        "largeGrid" => P::LargeGrid,
-        "smallCheckerboard" => P::SmallCheckerboard,
-        "largeCheckerboard" => P::LargeCheckerboard,
-        "outlinedDiamondGrid" => P::OutlinedDiamondGrid,
-        "solidDiamondGrid" => P::SolidDiamondGrid,
-        _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("Invalid shape pattern fill type: {pattern}"),
-            ));
-        }
-    })
 }

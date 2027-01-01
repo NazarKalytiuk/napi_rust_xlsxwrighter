@@ -2,7 +2,16 @@
  * Charts example - demonstrates creating various chart types
  */
 
-const { Workbook, Format, Chart } = require('@nazarkalytiuk/rusc-xlsx');
+const {
+  Workbook,
+  Format,
+  Chart,
+  ChartFont,
+  ChartFormat,
+  ChartGradientFill,
+  ChartGradientStop,
+  ChartLine,
+} = require('@nazarkalytiuk/rusc-xlsx');
 
 const workbook = new Workbook();
 
@@ -40,6 +49,21 @@ colChart.addSeries({
   values: "'Column Chart'!$C$2:$C$5",
   name: 'Expenses',
 });
+
+// Format the title and the area behind the columns
+colChart.title().setFont(new ChartFont().setSize(18).setColor('#1F497D'));
+colChart
+  .plotArea()
+  .setFormat(
+    new ChartFormat()
+      .setGradientFill(
+        new ChartGradientFill().setGradientStops([
+          new ChartGradientStop('#DCE6F1', 0),
+          new ChartGradientStop('white', 100),
+        ]),
+      )
+      .setBorder(new ChartLine().setColor('gray')),
+  );
 
 ws1.insertChart(6, 0, colChart);
 

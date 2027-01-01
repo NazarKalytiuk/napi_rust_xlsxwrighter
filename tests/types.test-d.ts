@@ -2,6 +2,18 @@
 import { expectTypeOf } from 'vitest';
 import {
   type CellValue,
+  Chart,
+  ChartFont,
+  ChartFormat,
+  type ChartFormatLike,
+  ChartGradientFill,
+  ChartGradientStop,
+  ChartLayout,
+  ChartLine,
+  ChartPatternFill,
+  type ChartPatternFillType,
+  ChartSolidFill,
+  type ChartTitle,
   type Color,
   type ConditionalFormat,
   ConditionalFormat2ColorScale,
@@ -22,6 +34,7 @@ import {
   ShapeFormat,
   ShapeLine,
   ShapePatternFill,
+  type ShapePatternFillType,
   ShapeSolidFill,
   ShapeText,
   type UnprotectRangeOptions,
@@ -222,3 +235,34 @@ expectTypeOf(columnNameToNumber('A')).toEqualTypeOf<number>();
 expectTypeOf(cellAutofitWidth('text')).toEqualTypeOf<number>();
 expectTypeOf(checkName).returns.toEqualTypeOf<void>();
 expectTypeOf(checkSheetName).returns.toEqualTypeOf<void>();
+
+// Chart elements are reached through the chart, and their setters chain.
+const chart = new Chart('column');
+expectTypeOf(
+  chart
+    .title()
+    .setName('Sales')
+    .setFont(new ChartFont().setSize(18).unsetBold().setRotation(45).setRightToLeft(false))
+    .setLayout(new ChartLayout().setOffset(0.1, 0.05))
+    .setOverlay(true)
+    .setHidden(),
+).toEqualTypeOf<ChartTitle>();
+chart.plotArea().setLayout(new ChartLayout().setDimensions(0.5, 0.5)).setFormat(new ChartFormat());
+
+// A chart element takes a whole format, or one line or fill.
+expectTypeOf(chart.chartArea().setFormat).parameters.toEqualTypeOf<[ChartFormatLike]>();
+expectTypeOf<ChartFormatLike>().toEqualTypeOf<
+  ChartFormat | ChartLine | ChartSolidFill | ChartPatternFill | ChartGradientFill
+>();
+expectTypeOf<ChartPatternFillType>().toEqualTypeOf<ShapePatternFillType>();
+new ChartFormat()
+  .setGradientFill(
+    new ChartGradientFill()
+      .setType('path')
+      .setGradientStops([new ChartGradientStop('theme:4:0', 0), new ChartGradientStop('red', 100)]),
+  )
+  .setBorder(new ChartLine().setDashType('longDash'));
+// @ts-expect-error -- charts take a ChartFormat, not a Format
+chart.chartArea().setFormat(format);
+// @ts-expect-error -- not a gradient type
+new ChartGradientFill().setType('conic');

@@ -13,6 +13,12 @@ import { __napiBindingTarget } from '../../browser.js';
 import {
   Button,
   Chart,
+  ChartFont,
+  ChartFormat,
+  ChartGradientFill,
+  ChartGradientStop,
+  ChartLayout,
+  ChartLine,
   ConditionalFormatCell,
   ConditionalFormatCustomIcon,
   ConditionalFormatIconSet,
@@ -157,7 +163,23 @@ describe('Browser entry', () => {
 
     const chart = new Chart('column');
     chart.addSeries({ categories: 'Data!$A$2:$A$7', values: 'Data!$B$2:$B$7', name: 'Sales' });
-    chart.setTitle('Sales');
+    chart
+      .title()
+      .setName('Sales')
+      .setFont(new ChartFont().setSize(18).setColor('theme:4:0'))
+      .setLayout(new ChartLayout().setOffset(0.1, 0.05));
+    chart
+      .plotArea()
+      .setFormat(
+        new ChartFormat()
+          .setGradientFill(
+            new ChartGradientFill().setGradientStops([
+              new ChartGradientStop('yellow', 0),
+              new ChartGradientStop('white', 100),
+            ]),
+          )
+          .setBorder(new ChartLine().setColor('gray').setDashType('dash')),
+      );
     data.insertChart(12, 0, chart);
     data.insertImage(12, 8, Image.fromBuffer(await imageBytes()));
     data.insertButton(30, 0, new Button().setCaption('Run'));
@@ -237,6 +259,15 @@ describe('Browser entry', () => {
     expect(await commands.readXlsxPart(base64, 'xl/worksheets/sheet2.xml')).toContain(
       '<sheetProtection ',
     );
+    const chartXml = await commands.readXlsxPart(base64, 'xl/charts/chart1.xml');
+    for (const element of [
+      '<a:rPr lang="en-US" sz="1800"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:rPr><a:t>Sales</a:t>',
+      '<c:x val="0.1"/><c:y val="0.05"/>',
+      '<a:gs pos="0"><a:srgbClr val="FFFF00"/></a:gs>',
+      '<a:prstDash val="dash"/>',
+    ]) {
+      expect(chartXml).toContain(element);
+    }
     const drawing = await commands.readXlsxPart(base64, 'xl/drawings/drawing1.xml');
     for (const element of [
       '<a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill>',

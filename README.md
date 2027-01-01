@@ -36,7 +36,7 @@ Fast, feature-complete Excel XLSX library for Node.js and browsers, powered by [
   - Date-based rules (10 types)
   - Formula-based rules, blanks and errors
   - Several ranges in one rule, Stop If True
-- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock)
+- **Charts**: 25 chart types (area, bar, column, line, pie, scatter, radar, stock), formatted titles and areas, gradients
 - **Images**: PNG, JPG, GIF, BMP with scaling, positioning, and decorative mode; over cells, embedded in cells, in headers and footers, or as a background
 - **Tables**: Excel tables with custom columns, total rows, styles (60 styles)
 - **Sparklines**: Line, column, win/lose sparklines with 36 styles
@@ -376,8 +376,45 @@ Rows hidden by a save stay hidden, so the filters of a worksheet can't be change
 - **Protection**: `setLocked()`, `setUnlocked()`, `setHidden()`
 - **Other**: `setReadingDirection()`, `setQuotePrefix()`
 
+### Chart
+```javascript
+const chart = new Chart('column');
+chart.addSeries({ categories: 'Sales!$A$2:$A$5', values: 'Sales!$B$2:$B$5', name: 'Revenue' });
+chart.setXAxisName('Quarter').setStyle(10).setLegendHidden();
+
+chart
+  .title()
+  .setName('Quarterly revenue')
+  .setFont(new ChartFont().setSize(18).setColor('theme:4:0'));
+chart
+  .plotArea()
+  .setLayout(new ChartLayout().setOffset(0.1, 0.2).setDimensions(0.85, 0.65))
+  .setFormat(
+    new ChartFormat()
+      .setGradientFill(
+        new ChartGradientFill().setGradientStops([
+          new ChartGradientStop('#DCE6F1', 0),
+          new ChartGradientStop('white', 100),
+        ]),
+      )
+      .setBorder(new ChartLine().setColor('gray').setDashType('dash')),
+  );
+
+worksheet.insertChart(1, 3, chart);
+```
+
+- **Elements**: `title()` with `setName()`, `setFont()`, `setFormat()`, `setLayout()`, `setOverlay()` and `setHidden()`; `chartArea()` with `setFormat()`; `plotArea()` with `setFormat()` and `setLayout()`. `setTitle()` sets the name of the same title.
+- **Formats**: `setFormat()` takes a `ChartFormat` with a fill and a border, or a single line or fill: `chart.chartArea().setFormat(new ChartSolidFill().setColor('#F2F2F2'))`. The last fill and the last line of a `ChartFormat` are used.
+- Charts and their elements keep a copy of formats, fonts and layouts, and worksheets keep a copy of charts. So they can be changed and used again.
+- The title can be a cell, as in `setName('=Sales!$B$1')`. To replace a text by a cell, clear the text with `setName('')` first.
+
 ### Supporting Classes
-- **Chart**: 25 chart types with series, titles, legends, 48 styles
+- **Chart**: 25 chart types with series, titles, legends, 48 styles (see [Chart](#chart))
+- **ChartFormat**: `setSolidFill()`, `setPatternFill()`, `setGradientFill()`, `setNoFill()`, `setLine()` or `setBorder()`, `setNoLine()` or `setNoBorder()`
+- **ChartSolidFill** / **ChartPatternFill** / **ChartLine**: the same colors, transparency, patterns and dash types as for shapes. A transparent line needs a color
+- **ChartGradientFill** / **ChartGradientStop**: 2 to 10 colors in a `linear` (with an angle), `radial`, `rectangular` or `path` gradient
+- **ChartFont**: name, size, bold, italic, underline, strikethrough, color, rotation, right-to-left text, pitch family and character set
+- **ChartLayout**: position and size as fractions of the chart, from 0 to 1. A title has only a position
 - **Image**: Load from a path or with `Image.fromBuffer()`; scaling, positioning, alt text, URLs; `width()`, `height()`, `widthDpi()` and `heightDpi()` of the file
 - **Table**: Custom columns, total rows, alternative text, 60 styles
 - **Sparkline**: 3 types, markers, colors, 36 styles

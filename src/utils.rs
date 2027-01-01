@@ -114,8 +114,9 @@ pub fn parse_object_movement(option: &str) -> Result<ObjectMovement> {
 /// Parses a `Color` of the JavaScript API: a named color, `#RRGGBB`, or a
 /// theme palette color `theme:<color>:<shade>`.
 ///
-/// Excel writes theme colors only where a color is part of a cell style or
-/// the worksheet tab, so other colors are parsed with [`parse_rgb_color`].
+/// Excel writes theme colors only where a color is part of a cell style, the
+/// worksheet tab, a shape, a chart or a sparkline, so other colors are parsed
+/// with [`parse_rgb_color`].
 pub fn parse_color(color: &str) -> Result<Color> {
     parse_labeled_color("color", color)
 }
