@@ -615,11 +615,14 @@ describe('Shape links', () => {
     expect(readXlsxPart(drawings, 'xl/drawings/drawing2.xml').match(/<c:chart /g)).toHaveLength(2);
   });
 
-  test('a failed insert counts for nothing', () => {
-    const worksheet = new Workbook().addWorksheet();
+  test('a failed insert counts for nothing', async () => {
+    const workbook = new Workbook();
+    const worksheet = workbook.addWorksheet();
     const linked = Shape.textbox().setUrl('https://example.com');
-    expect(() => worksheet.insertShape(2_000_000, 0, linked)).toThrow('The row must be');
-    expect(() => worksheet.insertChart(2_000_000, 0, chart())).toThrow('The row must be');
+    const saving = workbook.saveToBufferAsync();
+    expect(() => worksheet.insertShape(40, 0, linked)).toThrow('The workbook is being saved');
+    expect(() => worksheet.insertChart(40, 5, chart())).toThrow('The workbook is being saved');
+    await saving;
     worksheet.insertChart(0, 0, chart()).insertChart(20, 0, chart());
   });
 });

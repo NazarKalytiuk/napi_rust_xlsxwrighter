@@ -22,7 +22,8 @@ fn parse_upper_case_cell(cell: &str) -> std::result::Result<(u32, u16), String> 
 
 /// Checks that an area is one row or one column. Excel takes larger ones only for
 /// categories with several levels, but `rust_xlsxwriter` 0.107.0 panics for those
-/// while saving if the worksheet has no data in a row.
+/// while saving if the worksheet has no data in a row:
+/// <https://github.com/jmcnamara/rust_xlsxwriter/issues/267>.
 fn check_line(area: &SheetRange) -> std::result::Result<(), String> {
     if area.first.0 != area.last.0 && area.first.1 != area.last.1 {
         return Err("It must be one row or one column".to_string());

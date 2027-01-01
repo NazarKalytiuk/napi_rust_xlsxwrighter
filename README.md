@@ -159,6 +159,12 @@ What differs from Node.js:
   subclass with the Node.js `Buffer` methods.
 - `saveToBufferAsync()` works, but this build has no threads, so it blocks the
   page like `saveToBuffer()`; use a Web Worker for large exports.
+- WebAssembly can't recover from an unexpected failure (a panic) inside
+  `rust_xlsxwriter`. `saveToBuffer()` then throws a `RuntimeError`, and the
+  workbook can't be used any more. The promise of `saveToBufferAsync()` never
+  settles; the `RuntimeError` is an uncaught error, which ends a Node.js
+  process. Other workbooks still work, but each failure takes some memory, so
+  reload the page or restart the worker.
 - The module loads with top-level await, so the bundle must target browsers
   that support it (current Chrome, Edge, Firefox and Safari do, and so do
   Vite's default build targets).
@@ -264,6 +270,7 @@ workbook.save('output.xlsx');
 - `saveToBuffer()` - Save to Buffer
 - `saveAsync(filename)` / `saveToBufferAsync()` - Save on a worker thread, without blocking the event loop. Until the promise settles, other calls on the workbook and its worksheets throw
 - `saveToStream(writable)` - Save through a temp file, written on a worker thread like `saveAsync()`, and await stream completion
+- If `rust_xlsxwriter` fails unexpectedly during a save, you get an error with the code `GenericFailure`, and details are on stderr. The workbook can't be used any more, because it may have lost content: create it again. The WebAssembly build can't do this, see [Browsers](#browsers-webassembly)
 - `defineName(name, formula)` - Define named range
 - `readOnlyRecommended()` - Mark as read-only recommended
 - `addVbaProject(path)` - Add VBA macros
@@ -530,7 +537,7 @@ const scatter = new Chart('scatter').pushSeries(
 );
 ```
 
-- **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels only work with `addSeries()`, and need data in each row: saving ends the process otherwise.
+- **Ranges** of a `ChartSeries` are one row or column with the worksheet name: `'Sales!$B$2:$B$5'`, or `"'Sales 2026'!$B$2:$B$5"` for a name with spaces. `worksheetRangeAbsolute()` makes them from numbers. Several areas `'=(Sales!$B$2:$B$3,Sales!$B$5)'` and table columns `'=Table1[Sales]'` work too. Categories with several levels, a range of several columns, only work with `addSeries()`. Each row of the range needs a cell, in any column, or [saving fails](https://github.com/jmcnamara/rust_xlsxwriter/issues/267); in low memory mode also write a cell below the range.
 - **Chart types**: `pushSeries()` throws if Excel couldn't open a chart of that type with the series: markers are for line, scatter, radar and stock charts, `setInvertIfNegative()` for bar and column charts, and label positions depend on the type. Settings without an effect, such as `setSmooth()` in a column chart, are ignored.
 - **Points and custom labels** are lists that start at the first point, and can't be longer than the values. A new `ChartPoint` or `ChartDataLabel` leaves its point as it is.
 - **Trendlines** are for area, bar, column, line, stock and scatter charts that aren't stacked. The types are `'linear'`, `'exponential'`, `'logarithmic'`, `'power'`, `('polynomial', order)` with an order from 2 to 6, and `('movingAverage', period)` with a period of at least 2 and less than the number of values; `'none'` removes a trendline. A moving average has no equation, R-squared value, forward or backward period, and only linear, polynomial and exponential trendlines have an intercept. `setLabelFormat()` and `setLabelFont()` need `displayEquation(true)`.

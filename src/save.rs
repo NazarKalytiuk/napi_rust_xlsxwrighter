@@ -49,7 +49,7 @@ impl<T> SaveTask<T> {
 
     fn run(&self) -> Result<T> {
         let pending = self.pending.as_ref().expect("a task is computed once");
-        (self.save)(&mut pending.workbook())
+        pending.save(&self.save)
     }
 }
 

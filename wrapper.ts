@@ -5404,6 +5404,12 @@ export class Chart {
    * Add a data series with values, categories and a name: a short form of
    * {@link pushSeries}, which has all settings and checks the ranges. An invalid range here
    * only fails when the chart is inserted or the workbook is saved.
+   *
+   * Categories with several levels are a range of several columns, such as `Sheet1!$A$2:$B$7`.
+   * Each row of it must have a cell in the worksheet when the workbook is saved, or the save
+   * fails and the workbook can't be used any more. If a row is empty, write any cell in it, in
+   * any column. In low memory mode also write a cell below the range before saving.
+   * @see https://github.com/jmcnamara/rust_xlsxwriter/issues/267
    * @param options - Series configuration options
    * @example
    * chart.addSeries({
@@ -9770,6 +9776,10 @@ export class Workbook {
 
   /**
    * Save the workbook to a file
+   *
+   * If rust_xlsxwriter fails unexpectedly, this and the other ways of saving give an error, and
+   * the workbook can't be used any more: it may have lost content. Create it again. As after
+   * other errors while the file is written, an incomplete file can be left.
    * @param filename - Path where the file should be saved
    */
   save(filename: string): void {

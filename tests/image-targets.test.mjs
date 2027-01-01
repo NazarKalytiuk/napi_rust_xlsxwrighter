@@ -318,8 +318,13 @@ describe('embedImage', () => {
   });
 
   test('does not remember the alt text of an image that it failed to embed', () => {
-    const worksheet = new Workbook().addWorksheet();
-    expect(() => worksheet.embedImage(1_048_576, 0, png().setAltText('Lost'))).toThrow(LIMITS);
+    const workbook = new Workbook();
+    const chartsheet = workbook.addChartsheet();
+    const worksheet = workbook.addWorksheet();
+    // The public class of a chartsheet has no embedImage().
+    expect(() =>
+      chartsheet._native.embedImage(0, 0, png().setAltText('Lost')._native, null),
+    ).toThrow("can't be added to a chartsheet");
     expect(worksheet.embedImage(0, 0, png().setAltText('Kept'))).toBe(worksheet);
   });
 

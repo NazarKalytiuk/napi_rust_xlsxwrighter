@@ -1,7 +1,9 @@
 //! The `rust_xlsxwriter` workbook that a `RuscWorkbook`, its worksheets and
 //! its background saves share.
 
+use std::any::Any;
 use std::collections::{HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -15,6 +17,9 @@ pub(crate) struct SharedWorkbook {
     workbook: Mutex<Workbook>,
     /// Whether a `PendingSave` exists.
     saving: AtomicBool,
+    /// Set while `rust_xlsxwriter` saves the workbook, and left set if it
+    /// panics; see `run_save`.
+    incomplete: AtomicBool,
     /// How many saves were started.
     save_count: AtomicU32,
     /// The descriptions of the image files embedded in cells, by the hash of
@@ -31,6 +36,7 @@ impl SharedWorkbook {
         Self {
             workbook: Mutex::new(Workbook::new()),
             saving: AtomicBool::new(false),
+            incomplete: AtomicBool::new(false),
             save_count: AtomicU32::new(0),
             embedded_images: Mutex::new(HashMap::new()),
             disk_worksheets: Mutex::new(HashSet::new()),
@@ -44,14 +50,49 @@ impl SharedWorkbook {
         if self.saving.load(Ordering::Acquire) {
             return Err(saving_error());
         }
+        self.check_complete()?;
         Ok(self.workbook.lock())
     }
 
-    /// Locks the workbook for a save on the calling thread.
-    pub(crate) fn lock_to_save(&self) -> Result<MutexGuard<'_, Workbook>> {
-        let workbook = self.lock()?;
+    /// Fails after a save that panicked.
+    fn check_complete(&self) -> Result<()> {
+        if self.incomplete.load(Ordering::Acquire) {
+            return Err(Error::new(
+                Status::GenericFailure,
+                "The workbook can't be used any more: rust_xlsxwriter failed unexpectedly while saving it and may have lost some of its content. Create the workbook again",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Saves the workbook on the calling thread.
+    pub(crate) fn save<T>(&self, save: impl FnOnce(&mut Workbook) -> Result<T>) -> Result<T> {
+        let mut workbook = self.lock()?;
         self.save_count.fetch_add(1, Ordering::Relaxed);
-        Ok(workbook)
+        self.run_save(&mut workbook, save)
+    }
+
+    /// Runs the saving code of `rust_xlsxwriter` and turns a panic in it into an
+    /// error: a panic that reaches Node.js ends the process.
+    ///
+    /// The workbook can't be used after a panic. `rust_xlsxwriter` takes the
+    /// cells out of a worksheet while it writes them, so a later save could
+    /// silently write a file without them, and its own locks may be poisoned,
+    /// so that other calls would panic too.
+    ///
+    /// WebAssembly can't catch panics: there a panic traps and leaves the
+    /// workbook locked. `incomplete` is therefore set before the save, so that
+    /// later calls fail instead of waiting for the lock.
+    fn run_save<T>(
+        &self,
+        workbook: &mut Workbook,
+        save: impl FnOnce(&mut Workbook) -> Result<T>,
+    ) -> Result<T> {
+        self.incomplete.store(true, Ordering::Release);
+        let result = catch_unwind(AssertUnwindSafe(|| save(workbook)))
+            .map_err(|panic| panic_error(&*panic))?;
+        self.incomplete.store(false, Ordering::Release);
+        result
     }
 
     /// How many saves of the workbook were started, whether or not they succeeded.
@@ -66,8 +107,10 @@ impl SharedWorkbook {
         if self.saving.swap(true, Ordering::AcqRel) {
             return Err(saving_error());
         }
+        let pending = PendingSave(Arc::clone(self));
+        self.check_complete()?;
         self.save_count.fetch_add(1, Ordering::Relaxed);
-        Ok(PendingSave(Arc::clone(self)))
+        Ok(pending)
     }
 
     /// Takes note of a worksheet that writes its rows to disk as they are
@@ -121,12 +164,28 @@ fn saving_error() -> Error {
     )
 }
 
+/// The error for a panic in `rust_xlsxwriter`. Rust has already printed the
+/// message and the place of the panic to stderr. For a panic on one of the
+/// threads that write the worksheets, that is the only place with its message.
+fn panic_error(panic: &(dyn Any + Send)) -> Error {
+    let message = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("unknown error");
+    Error::new(
+        Status::GenericFailure,
+        format!("rust_xlsxwriter failed unexpectedly while saving the workbook: {message}"),
+    )
+}
+
 /// The exclusive use of a workbook by a background save.
 pub(crate) struct PendingSave(Arc<SharedWorkbook>);
 
 impl PendingSave {
-    pub(crate) fn workbook(&self) -> MutexGuard<'_, Workbook> {
-        self.0.workbook.lock()
+    /// Saves the workbook on the thread of the background save.
+    pub(crate) fn save<T>(&self, save: impl FnOnce(&mut Workbook) -> Result<T>) -> Result<T> {
+        self.0.run_save(&mut self.0.workbook.lock(), save)
     }
 }
 
